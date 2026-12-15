@@ -1,0 +1,91 @@
+#!/bin/bash
+# <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
+# <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
+
+# Europa (większość krajów, w tym Polska)	api-eu.libreview.io
+# Europa 2	api-eu2.libreview.io
+# Niemcy	api-de.libreview.io
+# Francja	api-fr.libreview.io
+# USA	api-us.libreview.io
+# Kanada	api-ca.libreview.io
+# Australia	api-au.libreview.io
+# Azja i Pacyfik	api-ap.libreview.io
+# Japonia	api-jp.libreview.io
+# Bliski Wschód	api-ae.libreview.io
+# Ameryka Łacińska	api-la.libreview.io
+
+EMAIL="grzegorz@danecki.pl"
+
+API="https://api-eu.libreview.io"
+CACHE="$HOME/.cache/librelinkup"
+
+H=(-s -m 15 -H "Content-Type: application/json" -H "product: llu.android" -H "version: 4.16.0")
+
+login() {
+  local pass resp
+  pass=$(security find-generic-password -s librelinkup -a "$EMAIL" -w 2>/dev/null) || return 1
+  # Hasło przekazywane przez środowisko i stdin, żeby nie trafiało do argumentów procesów (ps).
+  resp=$(LLU_PASS=$pass jq -n --arg e "$EMAIL" '{email:$e,password:env.LLU_PASS}' \
+         | curl "${H[@]}" -X POST "$API/llu/auth/login" -d @-)
+  local token uid
+  token=$(jq -r '.data.authTicket.token // empty' <<<"$resp")
+  uid=$(jq -r '.data.user.id // empty' <<<"$resp")
+  [ -n "$token" ] || return 1
+  mkdir -p "$(dirname "$CACHE")"; umask 077
+  printf '%s %s\n' "$token" "$uid" > "$CACHE"
+}
+
+fetch() {
+  [ -f "$CACHE" ] || return 1
+  local token uid aid
+  read -r token uid < "$CACHE"
+  aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)
+  curl "${H[@]}" -H "Authorization: Bearer $token" -H "Account-Id: $aid" "$API/llu/connections"
+}
+
+data=$(fetch)
+if ! jq -e '.data[0].glucoseMeasurement' >/dev/null 2>&1 <<<"$data"; then
+  login && data=$(fetch)
+fi
+
+m=$(jq -c '.data[0].glucoseMeasurement // empty' <<<"$data" 2>/dev/null)
+if [ -z "$m" ]; then echo "🩸 ?"; echo "---"; echo "Brak danych / błąd logowania"; exit 0; fi
+
+val=$(jq -r '.ValueInMgPerDl' <<<"$m")
+trend=$(jq -r '.TrendArrow' <<<"$m")
+ts=$(jq -r '.Timestamp' <<<"$m")
+fts=$(jq -r '.FactoryTimestamp // empty' <<<"$m")   # czas UTC, bez problemu ze strefą
+arrows=("" "↓" "↘" "→" "↗" "↑")
+arrow=${arrows[$trend]:-"?"}
+
+# Wiek pomiaru w minutach (sensor wysyła odczyt co ~1 min; powyżej progu dane są nieaktualne).
+STALE_MIN=10
+age=""
+if epoch=$(date -j -u -f "%m/%d/%Y %I:%M:%S %p" "$fts" +%s 2>/dev/null); then
+  age=$(( ( $(date +%s) - epoch ) / 60 ))
+  (( age < 0 )) && age=0   # drobna rozbieżność zegarów
+fi
+
+if [ -z "$age" ]; then
+  age_txt="wiek nieznany"; stale=" ⚠️"
+elif (( age < 1 )); then
+  age_txt="przed chwilą"; stale=""
+elif (( age >= 60 )); then
+  age_txt="$(( age / 60 )) h $(( age % 60 )) min temu"; stale=" ⚠️$(( age / 60 ))h"
+else
+  age_txt="${age} min temu"; stale=""
+  (( age >= STALE_MIN )) && stale=" ⚠️${age}m"
+fi
+
+color=""
+(( val < 70 ))  && color=" | color=red"
+(( val > 180 )) && color=" | color=orange"
+[ -n "$stale" ] && [ -z "$color" ] && color=" | color=gray"
+
+echo "${val} ${arrow}${stale}${color}"
+echo "---"
+echo "Pomiar: $ts ($age_txt)"
+if [ -n "$stale" ]; then
+  echo "⚠️ Dane mogą być nieaktualne | color=red"
+fi
+exit 0
