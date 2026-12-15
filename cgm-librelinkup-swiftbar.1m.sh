@@ -1,6 +1,13 @@
 #!/bin/bash
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
+# <xbar.title>CGM Monitoring</xbar.title>
+# <xbar.version>v1.0</xbar.version>
+# <xbar.author>Grzegorz Danecki</xbar.author>
+# <xbar.author.github>gdanecki</xbar.author.github>
+# <xbar.desc>CGM Level in the menu bar</xbar.desc>
+# <xbar.dependencies>jq</xbar.dependencies>
+# <xbar.abouturl>https://github.com/gdanecki/cgm-librelinkup-swiftbar</xbar.abouturl>
 
 # Europa (większość krajów, w tym Polska)	api-eu.libreview.io
 # Europa 2	api-eu2.libreview.io
