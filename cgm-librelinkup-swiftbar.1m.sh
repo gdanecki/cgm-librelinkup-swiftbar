@@ -1,7 +1,7 @@
 #!/bin/bash
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
-# <xbar.title>CGM Monitoring</xbar.title>
+# <xbar.title>Continuous Glucose Monitoring</xbar.title>
 # <xbar.version>v1.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
