@@ -270,7 +270,7 @@ Change: +4 mg/dL in 1 min               <- vs the previous reading (1-30 min apa
   14 days: 6.9% (mean 148 mg/dL, data 92%)
   30 days: 7.0% (mean 151 mg/dL, data 88%)
   90 days: not enough data (41% coverage)
-  Estimate, not a lab result. Needs 70%+ data coverage
+  Estimate, not a lab result. Needs 70%+ data coverage   <- click: opens the ADA A1C page in the browser
 ─────────────────────────────────────
 ⚠️ Configuration warnings (2)          <- only when the config has problems
   Config: unknown setting BOGUS (ignored)

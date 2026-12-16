@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- The last row of the *GMI* submenu ("Estimate, not a lab result…") now opens https://diabetes.org/about-diabetes/a1c in the
+  default browser.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

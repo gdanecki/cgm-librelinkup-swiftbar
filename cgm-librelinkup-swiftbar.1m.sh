@@ -753,7 +753,8 @@ print_gmi() {
   if [ -n "$best_g" ]; then echo "🩸 $(tr_ "$T_GMI_TITLE" "g=$best_g" "d=$best_d") | $NOOP"
   else echo "🩸 $T_GMI_NONE | $NOOP"; fi
   printf '%s' "$rows"
-  echo "--$T_GMI_NOTE | $NOOP"
+  # Ostatni wiersz otwiera w przeglądarce stronę ADA o A1C (wyjaśnienie, czym jest i jak się ją interpretuje).
+  echo "--$T_GMI_NOTE | href=https://diabetes.org/about-diabetes/a1c"
 }
 
 # Log tylko świeżych, zwalidowanych odczytów (nie ostatniego znanego przy braku połączenia).
