@@ -30,6 +30,9 @@ STALE_MIN=10
 # 'Last 24 h' submenu with chart and statistics from the log (1/0; needs logging)
 STATS_ENABLED=1
 
+# 'GMI (est. A1C)' submenu for 14/30/90 days from the log (1/0; needs logging and 14+ days of data)
+GMI_ENABLED=1
+
 # CSV logging (1/0) and its folder (empty = default location)
 LOG_ENABLED=1
 LOG_DIR=

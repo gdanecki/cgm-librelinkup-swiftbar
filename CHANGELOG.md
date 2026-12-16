@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **GMI (estimated A1C)** submenu for the last 14, 30 and 90 days, computed from the log as the mean of hourly means,
+  with data coverage; shown as reliable only at 70% coverage or more. Cached for an hour (`GMI_ENABLED` to disable).
+
 ## [1.1.1] - 2026-12-16
 
 ### Fixed
