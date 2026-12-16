@@ -30,6 +30,9 @@ STALE_MIN=10
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
 
+# Sensor wear time in days, for the 'Sensor: day N of M' line (0 hides it; Libre 3 Plus = 15)
+SENSOR_DAYS=14
+
 # 'Last 24 h' submenu with chart and statistics from the log (1/0; needs logging)
 STATS_ENABLED=1
 

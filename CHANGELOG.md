@@ -7,12 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-16
+
 ### Added
+- **Sensor** line in the dropdown: `Sensor: day 11 of 14, 3 d 4 h left` from the activation time the API reports
+  (`sensor.a`), with warm-up minutes, orange when less than a day is left and red when the wear time has passed;
+  cached for offline use. The wear time is the `SENSOR_DAYS` setting (default 14, `0` hides the line).
+- **`install.sh`**: one-command install / upgrade / `--uninstall` (copy or `--symlink`, config from the template,
+  optional Keychain password, `--purge`); never touches an existing config, cache or logs when upgrading.
 - **Menu bar as an image** (`MENUBAR_STYLE=image`, opt-in): the reading is drawn as a PNG (template image for normal and
   stale states, coloured for low/high) so that menu bar managers such as Bartender see an item without a changing
   title. Images are drawn with `osascript -l JavaScript` and cached in `cache/img/`; falls back to text on failure.
 
 ### Changed
+- Documentation split: the README is now a short overview with a quick start; details moved to `docs/`
+  (`configuration.md`, `menu.md`, `how-it-works.md`, `troubleshooting.md`).
+- Code comments in the script are in English; comment alignment tidied.
 - The last row of the *GMI* submenu ("Estimate, not a lab result…") now opens https://diabetes.org/about-diabetes/a1c in the
   default browser.
 
@@ -96,7 +106,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.0.0...v1.1.0

@@ -1,0 +1,57 @@
+[← Back to the README](../README.md)
+
+# Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The dropdown shows a **red reason line** under the offline / "No data" message | It names the cause. See the table below. |
+| `🩸 ?` and "No data / login error" (shown in your language, see `i18n/`) | Keychain password (`security find-generic-password -s librelinkup -a "your-address@example.com" -w`), the `LLU_EMAIL` setting, `LLU_REGION`, internet connection. A hint to set the e-mail means `LLU_EMAIL` is empty. |
+| SwiftBar shows a plugin error | That the script is executable (`chmod +x`). Run it in a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh`. The exit code must be `0`. |
+| `jq: command not found` | The script already prepends `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`. If `jq` lives elsewhere, add its directory to the `export PATH=…` line near the top. |
+| Constant `⚠️` with "age unknown" | The age could not be parsed. Inspect the reading: `jq '.data[0].glucoseMeasurement'` on the API response. `FactoryTimestamp` should look like `MM/DD/YYYY H:MM:SS AM/PM`. (The plugin parses it itself, in pure bash, so the macOS region settings do not matter.) |
+| `⚠️` although the sensor works | Check whether the LibreLinkUp phone app also shows no fresh data. If so, the problem is the sensor or sharing, not the plugin. |
+| Sign-in stopped working after a while | The API may reject an outdated client version. The plugin learns the required version from the server's reply (`data.minimumVersion`) and stores it in `cache/client_version`; you can also set `LLU_CLIENT_VERSION` (the version shown in the LibreLinkUp app). Delete `cache/client_version` to forget a learned value. The account or region may also have changed. |
+| Account locked after many failures | After a rejected sign-in the plugin retries only every 10 minutes (`LOGIN_BACKOFF_MIN`). Fix the Keychain password, then `rm ~/.cgm-librelinkup-swiftbar/cache/loginfail` to retry immediately. |
+
+**Reason lines** (shown in your language, texts `T_ERR_*` in `i18n/`):
+
+| Message | Meaning / fix |
+|---|---|
+| Password not found in the macOS Keychain | Add it: `security add-generic-password -s librelinkup -a "<LLU_EMAIL>" -w`. |
+| Sign-in rejected by the server (HTTP …) | Wrong e-mail, password or region (or a temporary lock). The plugin pauses sign-in for `LOGIN_BACKOFF_MIN` minutes; the message shows when the next attempt is. |
+| Accept the new terms of use / privacy policy | Open the LibreLinkUp app on the phone and accept them; the plugin cannot do that for you. |
+| Cannot reach the LibreLinkUp server | No internet or the service is down. The last known reading is shown as `⚠️offline`. |
+| Too many requests (HTTP 429) / server error (HTTP 5xx) | Temporary API problem, the plugin just keeps showing the last reading and tries again next minute. |
+| The account follows nobody | Accept the invitation in the LibreLinkUp app (see [LibreLinkUp account](../README.md#librelinkup-account)). |
+
+**Region redirect:** if the server says the account lives in another region, the plugin signs in there
+automatically and remembers it in `~/.cgm-librelinkup-swiftbar/cache/region` (valid as long as `LLU_REGION` is unchanged). Delete
+that file after changing accounts.
+
+To force a fresh sign-in (e.g. after switching accounts):
+
+```bash
+rm ~/.cgm-librelinkup-swiftbar/cache/token
+```
+
+## Upgrading from older versions
+
+Files used to live in `~/.cache/librelinkup*`, `~/.config/librelinkup.conf` and `~/.local/share/librelinkup/`:
+
+```bash
+d=~/.cgm-librelinkup-swiftbar; mkdir -m 700 -p $d/cache
+mv ~/.config/librelinkup.conf $d/config 2>/dev/null
+mv ~/.cache/librelinkup $d/cache/token 2>/dev/null
+for n in last lang logged region loginfail; do mv ~/.cache/librelinkup-$n $d/cache/$n 2>/dev/null; done
+rm -f ~/.cache/librelinkup-alert.*          # alert state is simply rebuilt
+mv ~/.local/share/librelinkup/log $d/log 2>/dev/null
+rm -r ~/.local/share/librelinkup; cp -r i18n $d/
+```
+Missing files are harmless: the plugin recreates them.
+
+## Known limitations
+
+- Only the first connection (`data[0]`) is used. With several followed people it shows whoever comes first.
+- New terms of use / privacy policy cannot be accepted by the plugin (on purpose). The menu tells you to accept
+  them once in the LibreLinkUp app.
+- Without any connection **and** without a previously saved reading the menu bar shows `🩸 ?`.

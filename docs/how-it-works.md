@@ -1,0 +1,53 @@
+[← Back to the README](../README.md)
+
+# How it works
+
+1. Reads the token from `~/.cgm-librelinkup-swiftbar/cache/token` and calls `/llu/connections`.
+2. Signs in again (`/llu/auth/login`, password from the Keychain, new token cached; follows a region redirect and
+   stops with a hint when new terms must be accepted) **only** when there is no
+   token or the server rejected it (HTTP 401/403). Network errors, 5xx or 429 do not trigger a sign-in: the last
+   known reading is shown instead. After a rejected sign-in the plugin waits `LOGIN_BACKOFF_MIN` minutes
+   (state in `~/.cgm-librelinkup-swiftbar/cache/loginfail`) before trying again.
+3. Takes the latest reading from the first connection (`data[0]`) and computes its age from the UTC
+   `FactoryTimestamp` field.
+4. Saves each valid reading to `~/.cgm-librelinkup-swiftbar/cache/last`; if the API cannot be reached, shows it marked `⚠️offline`.
+5. Appends the reading to the CSV log and shows an alert if the value is out of range or data has stopped arriving.
+6. Loads texts from `i18n/<lang>.lang` (English fallback).
+7. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
+
+## Performance
+
+Requests use `--connect-timeout 5` (and a 15 s total limit), so a hung network does not freeze the menu for long.
+
+The script runs every minute, so it avoids spawning processes: one `curl`, two `jq` calls (one to extract the
+reading, one to split its fields) and two `date` calls. Everything else uses bash built-ins. The timestamp is parsed
+in bash, the language is detected once and cached in `~/.cgm-librelinkup-swiftbar/cache/lang` (re-detected when the macOS global
+preferences change), the account hash is computed at sign-in and stored with the token, and CSV de-duplication uses a
+marker file instead of reading the log. A run takes roughly a third of the time of earlier versions.
+
+Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they are rebuilt):
+
+| File | Holds |
+|---|---|
+| `token` | session token, user id and account hash |
+| `last` | the last reading (shown while offline) |
+| `delta` | current and previous reading, for the *Change* line |
+| `sensor` | sensor activation time and warm-up minutes |
+| `gmi` | cached GMI result (recomputed hourly) |
+| `lang` | detected macOS language |
+| `logged` | epoch of the last logged reading (de-duplication, gap filling) |
+| `region`, `client_version` | learned region redirect and client version |
+| `loginfail` | time, kind and code of the last rejected sign-in (back-off) |
+| `alert.{low,high,nodata}` | time of the last alert of each kind |
+| `img/` | cached menu bar images |
+
+## Security notes
+
+- The API response is untrusted: the reading time shown in the menu is formatted by the plugin from the parsed UTC
+  timestamp, never copied from the response (a `|` in it could inject SwiftBar parameters such as `shell=`).
+- The password lives in the Keychain and is handed to `jq` via an environment variable and to `curl` via stdin,
+  so it is not visible in `ps`. The session token is not passed in `curl` arguments either: the `Authorization`
+  header is given through curl's config input (`-K`, a file descriptor), so it does not show up in `ps` for the
+  fraction of a second a request takes. Tokens with unexpected characters are never used or stored.
+- The session token in `~/.cgm-librelinkup-swiftbar/cache/token` is `600`. Anyone who can read it can fetch your data until it expires.
+- Your e-mail address is kept in `~/.cgm-librelinkup-swiftbar/config`, not in the script, so it is not committed with the code.

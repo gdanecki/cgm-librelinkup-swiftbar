@@ -1,0 +1,167 @@
+[← Back to the README](../README.md)
+
+# Configuration
+
+Contents: [Working directory](#working-directory) · [E-mail address](#e-mail-address) · [Password in the Keychain](#password-in-the-keychain) · [Server region](#server-region) · [Language](#language) · [Logging](#logging) · [Alerts](#alerts) · [Advanced](#advanced) · [Units](#units)
+
+## Working directory
+
+Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinkup-swiftbar/`** (override with
+`CGM_HOME=/other/path`), outside the SwiftBar plugin folder, which would treat every file as a plugin:
+
+```
+~/.cgm-librelinkup-swiftbar/
+├── config      settings (KEY=value)
+├── cache/      token, last reading, language, alert/login state
+├── log/        daily CSV logs, dd-mm-yyyy.log
+└── i18n/       translations, <code>.lang
+```
+
+The folder and everything the plugin writes into it is private (mode `700` / `600`).
+
+Settings live in **`~/.cgm-librelinkup-swiftbar/config`**, outside the script and the repository, so nothing personal is
+committed with the code. See [config.example](../config.example) for a ready template.
+
+- Format: one `KEY=value` per line, `#` starts a comment line (no inline comments), quotes around values are optional.
+- The file is parsed, not executed, and only the keys listed below are read.
+- Environment variables of the same name override the file (handy in a terminal:
+  `LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh`). `LLU_CONFIG=/path/file` selects another config file.
+- Without the file, defaults apply and the menu shows a hint to set `LLU_EMAIL`.
+
+| Setting (variable) | Default | Meaning |
+|---|---|---|
+| `LLU_EMAIL` | *(empty)* | LibreLinkUp account e-mail. **Required**: until set, the menu shows a hint. |
+| `LLU_REGION` | `eu` | server region, see [Server region](#server-region) |
+| `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units) |
+| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit |
+| `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see [Menu bar as an image](menu.md#menu-bar-as-an-image) |
+| `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
+| `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |
+| `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
+| `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
+| `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
+| `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
+| `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
+| `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
+| `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
+| `LLU_CLIENT_VERSION` | `4.16.0` | LibreLinkUp app version sent to the API; raised automatically when the server demands a newer one |
+| `LANG_CODE` | *(auto)* | language |
+
+Invalid values (non-numbers, numbers longer than 5 digits, unknown region or language) are replaced by the defaults.
+**Mistakes in the config are shown in the dropdown**, in a `⚠️ Configuration warnings (N)` submenu, so a typo is not silent:
+unknown keys (e.g. `GLUCOSE_LOWW`), lines that are not `KEY=value`, invalid values (with the default used instead),
+`ALERT_NODATA_MIN` raised to `STALE_MIN`, and `GLUCOSE_LOW` not lower than `GLUCOSE_HIGH`.
+
+## E-mail address
+
+Set `LLU_EMAIL` in `~/.cgm-librelinkup-swiftbar/config`.
+
+## Password in the Keychain
+
+Store the password in the Keychain (`./install.sh` offers to do this for you). The service name must be `librelinkup` and the account must be the same
+e-mail as in the `LLU_EMAIL` setting:
+
+```bash
+security add-generic-password -s librelinkup -a "your-address@example.com" -w
+```
+
+The command prompts for the password, so it does not end up in your shell history.
+On first run macOS may ask whether `security` may access the item; choose *Always Allow*.
+
+To change the password later:
+
+```bash
+security add-generic-password -U -s librelinkup -a "your-address@example.com" -w
+```
+
+## Server region
+
+Set `LLU_REGION` in the config file (default `eu`):
+
+| `LLU_REGION` | Region | Host |
+|---|---|---|
+| `eu` | Europe (most countries, incl. Poland) | `api-eu.libreview.io` |
+| `eu2` | Europe 2 | `api-eu2.libreview.io` |
+| `de` | Germany | `api-de.libreview.io` |
+| `fr` | France | `api-fr.libreview.io` |
+| `us` | USA | `api-us.libreview.io` |
+| `ca` | Canada | `api-ca.libreview.io` |
+| `au` | Australia | `api-au.libreview.io` |
+| `ap` | Asia-Pacific | `api-ap.libreview.io` |
+| `jp` | Japan | `api-jp.libreview.io` |
+| `ae` | Middle East | `api-ae.libreview.io` |
+| `la` | Latin America | `api-la.libreview.io` |
+
+## Language
+
+Setting `LANG_CODE`: empty = auto (first macOS preferred language), or `en`, `pl`, ...
+
+Texts live in `i18n/<code>.lang` (searched next to the script, then in `~/.cgm-librelinkup-swiftbar/i18n`).
+**Do not put `i18n` in the SwiftBar plugin folder**: SwiftBar lists every file
+there as a plugin. Alternatively, symlink the script from a clone instead of copying it
+(`ln -s "$PWD/cgm-librelinkup-swiftbar.1m.sh" ~/SwiftBar/`); `i18n` is then found in the clone.
+If the language has no file, English is used; missing keys fall back to English.
+Language files are only *parsed* (lines `T_KEY="text"`), never executed, so a third-party translation cannot run code
+(a `|` in a text is dropped, since SwiftBar would treat it as a menu parameter).
+To add a language, copy `i18n/en.lang` to `i18n/<code>.lang` and translate the values
+(`{n}`, `{h}`, `{m}` are placeholders for numbers).
+
+## Logging
+
+Every fresh reading is appended to a daily CSV file `dd-mm-yyyy.log`, e.g. `16-12-2026.log` (created automatically **outside** the SwiftBar plugin folder, so writes do not disturb SwiftBar):
+
+```csv
+date,time,value_mg_dl
+2026-12-16,08:52,142
+```
+
+`date` and `time` are the local time of the measurement (not of the refresh), so the same reading is never
+written twice. The "last known" reading shown while offline is not logged. The files are mode `600`; it is health data.
+
+Default location: `~/.cgm-librelinkup-swiftbar/log`.
+
+Config keys: `LOG_ENABLED` (1/0) and `LOG_DIR` (empty = the default location above, or e.g. `/Users/you/cgm-log`).
+
+**Gap filling (`LOG_BACKFILL_MIN`).** If the Mac was off or offline, the log would have a hole. When a fresh reading
+arrives and the last logged one is at least `LOG_BACKFILL_MIN` minutes older (default 20), the plugin asks the server
+for its history (`/llu/connections/<patientId>/graph`, about the last 12 hours) and adds the missing points before the
+current one. Server history has a **15-minute resolution**, so the filled part is coarser than the minute-by-minute log.
+On the very first run with an empty log folder the same history is loaded (about 12 hours). If logs already exist but
+the marker file `cache/logged` is missing, nothing is filled, to avoid duplicates.
+
+## Alerts
+
+Config keys (see the table above): `GLUCOSE_LOW` (below = red and low alert), `GLUCOSE_HIGH` (above = orange and high
+alert), `ALERT_LOW_ON`, `ALERT_HIGH_ON` (off by default), `ALERT_NODATA_MIN` (0 disables), `ALERT_HYST` (re-arm
+only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN` (repeat while the condition lasts).
+
+| Alert | Fires when | Re-arms when |
+|---|---|---|
+| Low | fresh reading `< GLUCOSE_LOW` | reading `>= GLUCOSE_LOW + ALERT_HYST` |
+| High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
+| No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
+
+A critical-style macOS dialog with a sound appears (auto-dismissed after 10 minutes). If the dialog cannot be shown (e.g. macOS denied the permission), a regular macOS notification with the same text is used instead; if even that fails, the alert is not marked as sent, so the next refresh tries again instead of staying silent for `ALERT_REPEAT_MIN` minutes. Low and high alerts use
+**fresh** readings only, never offline or stale data. The "no data" alert covers exactly that gap, so a lost
+sensor or connection is not silent. State is kept in `~/.cgm-librelinkup-swiftbar/cache/alert.{low,high,nodata}`.
+Texts are in `i18n/*.lang` (`T_ALERT_*`). macOS may ask once to let SwiftBar control
+System Events / show notifications, so allow it.
+
+> The alert depends on your Mac, SwiftBar and the internet. It does **not** replace the alarms of the
+> FreeStyle Libre app or reader.
+
+## Advanced
+
+Edit in the script:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `LOGIN_BACKOFF_MIN` | `10` | pause (minutes) before another sign-in attempt after the server rejected one |
+
+## Units
+
+`GLUCOSE_UNIT=mmol` shows mmol/L (one decimal) in the menu bar, the dropdown, alerts and statistics. Thresholds
+(`GLUCOSE_LOW`, `GLUCOSE_HIGH`, `ALERT_HYST`) are then entered in mmol/L as well, e.g. `GLUCOSE_LOW=3.9`
+(1 mmol/L = 18.018 mg/dL). Internally the plugin always works in mg/dL, and **the CSV logs stay in mg/dL**
+(`value_mg_dl`), so switching units never changes stored data. Mixing units in the config (e.g. `70` while in mmol
+mode) is flagged by the *GLUCOSE_LOW should be lower than GLUCOSE_HIGH* warning.
