@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.4.0</xbar.version>
+# <xbar.version>v1.5.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -14,7 +14,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.4.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.5.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -47,7 +47,7 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -127,6 +127,7 @@ flag ALERT_LOW_ON 1
 flag ALERT_HIGH_ON 0
 num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
 num ALERT_REPEAT_MIN 15
+num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
 thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
 num STALE_MIN 10            # a reading older than this many minutes is stale
 # The no-data alert must not come before the staleness threshold, otherwise it could never fire
@@ -425,6 +426,60 @@ snooze_until=0
 [ -r "$SNOOZE_FILE" ] && read -r snooze_until < "$SNOOZE_FILE"
 [[ $snooze_until =~ ^[0-9]+$ ]] || snooze_until=0
 snoozed() { (( snooze_until > NOW )); }
+
+# --- Predictive low alert -----------------------------------------------------------------------
+# The plain low alert fires only after the threshold is crossed. This one looks at where the glucose is heading:
+# it keeps the last ~30 minutes of fresh readings in cache/recent, fits a straight line through the last
+# 10 minutes (least squares) and warns when that line reaches GLUCOSE_LOW within ALERT_PREDICT_MIN minutes.
+# To avoid false alarms it needs ALL of: the sensor's own trend arrow says falling (down or down-right), at least 4
+# readings spanning 4+ minutes, a fall of at least 1 mg/dL per minute (the Libre arrow boundary) and a clearly
+# linear trend (r^2 >= 0.5). The cost is one `awk`, and only when the value is close enough to the threshold.
+RECENT_FILE="$CACHE_DIR/recent"
+# update_recent: appends the current fresh reading (epoch value) to cache/recent and drops entries older than 30 min.
+update_recent() {
+  local e v last_e=0 cutoff=$(( epoch - 1800 )) i start
+  local -a keep=()
+  if [ -r "$RECENT_FILE" ]; then
+    while read -r e v; do
+      [[ $e =~ ^[0-9]+$ && $v =~ ^[0-9]+$ ]] || continue
+      (( e >= cutoff && e > last_e )) && { keep+=("$e $v"); last_e=$e; }
+    done < "$RECENT_FILE"
+  fi
+  (( epoch > last_e )) || return 0                       # the same (or an older) reading again
+  keep+=("$epoch $val")
+  start=0; (( ${#keep[@]} > 40 )) && start=$(( ${#keep[@]} - 40 ))
+  ensure_dir "${RECENT_FILE%/*}"
+  { for (( i = start; i < ${#keep[@]}; i++ )); do echo "${keep[i]}"; done; } > "$RECENT_FILE" 2>/dev/null
+}
+# predict_eta: prints the minutes until GLUCOSE_LOW is reached when the trend qualifies (see above); nothing otherwise.
+predict_eta() {
+  [ -r "$RECENT_FILE" ] || return 1
+  LC_ALL=C awk -v now="$epoch" -v val="$val" -v low="$GLUCOSE_LOW" -v horizon="$ALERT_PREDICT_MIN" '
+    { if ($1 + 0 >= now - 600) { n++; x[n] = ($1 - now) / 60; y[n] = $2 + 0 } }
+    END {
+      if (n < 4 || x[n] - x[1] < 4) exit
+      for (i = 1; i <= n; i++) { sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; syy += y[i] * y[i]; sxy += x[i] * y[i] }
+      dx = n * sxx - sx * sx; dy = n * syy - sy * sy
+      if (dx <= 0 || dy <= 0) exit
+      slope = (n * sxy - sx * sy) / dx; r2 = (n * sxy - sx * sy) ^ 2 / (dx * dy)
+      if (slope > -1.0 || r2 < 0.5) exit
+      eta = (val - low) / (-slope)
+      if (eta >= horizon) exit
+      printf "%d\n", (eta < 1 ? 1 : int(eta + 0.5))
+    }' "$RECENT_FILE" 2>/dev/null
+}
+# check_predictive_alert: called for a fresh reading that is still above the low threshold.
+check_predictive_alert() {
+  local eta lo
+  (( ALERT_LOW_ON && ALERT_PREDICT_MIN > 0 && val >= GLUCOSE_LOW )) || return 0
+  (( trend == 1 || trend == 2 )) || return 0                           # the sensor says: falling
+  (( val - GLUCOSE_LOW <= 5 * ALERT_PREDICT_MIN )) || return 0         # too far away even for a 5 mg/dL/min fall
+  snoozed && return 0
+  eta=$(predict_eta) && [ -n "$eta" ] || return 0
+  alert_due predict || return 0
+  fmt_into lo "$GLUCOSE_LOW"
+  show_alert predict "$T_ALERT_PREDICT_TITLE" "$(tr_ "$T_ALERT_PREDICT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "lo=$lo" "m=$eta")"
+}
 
 # Threshold alerts; called only for a fresh reading.
 check_alert() {
@@ -1258,7 +1313,10 @@ fi
 # Alerts: threshold alerts only for a fresh reading; when there is no fresh data (offline or the sensor
 # is silent) the no-data alert, computed from the age of the last known reading.
 if [ -n "$age" ]; then
-  if [ -z "$offline" ] && (( age < STALE_MIN )); then check_alert "$val" "$arrow"
+  if [ -z "$offline" ] && (( age < STALE_MIN )); then
+    (( ALERT_LOW_ON && ALERT_PREDICT_MIN > 0 )) && [ -n "${epoch:-}" ] && update_recent
+    check_alert "$val" "$arrow"
+    check_predictive_alert
   else check_nodata_alert "$age"; fi
 fi
 

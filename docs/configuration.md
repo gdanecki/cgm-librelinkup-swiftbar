@@ -40,6 +40,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
+| `ALERT_PREDICT_MIN` | `20` | predictive low alert: warn when the glucose is on course to reach the low threshold within this many minutes (0 = off) |
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
@@ -146,7 +147,18 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 |---|---|---|
 | Low | fresh reading `< GLUCOSE_LOW` | reading `>= GLUCOSE_LOW + ALERT_HYST` |
 | High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
+| Falling (predictive) | the glucose is above `GLUCOSE_LOW` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
+
+**Predictive low alert ("Glucose falling").** The plain low alert fires only after the threshold is crossed; this one warns
+before. The plugin keeps the last ~30 minutes of fresh readings (`cache/recent`), fits a straight line through the last
+10 minutes and warns when that line reaches `GLUCOSE_LOW` within `ALERT_PREDICT_MIN` minutes (default 20), e.g.
+*108 mg/dL ↓: below 70 mg/dL in about 19 min*. To keep false alarms down it needs **all** of: the sensor's own trend
+arrow says falling (`↓` or `↘`), at least 4 readings spanning 4+ minutes, a fall of at least 1 mg/dL per minute (the
+Libre arrow boundary) and a clearly linear trend (r² ≥ 0.5). It uses the same repeat interval as the other alerts, follows the
+snooze (it is not urgent: a reading below 54 mg/dL is handled by the normal low alert) and is skipped when low alerts
+are off or the value is already below the threshold. `ALERT_PREDICT_MIN=0` turns it off. It extrapolates a trend; it
+cannot know about food, insulin or exercise, so treat it as a heads-up, not a forecast.
 
 **Thresholds from the Libre app.** Unless `GLUCOSE_LOW` / `GLUCOSE_HIGH` are set in your config, the plugin uses the target
 range you set in the Libre app. The API reports it (`targetLow` / `targetHigh`), the plugin remembers it in `cache/targets`

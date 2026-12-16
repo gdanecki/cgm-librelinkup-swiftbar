@@ -24,6 +24,8 @@ ALERT_LOW_ON=1
 ALERT_HIGH_ON=0
 # No-data alert after this many minutes (0 = off)
 ALERT_NODATA_MIN=20
+# Predictive low alert: warn when the glucose is on course to reach GLUCOSE_LOW within this many minutes (0 = off)
+ALERT_PREDICT_MIN=20
 # Repeat interval (minutes) and hysteresis (in the selected unit)
 ALERT_REPEAT_MIN=15
 ALERT_HYST=5

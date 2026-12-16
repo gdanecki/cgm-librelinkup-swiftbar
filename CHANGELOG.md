@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+### Added
+- **Predictive low alert** ("Glucose falling"): warns when a straight-line fit through the last 10 minutes reaches the low
+  threshold within `ALERT_PREDICT_MIN` minutes (default 20, `0` = off), e.g. *108 mg/dL ↓: below 70 mg/dL in about 19 min*.
+  Needs a falling trend arrow, at least 4 readings over 4+ minutes, a fall of at least 1 mg/dL per minute and a clearly
+  linear trend; follows the snooze and the repeat interval. Uses `cache/recent` and one `awk`, and only near the threshold.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added
@@ -137,7 +145,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.1...v1.2.0

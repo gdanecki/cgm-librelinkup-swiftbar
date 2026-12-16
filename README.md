@@ -21,7 +21,8 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
 
 - Glucose value in **mg/dL or mmol/L** with a trend arrow (`↓ ↘ → ↗ ↑`), colours for low and high values, and the
   change since the previous reading.
-- **Alerts** (system dialog + sound): low glucose, optional high glucose, and "no data" when readings stop arriving.
+- **Alerts** (system dialog + sound): low glucose, a **predictive "glucose falling" warning** before the threshold is
+  reached, optional high glucose, and "no data" when readings stop arriving.
 - **Sensor** line: age of the current sensor and time left.
 - **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
 - **HTML reports** (7 or 14 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a

@@ -40,6 +40,7 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `loginfail` | time, kind and code of the last rejected sign-in (back-off) |
 | `alert.{low,high,nodata}` | time of the last alert of each kind (a short-lived `.lock` guards the update) |
 | `snooze` | end time (epoch) of the alert snooze |
+| `recent` | the last ~30 minutes of fresh readings (`epoch value`), for the predictive low alert |
 | `targets` | target range reported by the Libre app (used as threshold defaults) |
 | `logged.<epoch>` | claim on the reading being logged, so parallel runs write one row |
 | `img/` | cached menu bar images |
