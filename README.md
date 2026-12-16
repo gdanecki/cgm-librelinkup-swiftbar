@@ -23,6 +23,7 @@ Measured: 12/15/2026 1:07:05 PM (3 min ago)
 - Refreshes every minute.
 
 - Offline mode: when there is no connection the last known reading is shown with `⚠️offline` (and its age).
+- Low-glucose alert: a system dialog with a sound when a fresh reading drops below a threshold (see *Alerts* below).
 - CSV log of every reading in `log/glucose.csv` (`date,time,value_mg_dl`, see *Logging* below).
 - Multilingual dropdown: English and Polish included, language auto-detected from macOS (see *Language* below).
 
@@ -148,7 +149,23 @@ LOG_DIR=""                  # disable logging
 LOG_DIR="$HOME/cgm-log"     # or choose another folder
 ```
 
-### 6. Optional settings
+### 6. Low-glucose alert
+
+```bash
+ALERT_LOW=70           # alert when a reading is below this (mg/dL); 0 disables
+ALERT_HYST=5           # re-arm only after the value rises to ALERT_LOW + ALERT_HYST
+ALERT_REPEAT_MIN=15    # repeat the alert this often while glucose stays low
+```
+
+A critical-style macOS dialog with a sound appears (auto-dismissed after 10 minutes). It is shown only for
+**fresh** readings, so never offline and never for stale data. State is kept in `~/.cache/librelinkup-alert`.
+Texts are in `i18n/*.sh` (`T_ALERT_TITLE`, `T_ALERT_MSG`). macOS may ask once to let SwiftBar control
+System Events / show notifications, so allow it.
+
+> The alert depends on your Mac, SwiftBar and the internet. It does **not** replace the alarms of the
+> FreeStyle Libre app or reader.
+
+### 7. Optional settings
 
 Edit in the script:
 
@@ -166,7 +183,7 @@ Edit in the script:
 3. Takes the latest reading from the first connection (`data[0]`) and computes its age from the UTC
    `FactoryTimestamp` field.
 4. Saves each valid reading to `~/.cache/librelinkup-last`; if the API cannot be reached, shows it marked `⚠️offline`.
-5. Appends the reading to the CSV log.
+5. Appends the reading to the CSV log and, if the value is low, shows the alert.
 6. Loads texts from `i18n/<lang>.sh` (English fallback).
 7. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
 

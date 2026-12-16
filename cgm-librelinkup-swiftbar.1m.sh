@@ -30,6 +30,12 @@ LAST="$HOME/.cache/librelinkup-last"   # ostatni udany odczyt (używany, gdy bra
 # Katalog z logiem CSV (data,godzina,wartość). "" = wyłączony. Domyślnie "log" obok skryptu.
 LOG_DIR="${LOG_DIR-__DEFAULT__}"
 
+# Alert o niskiej glikemii (okno systemowe). ALERT_LOW=0 wyłącza.
+ALERT_LOW=70          # próg, mg/dL: alert gdy odczyt jest poniżej
+ALERT_HYST=5          # alert „wraca do gotowości” dopiero od ALERT_LOW + ALERT_HYST
+ALERT_REPEAT_MIN=15   # co ile minut powtarzać alert, dopóki glikemia jest niska
+ALERT_STATE="$HOME/.cache/librelinkup-alert"
+
 # Język: "" = automatycznie (z ustawień macOS), albo kod pliku z katalogu i18n (np. "en", "pl").
 LANG_CODE=""
 
@@ -74,6 +80,27 @@ log_reading() {
     [ -s "$file" ] || echo "date,time,value_mg_dl" > "$file"
     [[ $(tail -n1 "$file") == "$d,$t,"* ]] || echo "$d,$t,$value" >> "$file" ) 2>/dev/null
   return 0
+}
+
+# Okno z alertem przy niskiej glikemii. Tylko dla świeżych danych; powtarzane co ALERT_REPEAT_MIN
+# minut, a po powrocie powyżej ALERT_LOW + ALERT_HYST stan jest zerowany.
+check_alert() {
+  local val=$1 arrow=$2 now last=0
+  (( ALERT_LOW > 0 )) || return 0
+  if (( val >= ALERT_LOW + ALERT_HYST )); then rm -f "$ALERT_STATE"; return 0; fi
+  (( val < ALERT_LOW )) || return 0
+  now=$(date +%s)
+  [ -f "$ALERT_STATE" ] && read -r last < "$ALERT_STATE"
+  [[ $last =~ ^[0-9]+$ ]] || last=0
+  (( now - last >= ALERT_REPEAT_MIN * 60 )) || return 0
+  ( umask 077; mkdir -p "$(dirname "$ALERT_STATE")" && echo "$now" > "$ALERT_STATE" ) 2>/dev/null
+  # Teksty jako argumenty osascript (nie wklejane do kodu AppleScript). Wszystko w tle i bez
+  # dziedziczenia wyjścia, żeby SwiftBar nie czekał na zamknięcie okna.
+  ( afplay /System/Library/Sounds/Basso.aiff &
+    osascript -e 'on run argv' \
+              -e 'display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 600' \
+              -e 'end run' "$T_ALERT_TITLE" "$(tr_ "$T_ALERT_MSG" "v=$val" "a=$arrow")" ) \
+    </dev/null >/dev/null 2>&1 &
 }
 
 login() {
@@ -166,6 +193,9 @@ fi
 if [ -n "$offline" ]; then
   stale=" ⚠️${T_OFFLINE}${age_short:+ $age_short}"
 fi
+
+# Alert tylko przy świeżym odczycie (nie offline, nie nieaktualnym).
+[ -z "$offline" ] && [ -n "$age" ] && (( age < STALE_MIN )) && check_alert "$val" "$arrow"
 
 color=""
 (( val < 70 ))  && color=" | color=red"
