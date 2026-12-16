@@ -1,0 +1,31 @@
+# Copy to ~/.config/librelinkup.conf and edit. One KEY=value per line, no inline comments.
+# Environment variables of the same name take precedence over this file.
+
+# LibreLinkUp account e-mail (required). The password lives in the macOS Keychain.
+LLU_EMAIL=you@example.com
+
+# Server region: eu, eu2, de, fr, us, ca, au, ap, jp, ae, la
+LLU_REGION=eu
+
+# Thresholds (mg/dL): colours in the menu bar and alert limits
+GLUCOSE_LOW=70
+GLUCOSE_HIGH=180
+
+# Alerts: 1 = on, 0 = off
+ALERT_LOW_ON=1
+ALERT_HIGH_ON=0
+# No-data alert after this many minutes (0 = off)
+ALERT_NODATA_MIN=20
+# Repeat interval (minutes) and hysteresis (mg/dL)
+ALERT_REPEAT_MIN=15
+ALERT_HYST=5
+
+# Minutes after which a reading is considered stale
+STALE_MIN=10
+
+# CSV logging (1/0) and its folder (empty = default location)
+LOG_ENABLED=1
+LOG_DIR=
+
+# Language: en, pl, ... (empty = automatic, from macOS)
+LANG_CODE=
