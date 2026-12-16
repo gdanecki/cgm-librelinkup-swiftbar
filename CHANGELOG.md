@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Reports**: *Tools → Report: last 7 / 14 days* (or `script --report [DAYS]`) builds a self-contained HTML report from the
+  log and opens it in the browser: summary with GMI, time in five ranges, an AGP-style daily profile (median and
+  25-75% / 5-95% bands per hour of the day), a day-by-day table, low episodes and the fastest rise and fall. Computed
+  locally in about 0.2 s for two weeks of data; verified against an independent calculation.
+- **Last 24 h** now also shows the variability (SD and CV) and the low episodes (count, total minutes, lowest value),
+  and its header says how many hours of data it is based on when that is fewer than 23.
+- **Trend column** in the CSV logs (`date,time,value_mg_dl,trend`, the API's trend code 1-5, empty when unknown). Older
+  files are upgraded in place the first time a reading is appended.
+- The installed version is shown in the footer (*About / documentation (v1.3.0)*).
+
+### Fixed
+- Thresholds left in the wrong unit (e.g. `GLUCOSE_LOW=70` after switching to `GLUCOSE_UNIT=mmol`, which read as 70 mmol/L)
+  made every reading look like a low without any warning. Thresholds outside a plausible range are now rejected with a
+  configuration warning and replaced by the defaults.
+
 ## [1.3.0] - 2026-12-16
 
 ### Added

@@ -16,6 +16,8 @@ Last 24 h  ▂▅▂···········▃                      <- submenu, h
   Average: 128 mg/dL
   In range (70–180 mg/dL): 74%
   Below: 6%   Above: 20%
+  Variability: SD 36 mg/dL, CV 28%
+  Below 70: 3x, 95 min in total, lowest 58 mg/dL
 GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
   14 days: 6.9% (mean 148 mg/dL, data 92%)
   30 days: 7.0% (mean 151 mg/dL, data 88%)
@@ -29,8 +31,10 @@ Tools
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
+  Report: last 7 days                           <- HTML report from the log, opens in the browser
+  Report: last 14 days
   Refresh now
-  About / documentation
+  About / documentation (v1.4.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -51,6 +55,12 @@ shows up once there are at least 2 readings. The chart has one character per clo
 fixed scale of 40-300 mg/dL from `▁` to `█`; `·` means no data in that hour. The percentages are the share of readings
 below, within and above `GLUCOSE_LOW`..`GLUCOSE_HIGH`. Because gap filling (`LOG_BACKFILL_MIN`) adds 15-minute points,
 statistics weigh every logged reading equally rather than every minute.
+
+Besides the basics the submenu shows the **variability** (standard deviation and coefficient of variation, CV; a CV of
+36% or less is generally considered stable) and, when there were any, the **low episodes**: how many runs of readings
+below `GLUCOSE_LOW` (gaps of up to 20 minutes do not split a run), how many minutes they lasted in total and the lowest
+value. When the log covers fewer than 23 of the last 24 hours the header says so (`Last 24 h (7 h of data)`), so the
+numbers are not mistaken for a full day.
 
 ## GMI (estimated A1C)
 
@@ -76,9 +86,33 @@ point or more in either direction. Do not use it for treatment decisions.
 
 ## Tools and the footer
 
+The **Report** entries run the plugin itself with `--report 7|14` and open an HTML file in your browser; see
+[Reports](#reports). **About / documentation** shows the installed version.
+
 The footer is also shown on error screens (no e-mail, no data), where the tools are most useful. Entries that work on
 files (config, logs, session) appear only when the paths contain nothing but letters, digits and `._/~+@-`, because
 they are passed to SwiftBar's `shell=` without quoting. Texts are in `i18n/*.lang` (`T_TOOLS`, `T_TOOL_*`, `T_CFG_*`).
+
+## Reports
+
+*Tools → Report: last 7 / 14 days* builds a self-contained HTML page from the CSV log and opens it in the default
+browser (`~/.cgm-librelinkup-swiftbar/report/report-7d.html`, mode `600`, overwritten each time). Nothing is sent
+anywhere; it is computed locally in a fraction of a second. It contains:
+
+- **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
+- **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
+  very high `>250` mg/dL; shown in your unit).
+- **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line with the 25-75%
+  and 5-95% bands over your target range, an AGP-style chart that shows *when* highs and lows tend to happen.
+  Hours with fewer than three readings are left out.
+- **Day by day** table: readings, mean, min-max, time in range and time below range.
+- **Low episodes** (the last 25): start, minutes and lowest value.
+- **Fastest rise and fall** over about 15 minutes.
+
+You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
+name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in
+the report. Like everything here it is an overview of CGM numbers, not medical advice. The report is meant for talking
+the patterns through with your diabetes care team.
 
 ## Menu bar as an image
 

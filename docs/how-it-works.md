@@ -41,6 +41,8 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `alert.{low,high,nodata}` | time of the last alert of each kind |
 | `img/` | cached menu bar images |
 
+The `report/` folder next to `cache/` holds the generated HTML reports (not a cache; you can delete it).
+
 ## Security notes
 
 - The API response is untrusted: the reading time shown in the menu is formatted by the plugin from the parsed UTC

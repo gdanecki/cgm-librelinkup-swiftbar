@@ -23,7 +23,8 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
   change since the previous reading.
 - **Alerts** (system dialog + sound): low glucose, optional high glucose, and "no data" when readings stop arriving.
 - **Sensor** line: age of the current sensor and time left.
-- **Last 24 h** submenu: hourly chart, min / max / average and time in range.
+- **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
+- **HTML reports** (7 or 14 days) with time in ranges, an AGP-style daily profile and a day-by-day table.
 - **GMI (estimated A1C)** submenu for the last 14, 30 and 90 days.
 - **CSV logs** of every reading, with automatic filling of gaps from the server history.
 - **Offline mode** (last known reading marked `⚠️offline`), stale-data warning, and a clear reason line when something
@@ -87,7 +88,7 @@ default; see [Configuration](docs/configuration.md).
 | Document | Contents |
 |---|---|
 | [docs/configuration.md](docs/configuration.md) | working directory, every setting, Keychain, region, language, units, logging, alerts |
-| [docs/menu.md](docs/menu.md) | what the menu shows: sensor, last 24 h, GMI, tools, menu bar as an image |
+| [docs/menu.md](docs/menu.md) | what the menu shows: sensor, last 24 h, GMI, reports, tools, menu bar as an image |
 | [docs/how-it-works.md](docs/how-it-works.md) | request flow, performance, security notes |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | symptoms and fixes, reason lines, upgrading, known limitations |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each version |

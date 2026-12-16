@@ -111,9 +111,15 @@ To add a language, copy `i18n/en.lang` to `i18n/<code>.lang` and translate the v
 Every fresh reading is appended to a daily CSV file `dd-mm-yyyy.log`, e.g. `16-12-2026.log` (created automatically **outside** the SwiftBar plugin folder, so writes do not disturb SwiftBar):
 
 ```csv
-date,time,value_mg_dl
-2026-12-16,08:52,142
+date,time,value_mg_dl,trend
+2026-12-16,08:52,142,4
+2026-12-16,09:07,138,
 ```
+
+`trend` is the sensor's trend code (the API's `TrendArrow`): `1` falling fast (`↓`), `2` falling (`↘`), `3` steady (`→`),
+`4` rising (`↗`), `5` rising fast (`↑`). It is empty when unknown, e.g. for points filled in from the server history.
+Files written by versions before 1.4 have no `trend` column; they are upgraded in place the first time a new reading
+is appended (old rows get an empty trend). Statistics, GMI and reports only read the first three columns.
 
 `date` and `time` are the local time of the measurement (not of the refresh), so the same reading is never
 written twice. The "last known" reading shown while offline is not logged. The files are mode `600`; it is health data.
@@ -163,5 +169,7 @@ Edit in the script:
 `GLUCOSE_UNIT=mmol` shows mmol/L (one decimal) in the menu bar, the dropdown, alerts and statistics. Thresholds
 (`GLUCOSE_LOW`, `GLUCOSE_HIGH`, `ALERT_HYST`) are then entered in mmol/L as well, e.g. `GLUCOSE_LOW=3.9`
 (1 mmol/L = 18.018 mg/dL). Internally the plugin always works in mg/dL, and **the CSV logs stay in mg/dL**
-(`value_mg_dl`), so switching units never changes stored data. Mixing units in the config (e.g. `70` while in mmol
-mode) is flagged by the *GLUCOSE_LOW should be lower than GLUCOSE_HIGH* warning.
+(`value_mg_dl`), so switching units never changes stored data. **Thresholds left in the wrong unit are rejected**: a threshold or hysteresis outside a plausible range (20-600 mg/dL,
+about 1.1-33 mmol/L; hysteresis 1-200 mg/dL) gets a configuration warning and falls back to the default, so
+switching `GLUCOSE_UNIT` without updating `GLUCOSE_LOW` / `GLUCOSE_HIGH` (e.g. `70` in mmol/L mode) cannot silently
+turn every reading into a "low".

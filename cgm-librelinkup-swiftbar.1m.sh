@@ -14,6 +14,8 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
+VERSION="1.3.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
 
@@ -91,14 +93,18 @@ fmt_into() {
 
 # thr NAME DEFAULT_MG: a threshold given in the user's unit -> mg/dL. Invalid value: warning + default.
 thr() {
-  local n=$1 def=$2 raw=${!1-} ip fp d
+  local n=$1 def=$2 min=${3:-20} max=${4:-600} raw=${!1-} ip fp d v=""
   if [ "$GLUCOSE_UNIT" = mmol ]; then
     if [[ $raw =~ ^([0-9]{1,2})(\.([0-9]{1,2}))?$ ]]; then
       ip=${BASH_REMATCH[1]}; fp=${BASH_REMATCH[3]}00; fp=${fp:0:2}
-      printf -v "$n" %d $(( ( (10#$ip * 100 + 10#$fp) * 18018 + 50000 ) / 100000 )); return 0
+      v=$(( ( (10#$ip * 100 + 10#$fp) * 18018 + 50000 ) / 100000 ))
     fi
-  elif [[ $raw =~ ^[0-9]{1,5}$ ]]; then printf -v "$n" %d "$((10#$raw))"; return 0
+  elif [[ $raw =~ ^[0-9]{1,5}$ ]]; then v=$((10#$raw))
   fi
+  # Plausibility: a value outside MIN..MAX mg/dL (default 20-600, i.e. about 1.1-33 mmol/L) is almost certainly
+  # in the wrong unit (e.g. "70" left in the config after switching to mmol/L), so it is rejected with a warning
+  # instead of silently turning every reading into a "low".
+  if [ -n "$v" ] && (( v >= min && v <= max )); then printf -v "$n" %d "$v"; return 0; fi
   if [ -n "$raw" ]; then fmt_into d "$def"; cfg_warn invalid "$n" "$raw" "$d"; fi
   printf -v "$n" %s "$def"
 }
@@ -109,7 +115,7 @@ flag ALERT_LOW_ON 1
 flag ALERT_HIGH_ON 0
 num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
 num ALERT_REPEAT_MIN 15
-thr ALERT_HYST 5           # alert hysteresis (5 mg/dL = 0.3 mmol/L)
+thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
 num STALE_MIN 10            # a reading older than this many minutes is stale
 # The no-data alert must not come before the staleness threshold, otherwise it could never fire
 # (a reading younger than STALE_MIN is "fresh" and subject to the threshold alerts).
@@ -289,12 +295,17 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
   fi
+  # HTML reports (7 and 14 days) from the log; the plugin script itself is started with --report.
+  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
+    echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
+  fi
   # Forgets the session and the pause after a rejected sign-in: the next refresh signs in from scratch.
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
     echo "--$T_TOOL_RELOGIN | shell=/bin/rm param1=-f param2=$CACHE param3=$LOGIN_FAIL terminal=false refresh=true"
   fi
   echo "--$T_TOOL_REFRESH | refresh=true"
-  echo "--$T_TOOL_ABOUT | href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
+  echo "--$T_TOOL_ABOUT (v$VERSION) | href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 
 # Default: $BASE/log (outside the plugin folder).
@@ -302,18 +313,36 @@ print_footer() {
 [ -z "$LOG_DIR" ] && (( LOG_ENABLED )) && LOG_DIR="$BASE/log"
 
 # Appends a reading to dd-mm-yyyy.log (CSV, one file per day): date, time (local time of the measurement),
-# value in mg/dL. The same reading is never written twice (the epoch of the last write is remembered).
-# The time fields (d_iso, t_hm, d_file) are set by the main flow with a single `date` call.
+# value in mg/dL and the trend code (the API's TrendArrow: 1 = falling fast ... 3 = steady ... 5 = rising fast;
+# empty when unknown, e.g. for points filled in from the server history). The same reading is never written
+# twice (the epoch of the last write is remembered). The time fields (d_iso, t_hm, d_file) are set by the main
+# flow with a single `date` call.
 LOG_STATE="$CACHE_DIR/logged"
+LOG_HEADER="date,time,value_mg_dl,trend"
+# log_prepare FILE: makes sure FILE starts with the current header; a file from before the trend column
+# (header "date,time,value_mg_dl") is upgraded once, its rows get an empty trend.
+log_prepare() {
+  local first=""
+  if [ -s "$1" ]; then
+    read -r first < "$1"
+    if [ "$first" = "date,time,value_mg_dl" ]; then
+      awk -v h="$LOG_HEADER" 'NR == 1 { print h; next } { print $0 "," }' "$1" > "$1.tmp.$$" 2>/dev/null \
+        && mv "$1.tmp.$$" "$1" 2>/dev/null || rm -f "$1.tmp.$$"
+    fi
+  else
+    echo "$LOG_HEADER" > "$1"
+  fi
+}
 log_reading() {
-  local epoch=$1 value=$2 file="$LOG_DIR/$d_file.log" prev=""
+  local epoch=$1 value=$2 file="$LOG_DIR/$d_file.log" prev="" tcode=""
   [ -n "$LOG_DIR" ] && [ -n "$d_file" ] || return 0
   [ -r "$LOG_STATE" ] && read -r prev < "$LOG_STATE"
   [ "$prev" = "$epoch" ] && return 0
   ensure_dir "$LOG_DIR" || return 0
+  (( trend >= 1 && trend <= 5 )) && tcode=$trend
   {
-    [ -s "$file" ] || echo "date,time,value_mg_dl" > "$file"
-    echo "$d_iso,$t_hm,$value" >> "$file" && echo "$epoch" > "$LOG_STATE"
+    log_prepare "$file"
+    echo "$d_iso,$t_hm,$value,$tcode" >> "$file" && echo "$epoch" > "$LOG_STATE"
   } 2>/dev/null
   return 0
 }
@@ -477,8 +506,8 @@ backfill_log() {
     [[ $line =~ $bf_re ]] || continue
     f="$LOG_DIR/${BASH_REMATCH[4]}.log"
     {
-      [ -s "$f" ] || echo "date,time,value_mg_dl" > "$f"
-      echo "${BASH_REMATCH[2]},${BASH_REMATCH[3]},${BASH_REMATCH[5]}" >> "$f"
+      log_prepare "$f"
+      echo "${BASH_REMATCH[2]},${BASH_REMATCH[3]},${BASH_REMATCH[5]}," >> "$f"
     } 2>/dev/null
   done < <(LC_ALL=C jq -r --argjson prev "$prev" --argjson cur "$cur" '
       [ .data.graphData[]? | select(.ValueInMgPerDl | type == "number")
@@ -489,6 +518,202 @@ backfill_log() {
       | [.e, (.e | strflocaltime("%Y-%m-%d")), (.e | strflocaltime("%H:%M")), (.e | strflocaltime("%d-%m-%Y")), .v]
       | join("|")' <<<"$HTTP_BODY" 2>/dev/null)
 }
+
+# --- Report ----------------------------------------------------------------------------------------
+# `script --report [DAYS]` (started from Tools -> Report) builds a self-contained HTML report from the CSV log
+# and opens it in the browser: summary numbers, time in ranges, a daily profile (median and percentile bands for
+# every hour of the day), a day-by-day table, the low episodes and the fastest changes. Everything is computed
+# locally by one sort + one awk; the HTML is written to $BASE/report/ (mode 600) and nothing is sent anywhere.
+html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf '%s' "$t"; }
+
+# The awk program of the report. Input: log lines sorted by date and time. Output records, one per line:
+#   S|n|mean|sd|cv|min|max|%<54|%low|%in|%high|%>250|gmi|coverage|mean-of-hourly-means
+#   H|hour|n|p5|p25|p50|p75|p95      (per hour of the day with at least 3 readings)
+#   D|date|n|mean|min|max|%in|%below (per day)       E|start|minutes|lowest   (low episode)
+#   R|rise|when|fall|when            G|<svg element>  (the daily-profile chart)
+REPORT_AWK='
+function dn(y, m, d,   era, yoe, doy) {
+  if (m <= 2) y--
+  era = int(y / 400); yoe = y - era * 400
+  doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
+  return era * 146097 + yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+}
+function fv(v) { return mmol ? sprintf("%.1f", v / 18.0182) : sprintf("%d", v + 0.5) }
+function pct(h, p,   tot, target, cum, v) {          # nearest-rank percentile from the hour-of-day histogram
+  tot = hn[h]; target = int(p * tot / 100 + 0.999999); if (target < 1) target = 1
+  cum = 0
+  for (v = 0; v <= 600; v++) { cum += hist[h, v]; if (cum >= target) return v }
+  return 600
+}
+function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (300 - v) / 260 }
+function xx(h) { return left + pw * (h + 0.5) / 24 }
+function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
+$1 == "date" { next }
+{ key = $1 " " $2; if (key < thr) next
+  v = $3 + 0; if (v <= 0) next
+  split($1, D, "-"); split($2, T, ":")
+  day = dn(D[1] + 0, D[2] + 0, D[3] + 0); hh = T[1] + 0; tm = day * 1440 + hh * 60 + T[2]; h = day * 24 + hh
+  n++; sum += v; sumsq += v * v; if (min == "" || v < min) min = v; if (v > max) max = v
+  if (v < 54) vl++; else if (v < lo) lw++; else if (v <= hi) ir++; else if (v <= 250) hg++; else vh++
+  hs[h] += v; hc[h]++
+  vv = (v > 600 ? 600 : v); hist[hh, vv]++; hn[hh]++
+  if (!($1 in dseen)) { dseen[$1] = 1; dord[++nd] = $1 }
+  dsum[$1] += v; dcnt[$1]++; if (dmin[$1] == "" || v < dmin[$1]) dmin[$1] = v; if (v > dmax[$1]) dmax[$1] = v
+  if (v < lo) dlow[$1]++; else if (v <= hi) dir[$1]++
+  if (v < lo) {
+    if (inep && tm - eplast > 20) closeep()
+    if (!inep) { epn++; epstart = tm; epwhen[epn] = $1 " " $2; eplo[epn] = v; inep = 1 }
+    eplast = tm; if (v < eplo[epn]) eplo[epn] = v
+  } else if (inep) closeep()
+  np++; Ptm[np] = tm; Pv[np] = v; Pw[np] = $1 " " $2
+  while (j + 1 < np && Ptm[j + 1] <= tm - 15) j++
+  if (j >= 1 && tm - Ptm[j] <= 20 && Ptm[j] <= tm - 15) {
+    d = v - Pv[j]
+    if (d > rise) { rise = d; risew = Pw[np] }
+    if (d < fall) { fall = d; fallw = Pw[np] }
+  }
+}
+END {
+  if (n < 1) exit
+  if (inep) closeep()
+  mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
+  for (k in hc) { tot += hs[k] / hc[k]; nh++ }
+  gm = tot / nh; cov = 100 * nh / (days * 24); if (cov > 100) cov = 100
+  printf "S|%d|%.1f|%.1f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
+         vl * 100 / n + 0.5, lw * 100 / n + 0.5, ir * 100 / n + 0.5, hg * 100 / n + 0.5, vh * 100 / n + 0.5, \
+         3.31 + 0.02392 * gm, cov + 0.5, gm
+  for (hh = 0; hh < 24; hh++) if (hn[hh] >= 3) {
+    P5[hh] = pct(hh, 5); P25[hh] = pct(hh, 25); P50[hh] = pct(hh, 50); P75[hh] = pct(hh, 75); P95[hh] = pct(hh, 95)
+    printf "H|%d|%d|%d|%d|%d|%d|%d\n", hh, hn[hh], P5[hh], P25[hh], P50[hh], P75[hh], P95[hh]
+  }
+  for (i = 1; i <= nd; i++) { k = dord[i]
+    printf "D|%s|%d|%.1f|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5 }
+  for (i = 1; i <= epn; i++) printf "E|%s|%d|%d\n", epwhen[i], epm[i], eplo[i]
+  printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
+  # --- daily-profile chart (SVG), y axis fixed to 40-300 mg/dL
+  W = 720; Hh = 300; left = 46; top = 10; pw = W - left - 12; ph = Hh - top - 30
+  printf "G|<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"#fafafa\"/>\n", left, top, pw, ph
+  printf "G|<rect x=\"%d\" y=\"%.1f\" width=\"%d\" height=\"%.1f\" fill=\"#dff3e1\"/>\n", left, yy(hi), pw, yy(lo) - yy(hi)
+  for (g = 50; g <= 300; g += 50) {
+    printf "G|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"#ddd\"/>\n", left, yy(g), left + pw, yy(g)
+    printf "G|<text x=\"%d\" y=\"%.1f\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", left - 5, yy(g) + 4, fv(g)
+  }
+  for (hh = 0; hh <= 21; hh += 3)
+    printf "G|<text x=\"%.1f\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\" fill=\"#666\">%02d:00</text>\n", xx(hh), Hh - 10, hh
+  for (band = 1; band <= 2; band++) {
+    a = (band == 1 ? "P5" : "P25"); b = (band == 1 ? "P95" : "P75"); col = (band == 1 ? "#bcd3f2" : "#7fa9e6")
+    hh = 0
+    while (hh < 24) {
+      if (hn[hh] < 3) { hh++; continue }
+      s0 = hh; while (hh < 24 && hn[hh] >= 3) hh++
+      e0 = hh - 1; if (e0 == s0) continue
+      pts = ""
+      for (k = s0; k <= e0; k++) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(band == 1 ? P95[k] : P75[k]))
+      for (k = e0; k >= s0; k--) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(band == 1 ? P5[k] : P25[k]))
+      printf "G|<polygon points=\"%s\" fill=\"%s\"/>\n", pts, col
+    }
+  }
+  hh = 0
+  while (hh < 24) {
+    if (hn[hh] < 3) { hh++; continue }
+    s0 = hh; while (hh < 24 && hn[hh] >= 3) hh++
+    e0 = hh - 1; pts = ""
+    for (k = s0; k <= e0; k++) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(P50[k]))
+    if (e0 == s0) printf "G|<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.5\" fill=\"#1b4f9c\"/>\n", xx(s0), yy(P50[s0])
+    else printf "G|<polyline points=\"%s\" fill=\"none\" stroke=\"#1b4f9c\" stroke-width=\"2\"/>\n", pts
+  }
+}'
+
+# generate_report DAYS: writes and opens the HTML report; exit status 0 on success.
+generate_report() {
+  local days=$1 t0 f out k a b c d e f2 g mm
+  local -a files=()
+  [[ $days =~ ^[0-9]{1,3}$ ]] && (( days >= 1 && days <= 365 )) || days=14
+  if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; exit 1; fi
+  t0=$(date -r $(( NOW - days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1
+  while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( days + 2 )) 2>/dev/null)
+  mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
+  if (( ${#files[@]} )); then
+    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 | LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
+          -v mmol="$mm" -v days="$days" "$REPORT_AWK" 2>/dev/null)
+  else out=""; fi
+
+  # --- parse the summary and the rates records
+  local n mean sd cv mn mx pvl plw pir phg pvh gmi cov gmean sline rline
+  local have=0 rise="" risew="" fall="" fallw=""
+  sline=$(grep -m1 '^S|' <<<"$out"); [ -n "$sline" ] && have=1
+  IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov gmean <<<"$sline"
+  rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
+
+  ensure_dir "$BASE/report" || exit 1
+  local dest="$BASE/report/report-${days}d.html" lo hi vlo vhi u=$UNIT_TXT
+  fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
+  local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
+  {
+    echo '<!DOCTYPE html><html><head><meta charset="utf-8">'
+    echo "<title>$(html_esc "$T_REP_TITLE")</title>"
+    echo '<style>body{font:14px -apple-system,Helvetica,Arial,sans-serif;margin:24px auto;max-width:780px;color:#222;padding:0 12px}
+h1{font-size:22px;margin-bottom:2px}h2{font-size:16px;margin:26px 0 8px;border-bottom:1px solid #ddd;padding-bottom:3px}
+.muted{color:#666;font-size:12px}table{border-collapse:collapse;width:100%}td,th{padding:3px 8px;text-align:right;border-bottom:1px solid #eee}
+th{background:#f5f5f5}td:first-child,th:first-child{text-align:left}.cards{display:flex;flex-wrap:wrap;gap:10px}
+.card{border:1px solid #ddd;border-radius:6px;padding:8px 12px;min-width:120px}.card b{display:block;font-size:20px}
+.bar{display:flex;height:26px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{color:#fff;font-size:11px;text-align:center;line-height:26px}
+.legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
+svg{width:100%;height:auto}</style></head><body>'
+    echo "<h1>$(html_esc "$T_REP_TITLE")</h1>"
+    if (( ! have )); then
+      echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA" "n=$days")")</p></body></html>"
+    else
+      echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_PERIOD" "n=$days")") &middot; $(html_esc "$(tr_ "$T_REP_GENERATED" "t=$today_s")")</p>"
+      echo "<h2>$(html_esc "$T_REP_SUMMARY")</h2><div class=\"cards\">"
+      local v1 v2 v3 v4 v5
+      printf -v v1 '%.0f' "$mean"; fmt_into v1 "$v1"; printf -v v2 '%.0f' "$sd"; fmt_into v2 "$v2"
+      fmt_into v3 "$mn"; fmt_into v4 "$mx"
+      card() { echo "<div class=\"card\"><span class=\"muted\">$(html_esc "$1")</span><b>$2</b></div>"; }
+      card "$T_REP_READINGS" "$n"
+      card "$T_REP_COVERAGE" "${cov}%"
+      card "$T_REP_MEAN" "$v1 <small>$u</small>"
+      if (( cov >= 70 )); then card "$T_REP_GMI" "${gmi}%"; else card "$T_REP_GMI" "<small>$(html_esc "$T_REP_NA")</small>"; fi
+      card "$T_REP_SD" "$v2 <small>$u</small>"
+      card "$T_REP_CV" "${cv}%"
+      card "$T_REP_MINMAX" "$v3 / $v4 <small>$u</small>"
+      echo "</div>"
+      echo "<h2>$(html_esc "$T_REP_TIR")</h2>"
+      # one coloured segment per range; labels only on segments wide enough to hold them
+      seg() { local lab=""; (( $1 >= 5 )) && lab="$1%"; echo -n "<div style=\"flex:$1;background:$2\">$lab</div>"; }
+      echo "<div class=\"bar\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
+      echo "<div class=\"legend\"><span><i style=\"background:#a0151b\"></i>$(html_esc "$(tr_ "$T_REP_R_VLOW" "x=$vlo" "u=$u")")</span><span><i style=\"background:#e5322d\"></i>$(html_esc "$(tr_ "$T_REP_R_LOW" "x=$vlo" "lo=$lo" "u=$u")")</span><span><i style=\"background:#2e9b4a\"></i>$(html_esc "$(tr_ "$T_REP_R_IN" "lo=$lo" "hi=$hi" "u=$u")")</span><span><i style=\"background:#f0a020\"></i>$(html_esc "$(tr_ "$T_REP_R_HIGH" "hi=$hi" "x=$vhi" "u=$u")")</span><span><i style=\"background:#c76a00\"></i>$(html_esc "$(tr_ "$T_REP_R_VHIGH" "x=$vhi" "u=$u")")</span></div>"
+      echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
+      echo "<svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
+      grep '^G|' <<<"$out" | sed 's/^G|//'
+      echo "<text x=\"6\" y=\"290\" font-size=\"11\" fill=\"#666\">$u</text></svg>"
+      echo "<p class=\"muted\">$(html_esc "$T_REP_PROFILE_NOTE")</p>"
+      echo "<h2>$(html_esc "$T_REP_DAYS")</h2><table><tr><th>$(html_esc "$T_REP_COL_DATE")</th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_COL_RANGE") ($u)</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th></tr>"
+      grep '^D|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g; do
+        local m1 a1 b1; printf -v m1 '%.0f' "$c"; fmt_into m1 "$m1"; fmt_into a1 "$d"; fmt_into b1 "$e"
+        echo "<tr><td>$a</td><td>$b</td><td>$m1</td><td>$a1 &ndash; $b1</td><td>${f2}%</td><td>${g}%</td></tr>"
+      done
+      echo "</table>"
+      echo "<h2>$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")</h2>"
+      if grep -q '^E|' <<<"$out"; then
+        echo "<table><tr><th>$(html_esc "$T_REP_COL_START")</th><th>$(html_esc "$T_REP_COL_DUR")</th><th>$(html_esc "$T_REP_COL_LOWEST") ($u)</th></tr>"
+        grep '^E|' <<<"$out" | tail -n 25 | while IFS='|' read -r k a b c; do local lv; fmt_into lv "$c"; echo "<tr><td>$a</td><td>$b</td><td>$lv</td></tr>"; done
+        echo "</table>"
+      else
+        echo "<p>$(html_esc "$T_REP_LOWS_NONE")</p>"
+      fi
+      if [ -n "$risew" ]; then
+        local rr ff; fmt_into rr "${rise:-0}"; fmt_into ff "${fall#-}"
+        echo "<h2>$(html_esc "$T_REP_RATES")</h2><p>$(html_esc "$(tr_ "$T_REP_RISE" "d=$rr" "u=$u" "t=$risew")")<br>$(html_esc "$(tr_ "$T_REP_FALL" "d=$ff" "u=$u" "t=$fallw")")</p>"
+      fi
+      echo "<p class=\"muted\">$(html_esc "$T_REP_DISCLAIMER")</p></body></html>"
+    fi
+  } > "$dest.tmp.$$" 2>/dev/null && mv "$dest.tmp.$$" "$dest" 2>/dev/null || { rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; }
+  echo "$dest"
+  [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open "$dest" 2>/dev/null
+  exit 0
+}
+if [ "${1:-}" = --report ]; then generate_report "${2:-14}"; fi
 
 if [ -z "$EMAIL" ]; then
   echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
@@ -637,8 +862,10 @@ update_delta() {
 [ -n "${epoch:-}" ] && update_delta
 
 # compute_stats: statistics from the log for the last 24 h (today's and yesterday's file): count, min, max, mean,
-# share of readings below/in/above the range and an hourly text chart (fixed scale 40-300 mg/dL, "·" = no
-# data in that hour). One `date` and one `awk`.
+# share of readings below/in/above the range, variability (SD and CV), the low episodes (count, total minutes,
+# lowest value), the number of hours with data and an hourly text chart (fixed scale 40-300 mg/dL, "·" = no
+# data in that hour). One `date` and one `awk`. A low episode is a run of readings below the lower threshold
+# with gaps of at most 20 minutes.
 compute_stats() {
   local y t24 f1 f2 out
   s_n=""
@@ -659,36 +886,54 @@ compute_stats() {
     $1 == "date" { next }
     { key = $1 " " $2; if (key < thr) next
       v = $3 + 0; if (v <= 0) next
-      n++; sum += v; if (min == "" || v < min) min = v; if (v > max) max = v
+      n++; sum += v; sumsq += v * v; if (min == "" || v < min) min = v; if (v > max) max = v
       if (v < lo) b++; else if (v > hi) a++
       split($1, D, "-"); split($2, T, ":")
-      h = dn(D[1] + 0, D[2] + 0, D[3] + 0) * 24 + T[1]
+      day = dn(D[1] + 0, D[2] + 0, D[3] + 0); h = day * 24 + T[1]; tm = day * 1440 + T[1] * 60 + T[2]
       bs[h] += v; bc[h]++
-      if (first == "" || h < first) first = h; if (h > last) last = h }
+      if (first == "" || h < first) first = h; if (h > last) last = h
+      if (v < lo) {
+        if (inep && tm - eplast > 20) { epmin += eplast - epstart + 1; inep = 0 }
+        if (!inep) { epn++; epstart = tm; inep = 1 }
+        eplast = tm; if (eplow == "" || v < eplow) eplow = v
+      } else if (inep) { epmin += eplast - epstart + 1; inep = 0 } }
     END {
       if (n < 2) exit
+      if (inep) epmin += eplast - epstart + 1
+      mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
       for (h = first; h <= last; h++) {
+        if (bc[h] > 0) hrs++
         if (bc[h] > 0) { l = int((bs[h] / bc[h] - 40) / 260 * 8); if (l < 0) l = 0; if (l > 7) l = 7; sp = sp c[l] }
         else sp = sp "·"
       }
       pb = int(b * 100 / n + 0.5); pa = int(a * 100 / n + 0.5); pr = 100 - pb - pa; if (pr < 0) pr = 0
-      printf "%d|%d|%d|%d|%d|%d|%d|%s\n", n, min, max, sum / n + 0.5, pb, pr, pa, sp
+      printf "%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%s\n", n, min, max, mean + 0.5, pb, pr, pa, sd + 0.5, \
+             (mean > 0 ? 100 * sd / mean + 0.5 : 0), epn + 0, epmin + 0, (eplow == "" ? 0 : eplow), hrs, sp
     }' "$f1" "$f2" 2>/dev/null)
-  IFS='|' read -r s_n s_min s_max s_avg s_below s_in s_above s_spark <<<"$out"
-  [[ $s_n$s_min$s_max$s_avg$s_below$s_in$s_above =~ ^[0-9]+$ ]] && (( s_n >= 2 ))
+  IFS='|' read -r s_n s_min s_max s_avg s_below s_in s_above s_sd s_cv s_epn s_epmin s_eplow s_hrs s_spark <<<"$out"
+  [[ $s_n$s_min$s_max$s_avg$s_below$s_in$s_above$s_sd$s_cv$s_epn$s_epmin$s_eplow$s_hrs =~ ^[0-9]+$ ]] && (( s_n >= 2 ))
 }
 
-# print_stats: the "Last 24 h" submenu with the chart in its header.
+# print_stats: the "Last 24 h" submenu with the chart in its header. When the log covers less than 23 of the
+# 24 hours the header says how many hours of data the numbers are based on.
 print_stats() {
-  local a b c lo hi
+  local a b c lo hi sd lowest title
   compute_stats || return 0
   fmt_into a "$s_min"; fmt_into b "$s_max"; fmt_into c "$s_avg"; fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"
-  echo "$T_STATS_TITLE  $s_spark | $NOOP"
+  fmt_into sd "$s_sd"
+  title=$T_STATS_TITLE
+  (( s_hrs < 23 )) && title=$(tr_ "$T_STATS_TITLE_PART" "h=$s_hrs")
+  echo "$title  $s_spark | $NOOP"
   echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n") | $NOOP"
   echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT") | $NOOP"
   echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
   echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in") | $NOOP"
   echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above") | $NOOP"
+  echo "--$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv") | $NOOP"
+  if (( s_epn > 0 )); then     # low episodes: count, total minutes and the lowest value
+    fmt_into lowest "$s_eplow"
+    echo "--$(tr_ "$T_STATS_LOWS" "lo=$lo" "n=$s_epn" "m=$s_epmin" "v=$lowest" "u=$UNIT_TXT") | $NOOP"
+  fi
 }
 
 # --- GMI (estimated HbA1c) -----------------------------------------------------------------
