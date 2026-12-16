@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
 ### Added
 - **Snooze alerts** from *Tools* (30 min, 2 hours, until 07:00, *Resume alerts*; `--snooze`). Low, high and no-data alerts are
   suppressed while snoozed, but a reading below 54 mg/dL always alerts. The menu says until when.
@@ -135,7 +137,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.0...v1.1.1
