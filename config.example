@@ -27,6 +27,9 @@ ALERT_HYST=5
 # Minutes after which a reading is considered stale
 STALE_MIN=10
 
+# Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
+MENUBAR_STYLE=text
+
 # 'Last 24 h' submenu with chart and statistics from the log (1/0; needs logging)
 STATS_ENABLED=1
 

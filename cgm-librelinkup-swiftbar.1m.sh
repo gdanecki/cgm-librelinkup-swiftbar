@@ -45,7 +45,7 @@ cfg_warn() {  # cfg_warn RODZAJ KLUCZ [WARTOŚĆ] [DOMYŚLNA]; wartość skracam
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -119,6 +119,13 @@ fi
 if (( GLUCOSE_LOW >= GLUCOSE_HIGH )); then
   fmt_into lo_t "$GLUCOSE_LOW"; fmt_into hi_t "$GLUCOSE_HIGH"; cfg_warn range GLUCOSE_LOW "$lo_t" "$hi_t"
 fi
+# Wygląd paska: text (domyślnie) albo image. W trybie image wartość jest rysowana jako obrazek (PNG),
+# a pozycja nie ma tytułu tekstowego, który zmienia się co minutę (pomaga m.in. Bartenderowi).
+case ${MENUBAR_STYLE:-text} in
+  text|image) ;;
+  *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
+esac
+MENUBAR_STYLE=${MENUBAR_STYLE:-text}
 flag STATS_ENABLED 1
 flag GMI_ENABLED 1
 flag LOG_ENABLED 1
@@ -789,13 +796,76 @@ if [ -n "$age" ]; then
   else check_nodata_alert "$age"; fi
 fi
 
+# --- pasek menu jako obrazek -----------------------------------------------------------------
+# Obrazek (PNG, 2x) jest rysowany przez AppKit z JavaScript for Automation (osascript, bez zależności) i
+# zapamiętywany w cache/img/<klucz>.b64, więc rysowanie (ok. 0,1 s) zdarza się tylko dla nowej kombinacji
+# wartość/strzałka/kolor. Zwykły stan i stan nieaktualny to obrazy szablonowe (templateImage: macOS sam
+# dopasowuje kolor do jasnego/ciemnego paska), czerwony i pomarańczowy to obrazy kolorowe. Tekst trafia do
+# osascript wyłącznie jako argument, nigdy do kodu skryptu.
+JXA='ObjC.import("AppKit");
+function run(argv) {
+  var text = argv[0], r = +argv[1], g = +argv[2], b = +argv[3], a = +argv[4], scale = 2;
+  var font = $.NSFont.monospacedDigitSystemFontOfSizeWeight(13 * scale, $.NSFontWeightMedium);
+  var color = $.NSColor.colorWithSRGBRedGreenBlueAlpha(r, g, b, a);
+  var attrs = $.NSMutableDictionary.alloc.init;
+  attrs.setObjectForKey(font, $.NSFontAttributeName);
+  attrs.setObjectForKey(color, $.NSForegroundColorAttributeName);
+  var str = $.NSString.stringWithString(text);
+  var size = str.sizeWithAttributes(attrs);
+  var w = Math.ceil(size.width) + 2, h = 22 * scale;
+  var rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(null, w, h, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0);
+  var ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
+  $.NSGraphicsContext.saveGraphicsState; $.NSGraphicsContext.setCurrentContext(ctx);
+  str.drawAtPointWithAttributes($.NSMakePoint(1, (h - size.height) / 2), attrs);
+  $.NSGraphicsContext.restoreGraphicsState;
+  rep.size = $.NSMakeSize(w / scale, h / scale);
+  var png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $());
+  return ObjC.unwrap(png.base64EncodedStringWithOptions(0));
+}'
+
+# menubar_image TEKST KLUCZ R G B A: wypisuje base64 PNG (z cache lub świeżo narysowany), kod 1 przy błędzie.
+menubar_image() {
+  local text=$1 key=$2 f="$CACHE_DIR/img/$2.b64" b64=""
+  [ -r "$f" ] && read -r b64 < "$f"
+  # (limit powtórzeń w wyrażeniu regularnym bash na macOS to 255, więc długość sprawdzamy osobno)
+  if ! { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); }; then
+    b64=$(osascript -l JavaScript -e "$JXA" "$text" "$3" "$4" "$5" "$6" 2>/dev/null)
+    { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); } || return 1
+    ensure_dir "${f%/*}"; echo "$b64" > "$f" 2>/dev/null
+  fi
+  printf '%s' "$b64"
+}
+
+# print_menubar_title: pierwsza linia menu (tekst albo obrazek; przy błędzie rysowania wraca do tekstu).
+print_menubar_title() {
+  local plain kind rgba key img param
+  if [ "$MENUBAR_STYLE" = image ]; then
+    plain=${stale//$'\xef\xb8\x8f'/}                 # "⚠️" -> "⚠" (glif tekstowy, nie emoji: pasuje do szablonu)
+    case $color in
+      *red*)    kind=r; rgba="1 0.23 0.19 1"; param=image ;;
+      *orange*) kind=o; rgba="1 0.58 0 1";    param=image ;;
+      *gray*)   kind=g; rgba="0 0 0 0.55";    param=templateImage ;;
+      *)        kind=n; rgba="0 0 0 1";       param=templateImage ;;
+    esac
+    key="${kind}_${trend}_${vtxt//[^0-9]/p}_${plain//[^A-Za-z0-9]/_}"
+    # shellcheck disable=SC2086
+    if img=$(menubar_image "$vtxt $arrow$plain" "$key" $rgba); then
+      echo "| $param=$img"
+      echo "---"
+      echo "$vtxt $UNIT_TXT $arrow$stale"      # wartość także jako tekst (czytelność, czytniki ekranu)
+      return 0
+    fi
+  fi
+  echo "${vtxt} ${arrow}${stale}${color}"
+  echo "---"
+}
+
 color=""
 (( val < GLUCOSE_LOW ))  && color=" | color=red"
 (( val > GLUCOSE_HIGH )) && color=" | color=orange"
 [ -n "$stale" ] && [ -z "$color" ] && color=" | color=gray"
 
-echo "${vtxt} ${arrow}${stale}${color}"
-echo "---"
+print_menubar_title
 # Czas pomiaru wyświetlamy sami, z epoch (czas lokalny). Surowy tekst z API trafiłby do menu, gdzie
 # "|" rozpoczyna parametry SwiftBara (wstrzyknięcie np. shell=), więc nigdy go nie wypisujemy.
 echo "$T_MEASURED: $when_txt ($age_txt)"

@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Menu bar as an image** (`MENUBAR_STYLE=image`, opt-in): the reading is drawn as a PNG (template image for normal and
+  stale states, coloured for low/high) so that menu bar managers such as Bartender see an item without a changing
+  title. Images are drawn with `osascript -l JavaScript` and cached in `cache/img/`; falls back to text on failure.
+
 ### Changed
 - The last row of the *GMI* submenu ("Estimate, not a lab result…") now opens https://diabetes.org/about-diabetes/a1c in the
   default browser.

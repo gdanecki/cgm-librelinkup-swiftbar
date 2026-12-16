@@ -108,6 +108,7 @@ committed with the code. See [config.example](config.example) for a ready templa
 | `LLU_REGION` | `eu` | server region, see *Server region* |
 | `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see *Units* |
 | `GLUCOSE_LOW` / `GLUCOSE_HIGH` | `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit |
+| `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see *Menu bar as an image* |
 | `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
 | `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
@@ -252,6 +253,22 @@ Edit in the script:
 (1 mmol/L = 18.018 mg/dL). Internally the plugin always works in mg/dL, and **the CSV logs stay in mg/dL**
 (`value_mg_dl`), so switching units never changes stored data. Mixing units in the config (e.g. `70` while in mmol
 mode) is flagged by the *GLUCOSE_LOW should be lower than GLUCOSE_HIGH* warning.
+
+### Menu bar as an image
+
+`MENUBAR_STYLE=image` draws the value as a small picture instead of text. The main reason is **Bartender** (and similar
+menu bar managers): they tend to hide a status item whose title changes every minute, while an image-only item has
+no changing title. Whether this helps depends on how your menu bar manager identifies items, so it is opt-in; switch
+back with `MENUBAR_STYLE=text`.
+
+- The picture is drawn with AppKit through `osascript -l JavaScript` (nothing to install), 2x for retina, using the
+  menu bar's monospaced-digit font. Text goes to `osascript` only as an argument.
+- Normal and stale/offline states are **template images** (macOS tints them for light and dark menu bars; stale/offline
+  is drawn lighter). Low and high readings are **coloured** red and orange (coloured images do not adapt to the menu bar).
+- Images are cached in `cache/img/` (one tiny file per value/arrow/colour/age), so drawing (~0.1 s) happens only for a
+  new combination. The folder can be deleted at any time.
+- In image mode the first dropdown line repeats the reading as text (`64 mg/dL ↘`), for readability and screen readers.
+- If drawing fails, the plugin falls back to the normal text title.
 
 ### Menu
 
