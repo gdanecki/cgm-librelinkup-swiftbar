@@ -680,7 +680,7 @@ print_stats() {
   local a b c lo hi
   compute_stats || return 0
   fmt_into a "$s_min"; fmt_into b "$s_max"; fmt_into c "$s_avg"; fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"
-  echo "📊 $T_STATS_TITLE  $s_spark | $NOOP"
+  echo "$T_STATS_TITLE  $s_spark | $NOOP"
   echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n") | $NOOP"
   echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT") | $NOOP"
   echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
@@ -757,8 +757,8 @@ print_gmi() {
       rows="$rows--$(tr_ "$T_GMI_LOW" "d=$d" "c=$cov") | $NOOP"$'\n'
     fi
   done
-  if [ -n "$best_g" ]; then echo "🩸 $(tr_ "$T_GMI_TITLE" "g=$best_g" "d=$best_d") | $NOOP"
-  else echo "🩸 $T_GMI_NONE | $NOOP"; fi
+  if [ -n "$best_g" ]; then echo "$(tr_ "$T_GMI_TITLE" "g=$best_g" "d=$best_d") | $NOOP"
+  else echo "$T_GMI_NONE | $NOOP"; fi
   printf '%s' "$rows"
   # Ostatni wiersz otwiera w przeglądarce stronę ADA o A1C (wyjaśnienie, czym jest i jak się ją interpretuje).
   echo "--$T_GMI_NOTE | href=https://diabetes.org/about-diabetes/a1c"

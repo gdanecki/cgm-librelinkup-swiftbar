@@ -277,13 +277,13 @@ back with `MENUBAR_STYLE=text`.
 ─────────────────────────────────────
 Measured: 15-12-2026 13:07:05 (just now)
 Change: +4 mg/dL in 1 min               <- vs the previous reading (1-30 min apart)
-📊 Last 24 h  ▂▅▂···········▃           <- submenu, hourly averages
+Last 24 h  ▂▅▂···········▃           <- submenu, hourly averages
   Readings: 1390
   Min / max: 62 / 241 mg/dL
   Average: 128 mg/dL
   In range (70–180 mg/dL): 74%
   Below: 6%   Above: 20%
-🩸 GMI (est. A1C): 6.9% (14 d)          <- submenu, estimated HbA1c
+GMI (est. A1C): 6.9% (14 d)          <- submenu, estimated HbA1c
   14 days: 6.9% (mean 148 mg/dL, data 92%)
   30 days: 7.0% (mean 151 mg/dL, data 88%)
   90 days: not enough data (41% coverage)
