@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Snooze alerts** from *Tools* (30 min, 2 hours, until 07:00, *Resume alerts*; `--snooze`). Low, high and no-data alerts are
+  suppressed while snoozed, but a reading below 54 mg/dL always alerts. The menu says until when.
+- **Thresholds from the Libre app**: `GLUCOSE_LOW` / `GLUCOSE_HIGH` default to the app's target range (`targetLow` /
+  `targetHigh`, remembered in `cache/targets`) unless set in the config; `ACCOUNT_TARGETS=0` turns it off. In
+  `config.example` the two lines are now commented out.
+- **Report: comparison with the previous period** of the same length (mean, GMI, CV, time in / below / above range,
+  low episodes), and a print stylesheet for a tidy PDF.
+- **CSV export** (*Tools → Export CSV*, `--export [DAYS|all]`): sorted, de-duplicated, mg/dL (+ mmol/L column when that is
+  the display unit), revealed in Finder.
 - **Reports**: *Tools → Report: last 7 / 14 days* (or `script --report [DAYS]`) builds a self-contained HTML report from the
   log and opens it in the browser: summary with GMI, time in five ranges, an AGP-style daily profile (median and
   25-75% / 5-95% bands per hour of the day), a day-by-day table, low episodes and the fastest rise and fall. Computed
@@ -19,6 +28,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The installed version is shown in the footer (*About / documentation (v1.3.0)*).
 
 ### Fixed
+- **Parallel runs** (a manual refresh landing on the scheduled one) could write the same reading to the log several times
+  and show the same alert twice. A reading is now claimed atomically (`cache/logged.<epoch>`) and the alert timestamp is
+  updated under a short-lived lock with a re-check. Duplicate rows already in old logs are ignored by the statistics, the
+  report and the export.
 - Thresholds left in the wrong unit (e.g. `GLUCOSE_LOW=70` after switching to `GLUCOSE_UNIT=mmol`, which read as 70 mmol/L)
   made every reading look like a low without any warning. Thresholds outside a plausible range are now rejected with a
   configuration warning and replaced by the defaults.

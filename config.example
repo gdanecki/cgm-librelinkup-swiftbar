@@ -12,8 +12,12 @@ LLU_REGION=eu
 GLUCOSE_UNIT=mgdl
 
 # Thresholds: colours in the menu bar and alert limits
-GLUCOSE_LOW=70
-GLUCOSE_HIGH=180
+# By default these follow the target range set in the Libre app (remembered after the first fetch; 70 / 180 until
+# then). Uncomment to use your own values instead (they win over the app).
+# GLUCOSE_LOW=70
+# GLUCOSE_HIGH=180
+# 1 = follow the app's target range when the two lines above are not set, 0 = always use 70 / 180
+ACCOUNT_TARGETS=1
 
 # Alerts: 1 = on, 0 = off
 ALERT_LOW_ON=1

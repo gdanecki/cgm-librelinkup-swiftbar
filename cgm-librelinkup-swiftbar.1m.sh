@@ -47,7 +47,7 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -109,8 +109,20 @@ thr() {
   printf -v "$n" %s "$def"
 }
 
-thr GLUCOSE_LOW 70          # below = red and low alert (default 70 mg/dL = 3.9 mmol/L)
-thr GLUCOSE_HIGH 180        # above = orange and high alert (180 mg/dL = 10.0 mmol/L)
+# Defaults for the two thresholds: the target range set in the Libre app ("targetLow"/"targetHigh" of the
+# connection, remembered in cache/targets after the first successful fetch), unless ACCOUNT_TARGETS=0 or the
+# config sets GLUCOSE_LOW / GLUCOSE_HIGH itself. Until the first fetch (and without the app's values) 70 / 180.
+flag ACCOUNT_TARGETS 1
+TARGETS_FILE="$CACHE_DIR/targets"
+acc_low=70; acc_high=180
+if (( ACCOUNT_TARGETS )) && [ -r "$TARGETS_FILE" ]; then
+  read -r t_lo t_hi < "$TARGETS_FILE"
+  if [[ $t_lo =~ ^[0-9]{2,3}$ && $t_hi =~ ^[0-9]{2,3}$ ]] && (( t_lo >= 40 && t_hi <= 400 && t_lo < t_hi )); then
+    acc_low=$t_lo; acc_high=$t_hi
+  fi
+fi
+thr GLUCOSE_LOW "$acc_low"       # below = red and low alert (default 70 mg/dL = 3.9 mmol/L)
+thr GLUCOSE_HIGH "$acc_high"     # above = orange and high alert (180 mg/dL = 10.0 mmol/L)
 flag ALERT_LOW_ON 1
 flag ALERT_HIGH_ON 0
 num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
@@ -295,10 +307,22 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
   fi
+  # Alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
+  if [[ $SELF == /* ]] && safe_path "$SELF"; then
+    if snoozed; then
+      echo "--$T_TOOL_UNSNOOZE | shell=$SELF param1=--snooze param2=off terminal=false refresh=true"
+    else
+      echo "--$T_TOOL_SNOOZE_30 | shell=$SELF param1=--snooze param2=30 terminal=false refresh=true"
+      echo "--$T_TOOL_SNOOZE_120 | shell=$SELF param1=--snooze param2=120 terminal=false refresh=true"
+      echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
+    fi
+  fi
   # HTML reports (7 and 14 days) from the log; the plugin script itself is started with --report.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
+    echo "--$T_TOOL_EXPORT_30 | shell=$SELF param1=--export param2=30 terminal=false"
+    echo "--$T_TOOL_EXPORT_ALL | shell=$SELF param1=--export param2=all terminal=false"
   fi
   # Forgets the session and the pause after a rejected sign-in: the next refresh signs in from scratch.
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
@@ -339,6 +363,11 @@ log_reading() {
   [ -r "$LOG_STATE" ] && read -r prev < "$LOG_STATE"
   [ "$prev" = "$epoch" ] && return 0
   ensure_dir "$LOG_DIR" || return 0
+  # Parallel runs (a manual refresh landing on the scheduled one) all see the same "not logged yet" state, so
+  # the claim on a reading is an atomic file creation: the run that creates cache/logged.<epoch> writes the
+  # row, the others skip it. (noclobber makes `>` fail when the file exists; no external process is needed.)
+  ( set -C; : > "$CACHE_DIR/logged.$epoch" ) 2>/dev/null || return 0
+  [[ $prev =~ ^[0-9]+$ ]] && rm -f "$CACHE_DIR/logged.$prev"    # claims of older readings are not needed any more
   (( trend >= 1 && trend <= 5 )) && tcode=$trend
   {
     log_prepare "$file"
@@ -349,13 +378,22 @@ log_reading() {
 
 # --- alerts ---------------------------------------------------------------------------------
 # alert_due KIND: succeeds when ALERT_REPEAT_MIN has passed since the last alert of this kind; records the time.
+# Two runs may pass the first check at the same moment, so the winner takes a short-lived lock file (atomic
+# creation with noclobber) and re-reads the time under it; the other run then finds a fresh timestamp and stays
+# quiet. A lock left behind by a crashed run is removed once it is older than a minute.
+alert_last() { local last=0; [ -f "$1" ] && read -r last < "$1"; [[ $last =~ ^[0-9]+$ ]] || last=0; ALERT_LAST=$last; }
 alert_due() {
-  local f="$ALERT_STATE.$1" last=0
-  [ -f "$f" ] && read -r last < "$f"
-  [[ $last =~ ^[0-9]+$ ]] || last=0
-  (( NOW - last >= ALERT_REPEAT_MIN * 60 )) || return 1
-  ensure_dir "${f%/*}"; echo "$NOW" > "$f" 2>/dev/null
-  return 0
+  local f="$ALERT_STATE.$1" lock="$ALERT_STATE.$1.lock"
+  alert_last "$f"
+  (( NOW - ALERT_LAST >= ALERT_REPEAT_MIN * 60 )) || return 1
+  ensure_dir "${f%/*}"
+  if ! ( set -C; : > "$lock" ) 2>/dev/null; then
+    [ -n "$(find "$lock" -mmin +1 2>/dev/null)" ] && rm -f "$lock"      # stale lock from a crashed run
+    return 1
+  fi
+  alert_last "$f"
+  if (( NOW - ALERT_LAST >= ALERT_REPEAT_MIN * 60 )); then echo "$NOW" > "$f" 2>/dev/null; rm -f "$lock"; return 0; fi
+  rm -f "$lock"; return 1
 }
 # Removes the state file only if it exists (so rm is not spawned on every refresh).
 alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; }
@@ -377,18 +415,31 @@ show_alert() {
     || rm -f "$ALERT_STATE.$kind" ) </dev/null >/dev/null 2>&1 &
 }
 
+# Snooze: Tools -> "Snooze alerts" writes the end time (epoch) to cache/snooze. While it is in the future the
+# low, high and no-data alerts are suppressed, EXCEPT a reading below URGENT_LOW (54 mg/dL), which always alerts:
+# a snooze is meant for "I know, I am dealing with it", not for hiding an emergency. A snoozed alert is simply
+# not evaluated, so it fires again right after the snooze ends if the condition still holds.
+URGENT_LOW=54
+SNOOZE_FILE="$CACHE_DIR/snooze"
+snooze_until=0
+[ -r "$SNOOZE_FILE" ] && read -r snooze_until < "$SNOOZE_FILE"
+[[ $snooze_until =~ ^[0-9]+$ ]] || snooze_until=0
+snoozed() { (( snooze_until > NOW )); }
+
 # Threshold alerts; called only for a fresh reading.
 check_alert() {
-  local val=$1 arrow=$2 msg
+  local val=$1 arrow=$2 msg quiet=0
   alert_clear nodata
   msg=$(tr_ "$T_ALERT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow")
+  snoozed && quiet=1
   if (( ALERT_LOW_ON )); then
     if (( val >= GLUCOSE_LOW + ALERT_HYST )); then alert_clear low
-    elif (( val < GLUCOSE_LOW )) && alert_due low; then show_alert low "$T_ALERT_LOW_TITLE" "$msg"; fi
+    elif (( val < GLUCOSE_LOW )) && { (( ! quiet )) || (( val < URGENT_LOW )); } && alert_due low; then
+      show_alert low "$T_ALERT_LOW_TITLE" "$msg"; fi
   fi
   if (( ALERT_HIGH_ON )); then
     if (( val <= GLUCOSE_HIGH - ALERT_HYST )); then alert_clear high
-    elif (( val > GLUCOSE_HIGH )) && alert_due high; then show_alert high "$T_ALERT_HIGH_TITLE" "$msg"; fi
+    elif (( val > GLUCOSE_HIGH && ! quiet )) && alert_due high; then show_alert high "$T_ALERT_HIGH_TITLE" "$msg"; fi
   fi
 }
 
@@ -396,6 +447,7 @@ check_alert() {
 check_nodata_alert() {
   local age=$1
   (( ALERT_NODATA_MIN > 0 && age >= ALERT_NODATA_MIN )) || return 0
+  snoozed && return 0
   alert_due nodata && show_alert nodata "$T_ALERT_NODATA_TITLE" "$(tr_ "$T_ALERT_NODATA_MSG" "n=$age")"
   return 0
 }
@@ -549,7 +601,22 @@ function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (30
 function xx(h) { return left + pw * (h + 0.5) / 24 }
 function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
 $1 == "date" { next }
-{ key = $1 " " $2; if (key < thr) next
+{ key = $1 " " $2; if (key == lastkey) next; lastkey = key       # input is sorted: drop duplicate rows
+  if (key < thr) {                                                  # the previous period of the same length
+    if (key < thr2) next
+    v = $3 + 0; if (v <= 0) next
+    split($1, D, "-"); split($2, T, ":")
+    day = dn(D[1] + 0, D[2] + 0, D[3] + 0); tm = day * 1440 + T[1] * 60 + T[2]; h = day * 24 + T[1]
+    pn++; psum += v; psq += v * v
+    if (v < 54) pvl++; else if (v < lo) plw++; else if (v <= hi) pir++; else if (v <= 250) phg++; else pvh++
+    phs[h] += v; phc[h]++
+    if (v < lo) {
+      if (pin && tm - pla > 20) { pepm += pla - pst + 1; pin = 0 }
+      if (!pin) { pepn++; pst = tm; pin = 1 }
+      pla = tm
+    } else if (pin) { pepm += pla - pst + 1; pin = 0 }
+    next
+  }
   v = $3 + 0; if (v <= 0) next
   split($1, D, "-"); split($2, T, ":")
   day = dn(D[1] + 0, D[2] + 0, D[3] + 0); hh = T[1] + 0; tm = day * 1440 + hh * 60 + T[2]; h = day * 24 + hh
@@ -574,6 +641,15 @@ $1 == "date" { next }
   }
 }
 END {
+  if (pin) pepm += pla - pst + 1
+  if (pn > 0) {                                                   # P|n|mean|sd|cv|%<54|%low|%in|%high|%>250|gmi|coverage|episodes|minutes
+    pmean = psum / pn; pv = psq / pn - pmean * pmean; if (pv < 0) pv = 0; psd = sqrt(pv)
+    for (k in phc) { ptot += phs[k] / phc[k]; pnh++ }
+    pgm = ptot / pnh; pcov = 100 * pnh / (days * 24); if (pcov > 100) pcov = 100
+    printf "P|%d|%.1f|%.1f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
+           pvl * 100 / pn + 0.5, plw * 100 / pn + 0.5, pir * 100 / pn + 0.5, phg * 100 / pn + 0.5, pvh * 100 / pn + 0.5, \
+           3.31 + 0.02392 * pgm, pcov + 0.5, pepn + 0, pepm + 0
+  }
   if (n < 1) exit
   if (inep) closeep()
   mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
@@ -626,16 +702,17 @@ END {
 
 # generate_report DAYS: writes and opens the HTML report; exit status 0 on success.
 generate_report() {
-  local days=$1 t0 f out k a b c d e f2 g mm
+  local days=$1 t0 t1 f out k a b c d e f2 g mm
   local -a files=()
   [[ $days =~ ^[0-9]{1,3}$ ]] && (( days >= 1 && days <= 365 )) || days=14
   if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; exit 1; fi
   t0=$(date -r $(( NOW - days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1
-  while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( days + 2 )) 2>/dev/null)
+  t1=$(date -r $(( NOW - 2 * days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1     # start of the previous period
+  while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 | LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v days="$days" "$REPORT_AWK" 2>/dev/null)
+          -v mmol="$mm" -v days="$days" -v thr2="$t1" "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
   # --- parse the summary and the rates records
@@ -659,7 +736,8 @@ th{background:#f5f5f5}td:first-child,th:first-child{text-align:left}.cards{displ
 .card{border:1px solid #ddd;border-radius:6px;padding:8px 12px;min-width:120px}.card b{display:block;font-size:20px}
 .bar{display:flex;height:26px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{color:#fff;font-size:11px;text-align:center;line-height:26px}
 .legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
-svg{width:100%;height:auto}</style></head><body>'
+svg{width:100%;height:auto}
+@media print{body{margin:0;max-width:none;font-size:12px}h2{break-after:avoid}table,svg,.cards,.bar{break-inside:avoid}.card{border-color:#999}}</style></head><body>'
     echo "<h1>$(html_esc "$T_REP_TITLE")</h1>"
     if (( ! have )); then
       echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA" "n=$days")")</p></body></html>"
@@ -683,6 +761,42 @@ svg{width:100%;height:auto}</style></head><body>'
       seg() { local lab=""; (( $1 >= 5 )) && lab="$1%"; echo -n "<div style=\"flex:$1;background:$2\">$lab</div>"; }
       echo "<div class=\"bar\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
       echo "<div class=\"legend\"><span><i style=\"background:#a0151b\"></i>$(html_esc "$(tr_ "$T_REP_R_VLOW" "x=$vlo" "u=$u")")</span><span><i style=\"background:#e5322d\"></i>$(html_esc "$(tr_ "$T_REP_R_LOW" "x=$vlo" "lo=$lo" "u=$u")")</span><span><i style=\"background:#2e9b4a\"></i>$(html_esc "$(tr_ "$T_REP_R_IN" "lo=$lo" "hi=$hi" "u=$u")")</span><span><i style=\"background:#f0a020\"></i>$(html_esc "$(tr_ "$T_REP_R_HIGH" "hi=$hi" "x=$vhi" "u=$u")")</span><span><i style=\"background:#c76a00\"></i>$(html_esc "$(tr_ "$T_REP_R_VHIGH" "x=$vhi" "u=$u")")</span></div>"
+      # --- comparison with the previous period of the same length (only when it has data)
+      local pline qn qmean qsd qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm
+      pline=$(grep -m1 '^P|' <<<"$out")
+      if [ -n "$pline" ]; then
+        IFS='|' read -r k qn qmean qsd qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm <<<"$pline"
+        local cepn cepm; cepn=$(grep -c '^E|' <<<"$out"); cepm=$(grep '^E|' <<<"$out" | awk -F'|' '{ s += $3 } END { print s + 0 }')
+        local m_p m_c m_d dd
+        cmp_row() {   # label previous current change
+          echo "<tr><td>$(html_esc "$1")</td><td>$2</td><td>$3</td><td>$4</td></tr>"
+        }
+        sgn() { local d=$1; if (( d > 0 )); then printf '+%d' "$d"; else printf '%d' "$d"; fi; }   # 0 and negatives as they are
+        echo "<h2>$(html_esc "$(tr_ "$T_REP_CMP" "n=$days")")</h2>"
+        echo "<table><tr><th></th><th>$(html_esc "$(tr_ "$T_REP_CMP_PREV" "n=$days")")</th><th>$(html_esc "$(tr_ "$T_REP_CMP_CUR" "n=$days")")</th><th>$(html_esc "$T_REP_CMP_DELTA")</th></tr>"
+        cmp_row "$T_REP_READINGS" "$qn" "$n" "$(sgn $(( n - qn )))"
+        cmp_row "$T_REP_COVERAGE" "${qcov}%" "${cov}%" "$(sgn $(( cov - qcov )))"
+        printf -v m_p '%.0f' "$qmean"; printf -v m_c '%.0f' "$mean"
+        local md=$(( m_c - m_p )) mdt
+        if [ "$GLUCOSE_UNIT" = mmol ]; then
+          local ad=$md; (( ad < 0 )) && ad=$(( -ad )); local t=$(( (ad * 10000 + 9009) / 18018 ))
+          mdt="$(( t / 10 )).$(( t % 10 ))"; (( md > 0 && t > 0 )) && mdt="+$mdt"; (( md < 0 && t > 0 )) && mdt="-$mdt"
+        else mdt=$(sgn "$md"); fi
+        fmt_into m_p "$m_p"; fmt_into m_c "$m_c"
+        cmp_row "$T_REP_MEAN ($u)" "$m_p" "$m_c" "$mdt"
+        if (( cov >= 70 && qcov >= 70 )); then
+          dd=$(awk -v a="$gmi" -v b="$qgmi" 'BEGIN { printf "%+.1f", a - b }')
+          cmp_row "$T_REP_GMI" "${qgmi}%" "${gmi}%" "$dd"
+        else cmp_row "$T_REP_GMI" "$T_REP_NA_SHORT" "$T_REP_NA_SHORT" ""; fi
+        cmp_row "$T_REP_CV" "${qcv}%" "${cv}%" "$(sgn $(( cv - qcv )))"
+        cmp_row "$T_REP_CMP_TIR" "${qir}%" "${pir}%" "$(sgn $(( pir - qir )))"
+        cmp_row "$T_REP_CMP_BELOW" "$(( qvl + qlw ))%" "$(( pvl + plw ))%" "$(sgn $(( pvl + plw - qvl - qlw )))"
+        cmp_row "$T_REP_CMP_ABOVE" "$(( qhg + qvh ))%" "$(( phg + pvh ))%" "$(sgn $(( phg + pvh - qhg - qvh )))"
+        cmp_row "$T_REP_CMP_LOWS" "$qepn" "$cepn" "$(sgn $(( cepn - qepn )))"
+        cmp_row "$T_REP_CMP_LOWMIN" "$qepm" "$cepm" "$(sgn $(( cepm - qepm )))"
+        echo "</table>"
+        (( qcov < 70 )) && echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_CMP_LOWDATA" "c=$qcov")")</p>"
+      fi
       echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
       echo "<svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
       grep '^G|' <<<"$out" | sed 's/^G|//'
@@ -714,6 +828,54 @@ svg{width:100%;height:auto}</style></head><body>'
   exit 0
 }
 if [ "${1:-}" = --report ]; then generate_report "${2:-14}"; fi
+
+# `script --export [DAYS|all]` (Tools -> Export CSV): writes the readings of the last DAYS days (default 30) or of
+# all log files as one tidy CSV (sorted, duplicates dropped, always in mg/dL plus a mmol/L column when that is the
+# display unit) to $BASE/export/ and reveals it in Finder.
+generate_export() {
+  local arg=${1:-30} days=0 t0="0000-00-00 00:00" dest f out
+  local -a files=()
+  case $arg in
+    all) ;;
+    *) [[ $arg =~ ^[0-9]{1,4}$ ]] && (( 10#$arg >= 1 && 10#$arg <= 3650 )) || arg=30
+       days=$(( 10#$arg )); t0=$(date -r $(( NOW - days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1 ;;
+  esac
+  if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_EXPORT_NOLOG" >&2; exit 1; fi
+  if (( days > 0 )); then
+    while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( days + 2 )) 2>/dev/null)
+  else
+    while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' 2>/dev/null)
+  fi
+  (( ${#files[@]} )) || { echo "no log files" >&2; exit 1; }
+  ensure_dir "$BASE/export" || exit 1
+  dest="$BASE/export/glucose-$([ "$days" -gt 0 ] && echo "${days}d" || echo all).csv"
+  cat "${files[@]}" | sort -t, -k1,1 -k2,2 | awk -F, -v thr="$t0" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" '
+    BEGIN { print "date,time,glucose_mg_dl,trend" (mmol ? ",glucose_mmol_l" : "") }
+    $1 == "date" { next }
+    { key = $1 " " $2; if (key == lastkey || key < thr) next; lastkey = key
+      v = $3 + 0; if (v <= 0) next
+      printf "%s,%s,%d,%s%s\n", $1, $2, v, $4, (mmol ? sprintf(",%.1f", v / 18.0182) : "") }' > "$dest.tmp.$$" 2>/dev/null \
+    && mv "$dest.tmp.$$" "$dest" 2>/dev/null || { rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; }
+  echo "$dest"
+  [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open -R "$dest" 2>/dev/null
+  exit 0
+}
+if [ "${1:-}" = --export ]; then generate_export "${2:-30}"; fi
+
+# `script --snooze MINUTES|morning|off`: started from the Tools menu; sets or clears the alert snooze.
+# "morning" = the next 07:00 local time. 1-1440 minutes are accepted.
+snooze_cmd() {
+  local arg=$1 until=0
+  case $arg in
+    off) rm -f "$SNOOZE_FILE"; exit 0 ;;
+    morning) until=$(date -v7H -v0M -v0S +%s 2>/dev/null) || exit 1; (( until > NOW )) || until=$(( until + 86400 )) ;;
+    *) [[ $arg =~ ^[0-9]{1,4}$ ]] && (( 10#$arg >= 1 && 10#$arg <= 1440 )) || { echo "usage: --snooze MINUTES|morning|off" >&2; exit 1; }
+       until=$(( NOW + 10#$arg * 60 )) ;;
+  esac
+  ensure_dir "${SNOOZE_FILE%/*}"; echo "$until" > "$SNOOZE_FILE" && exit 0
+  exit 1
+}
+if [ "${1:-}" = --snooze ]; then snooze_cmd "${2:-}"; fi
 
 if [ -z "$EMAIL" ]; then
   echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
@@ -749,10 +911,19 @@ reason_text() {
 
 # extract_m: takes patientId (pid), the sensor data and the newest reading (m, compact JSON) from /llu/connections.
 extract_m() {
-  pid=""; sens_a=""; sens_w=""; m=""
-  { IFS= read -r pid; IFS= read -r sens_a; IFS= read -r sens_w; IFS= read -r m; } < <(jq -r '
+  pid=""; sens_a=""; sens_w=""; acc_tlow=""; acc_thigh=""; m=""
+  { IFS= read -r pid; IFS= read -r sens_a; IFS= read -r sens_w; IFS= read -r acc_tlow; IFS= read -r acc_thigh
+    IFS= read -r m; } < <(jq -r '
       (.data[0].patientId // ""), (.data[0].sensor.a // ""), (.data[0].sensor.w // ""),
+      (.data[0].targetLow // ""), (.data[0].targetHigh // ""),
       (.data[0].glucoseMeasurement // empty | tojson)' <<<"$data" 2>/dev/null)
+}
+# save_targets: remembers the app's target range (mg/dL) for the next runs (see the threshold defaults above).
+save_targets() {
+  [[ $acc_tlow =~ ^[0-9]{2,3}$ && $acc_thigh =~ ^[0-9]{2,3}$ ]] || return 0
+  (( acc_tlow >= 40 && acc_thigh <= 400 && acc_tlow < acc_thigh )) || return 0
+  [ "$acc_tlow $acc_thigh" = "${t_lo:-} ${t_hi:-}" ] && return 0
+  ensure_dir "${TARGETS_FILE%/*}"; echo "$acc_tlow $acc_thigh" > "$TARGETS_FILE" 2>/dev/null
 }
 
 HTTP_CODE=""; HTTP_BODY=""; reason=""; BACKOFF_LEFT=""; LOGIN_CODE=""
@@ -797,6 +968,7 @@ val=$(( 10#$val ))                   # no interpretation of leading zeros as oct
 
 # Save the validated fresh reading in case there is no connection on the next refresh.
 if [ -z "$offline" ]; then
+  save_targets
   ensure_dir "${LAST%/*}"
   # Temporary file with the PID: parallel runs (manual + automatic refresh) do not overwrite each other's data.
   { printf '%s\n' "$m" > "$LAST.tmp.$$" && mv "$LAST.tmp.$$" "$LAST"; } 2>/dev/null || rm -f "$LAST.tmp.$$"
@@ -884,7 +1056,8 @@ compute_stats() {
     }
     BEGIN { c[0]="▁"; c[1]="▂"; c[2]="▃"; c[3]="▄"; c[4]="▅"; c[5]="▆"; c[6]="▇"; c[7]="█" }
     $1 == "date" { next }
-    { key = $1 " " $2; if (key < thr) next
+    { key = $1 " " $2; if (key == lastkey) next; lastkey = key       # drop duplicate rows
+      if (key < thr) next
       v = $3 + 0; if (v <= 0) next
       n++; sum += v; sumsq += v * v; if (min == "" || v < min) min = v; if (v > max) max = v
       if (v < lo) b++; else if (v > hi) a++
@@ -1164,6 +1337,11 @@ print_menubar_title
 echo "$T_MEASURED: $when_txt ($age_txt)"
 [ -n "$delta_txt" ] && echo "$delta_txt"
 print_sensor
+# While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
+if snoozed; then
+  fmt_into urgent_txt "$URGENT_LOW"
+  echo "$(tr_ "$T_SNOOZE_ACTIVE" "t=$(date -r "$snooze_until" +%H:%M)" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
+fi
 if [ -n "$offline" ]; then
   echo "$T_OFFLINE_MSG | color=red"
   echo "$(reason_text) | color=red"

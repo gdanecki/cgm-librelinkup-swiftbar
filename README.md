@@ -24,7 +24,10 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
 - **Alerts** (system dialog + sound): low glucose, optional high glucose, and "no data" when readings stop arriving.
 - **Sensor** line: age of the current sensor and time left.
 - **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
-- **HTML reports** (7 or 14 days) with time in ranges, an AGP-style daily profile and a day-by-day table.
+- **HTML reports** (7 or 14 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
+  day-by-day table; **CSV export** of the log.
+- **Snooze** for alerts from the menu (a reading below 54 mg/dL still alerts); thresholds follow the **target range from
+  the Libre app** unless you set your own.
 - **GMI (estimated A1C)** submenu for the last 14, 30 and 90 days.
 - **CSV logs** of every reading, with automatic filling of gaps from the server history.
 - **Offline mode** (last known reading marked `⚠️offline`), stale-data warning, and a clear reason line when something

@@ -33,7 +33,8 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `LLU_EMAIL` | *(empty)* | LibreLinkUp account e-mail. **Required**: until set, the menu shows a hint. |
 | `LLU_REGION` | `eu` | server region, see [Server region](#server-region) |
 | `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units) |
-| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit |
+| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app |
+| `ACCOUNT_TARGETS` | `1` | follow the target range set in the Libre app (`targetLow` / `targetHigh`), see [Alerts](#alerts) |
 | `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see [Menu bar as an image](menu.md#menu-bar-as-an-image) |
 | `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
 | `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |
@@ -146,6 +147,18 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 | Low | fresh reading `< GLUCOSE_LOW` | reading `>= GLUCOSE_LOW + ALERT_HYST` |
 | High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
+
+**Thresholds from the Libre app.** Unless `GLUCOSE_LOW` / `GLUCOSE_HIGH` are set in your config, the plugin uses the target
+range you set in the Libre app. The API reports it (`targetLow` / `targetHigh`), the plugin remembers it in `cache/targets`
+after the first successful fetch (until then, and when the app reports nothing usable, it uses 70 / 180) and follows
+changes. Setting the two keys, or `ACCOUNT_TARGETS=0`, switches this off. Note that `config.example` has the two lines
+commented out for this reason; a config copied from an older template with `GLUCOSE_LOW=70` keeps its explicit values.
+
+**Snooze.** *Tools → Snooze alerts* (30 min, 2 hours, until 07:00) suppresses the low, high and no-data alerts; the menu
+then says until when and offers *Resume alerts*. A reading below 54 mg/dL (about 3.0 mmol/L) **still alerts** during a
+snooze: it is meant for "I know, I am handling it", not for hiding an emergency. A snoozed alert is not postponed, it
+is simply not evaluated, so it fires again right after the snooze ends if the condition still holds. From a terminal:
+`cgm-librelinkup-swiftbar.1m.sh --snooze 45|morning|off`.
 
 A critical-style macOS dialog with a sound appears (auto-dismissed after 10 minutes). If the dialog cannot be shown (e.g. macOS denied the permission), a regular macOS notification with the same text is used instead; if even that fails, the alert is not marked as sent, so the next refresh tries again instead of staying silent for `ALERT_REPEAT_MIN` minutes. Low and high alerts use
 **fresh** readings only, never offline or stale data. The "no data" alert covers exactly that gap, so a lost

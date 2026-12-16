@@ -2,7 +2,7 @@
 
 # Menu
 
-Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Menu bar as an image](#menu-bar-as-an-image)
+Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Reports](#reports) · [Export](#export) · [Menu bar as an image](#menu-bar-as-an-image)
 
 ```
 148 →                                           <- menu bar
@@ -31,8 +31,10 @@ Tools
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
+  Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
   Report: last 7 days                           <- HTML report from the log, opens in the browser
   Report: last 14 days
+  Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
   About / documentation (v1.4.0)
 ```
@@ -105,14 +107,25 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line with the 25-75%
   and 5-95% bands over your target range, an AGP-style chart that shows *when* highs and lows tend to happen.
   Hours with fewer than three readings are left out.
+- **Comparison with the previous period** of the same length (e.g. the 14 days before the last 14): readings, coverage, mean,
+  GMI, CV, time in range / below / above, number and total minutes of low episodes, each with the change. It appears when
+  the previous period has data; with less than 70% coverage there, a note says the comparison is rough.
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Low episodes** (the last 25): start, minutes and lowest value.
 - **Fastest rise and fall** over about 15 minutes.
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
 name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in
-the report. Like everything here it is an overview of CGM numbers, not medical advice. The report is meant for talking
+the report. The page has a print stylesheet, so *Print → Save as PDF* in the browser gives a tidy handout. Like everything
+here it is an overview of CGM numbers, not medical advice. The report is meant for talking
 the patterns through with your diabetes care team.
+
+## Export
+
+*Tools → Export CSV: last 30 days / all data* (or `--export [DAYS|all]`) writes the log as one tidy CSV to
+`~/.cgm-librelinkup-swiftbar/export/glucose-30d.csv` / `glucose-all.csv` (mode `600`) and reveals it in Finder. Rows are sorted,
+duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the trend code, and an extra
+`glucose_mmol_l` column when mmol/L is your display unit. Handy for a spreadsheet or for sharing with your doctor.
 
 ## Menu bar as an image
 

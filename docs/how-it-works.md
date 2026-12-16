@@ -38,10 +38,13 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `logged` | epoch of the last logged reading (de-duplication, gap filling) |
 | `region`, `client_version` | learned region redirect and client version |
 | `loginfail` | time, kind and code of the last rejected sign-in (back-off) |
-| `alert.{low,high,nodata}` | time of the last alert of each kind |
+| `alert.{low,high,nodata}` | time of the last alert of each kind (a short-lived `.lock` guards the update) |
+| `snooze` | end time (epoch) of the alert snooze |
+| `targets` | target range reported by the Libre app (used as threshold defaults) |
+| `logged.<epoch>` | claim on the reading being logged, so parallel runs write one row |
 | `img/` | cached menu bar images |
 
-The `report/` folder next to `cache/` holds the generated HTML reports (not a cache; you can delete it).
+The `report/` and `export/` folders next to `cache/` hold the generated HTML reports and CSV exports (not caches; you can delete them).
 
 ## Security notes
 
