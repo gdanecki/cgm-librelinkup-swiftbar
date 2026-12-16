@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-16
+
 ### Fixed
 - Submenus (*Last 24 h*, *Configuration warnings*, *Tools*) could not be expanded: SwiftBar greys out menu items
   without an action. Parent items and informational rows now carry a harmless no-op action (`shell=/usr/bin/true`).
@@ -79,6 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/releases/tag/v1.0.0
