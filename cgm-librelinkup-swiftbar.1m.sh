@@ -245,6 +245,11 @@ tr_() {
   printf '%s' "$out"
 }
 
+# SwiftBar wyszarza pozycje bez żadnej akcji, a wyszarzona pozycja nadrzędna nie rozwija podmenu. Dlatego
+# zarówno pozycje nadrzędne, jak i informacyjne wiersze podmenu dostają nieszkodliwą akcję: kliknięcie
+# w wiersz nic nie robi, a nadrzędna pozycja rozwija podmenu (jej akcja nie jest wtedy uruchamiana).
+NOOP="shell=/usr/bin/true terminal=false"
+
 # safe_path ŚCIEŻKA: ścieżka trafia do parametrów shell= w menu bez cudzysłowów, więc musi mieć tylko
 # bezpieczne znaki (bez spacji, cudzysłowów, "|" itp.); w przeciwnym razie pozycji nie pokazujemy.
 safe_path() { [[ $1 =~ ^[A-Za-z0-9._/~+@-]+$ ]]; }
@@ -255,7 +260,7 @@ print_footer() {
   local i t
   echo "---"
   if (( ${#WK[@]} > 0 )); then
-    echo "⚠️ $(tr_ "$T_CFG_TITLE" "n=${#WK[@]}") | color=orange"
+    echo "⚠️ $(tr_ "$T_CFG_TITLE" "n=${#WK[@]}") | color=orange $NOOP"
     for i in "${!WK[@]}"; do
       case ${WK[$i]} in
         unknown)  t=$(tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}") ;;
@@ -264,10 +269,10 @@ print_footer() {
         range)    t=$(tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}") ;;
         *)        t=$(tr_ "$T_CFG_INVALID" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
       esac
-      echo "--${t//|/}"
+      echo "--${t//|/} | $NOOP"
     done
   fi
-  echo "$T_TOOLS"
+  echo "$T_TOOLS | $NOOP"
   # Otwiera konfigurację w edytorze; jeśli pliku nie ma, najpierw tworzy go z pustym LLU_EMAIL.
   if safe_path "$CONF" && safe_path "$BASE"; then
     echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
@@ -667,12 +672,12 @@ print_stats() {
   local a b c lo hi
   compute_stats || return 0
   fmt_into a "$s_min"; fmt_into b "$s_max"; fmt_into c "$s_avg"; fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"
-  echo "📊 $T_STATS_TITLE  $s_spark"
-  echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n")"
-  echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT")"
-  echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT")"
-  echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in")"
-  echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above")"
+  echo "📊 $T_STATS_TITLE  $s_spark | $NOOP"
+  echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n") | $NOOP"
+  echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT") | $NOOP"
+  echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
+  echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in") | $NOOP"
+  echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above") | $NOOP"
 }
 
 # Log tylko świeżych, zwalidowanych odczytów (nie ostatniego znanego przy braku połączenia).

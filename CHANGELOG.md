@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- Submenus (*Last 24 h*, *Configuration warnings*, *Tools*) could not be expanded: SwiftBar greys out menu items
+  without an action. Parent items and informational rows now carry a harmless no-op action (`shell=/usr/bin/true`).
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
