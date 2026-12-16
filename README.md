@@ -369,6 +369,10 @@ rm ~/.cgm-librelinkup-swiftbar/cache/token
   them once in the LibreLinkUp app.
 - Without any connection **and** without a previously saved reading the menu bar shows `🩸 ?`.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 BSD 2-Clause, see [LICENSE](LICENSE).

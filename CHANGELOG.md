@@ -1,0 +1,80 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). The version is also set in the `xbar.version` header of the script.
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-16
+
+### Added
+- **Languages (i18n):** menu texts live in `i18n/<code>.lang`; English and Polish included. The language is detected
+  from macOS (`LANG_CODE` overrides it), cached, and missing keys fall back to English.
+- **Alerts** (macOS dialog + sound): low glucose, optional high glucose, and a *no data* alert when no fresh reading
+  arrives for `ALERT_NODATA_MIN` minutes. Hysteresis, repeat interval and per-alert state; falls back to a system
+  notification when the dialog cannot be shown.
+- **CSV logging** to daily files `dd-mm-yyyy.log` (`date,time,value_mg_dl`, mode `600`), with de-duplication.
+- **Log gap filling:** after a gap of `LOG_BACKFILL_MIN` minutes (Mac off, offline) the log is completed from the
+  server history (`/graph`, ~12 h, 15-minute resolution).
+- **Configuration file** `~/.cgm-librelinkup-swiftbar/config` (`KEY=value`, parsed, never executed) with environment
+  variable overrides and `config.example`; mistakes are listed in a *Configuration warnings* submenu.
+- **Single working directory** `~/.cgm-librelinkup-swiftbar/` (`config`, `cache/`, `log/`, `i18n/`), overridable with
+  `CGM_HOME`.
+- **Last 24 h** submenu: hourly text chart and statistics from the log (readings, min, max, average, time in range).
+- **Change since the previous reading** (e.g. `+4 mg/dL in 1 min`).
+- **mmol/L** display (`GLUCOSE_UNIT=mmol`); thresholds are entered in the selected unit, logs stay in mg/dL.
+- **Tools** submenu: open configuration, open log folder, forget session and sign in again, refresh, documentation.
+- **Reason lines** explaining why there is no fresh reading (missing Keychain password, sign-in rejected, new terms
+  of use, no connection, rate limit, server error, no followed accounts).
+- **Region redirect** handling (`data.redirect`) with the new region remembered, and the **client version** made
+  configurable (`LLU_CLIENT_VERSION`) and raised automatically when the server requires a newer one.
+- **Offline mode:** the last known reading is shown with `⚠️offline` and its age.
+- Sign-in back-off (`LOGIN_BACKOFF_MIN`) after the server rejects a sign-in.
+- Support for several regions via `LLU_REGION`.
+
+### Changed
+- Sign-in happens only when there is no token or the server rejected it (HTTP 401/403); network errors, 5xx and 429
+  no longer trigger a sign-in.
+- Reading time is shown in local time as `dd-mm-yyyy HH:MM:SS`, formatted by the plugin.
+- The e-mail address moved out of the script into the configuration file.
+- Fewer processes per run (about 2.5x faster): bash built-ins instead of `dirname`/`sed`/`tail`/`cat`, two `jq`
+  calls, timestamp parsed in bash, language and account hash cached.
+- Requests use `--connect-timeout 5` so a hung network does not freeze the menu.
+- `README.md` rewritten: installation, configuration, menu, performance, troubleshooting and security notes.
+
+### Fixed
+- The no-data alert could never fire when `ALERT_NODATA_MIN` was lower than `STALE_MIN` (now raised automatically,
+  with a warning).
+- Parallel runs no longer overwrite each other's `last` file (PID-suffixed temporary file).
+- Very large numbers in the config no longer overflow the arithmetic (limited to 5 digits).
+- An alert that could not be shown no longer blocks the next attempt for `ALERT_REPEAT_MIN` minutes.
+- Date parsing no longer depends on the macOS region settings.
+
+### Security
+- **Menu injection:** raw text from the API (e.g. `Timestamp`) is never printed; a `|` there could add SwiftBar
+  parameters such as `shell=`. The reading time is now formatted from the parsed UTC timestamp.
+- **Translation files are parsed, not executed** (no `source`), and `|` is stripped from their texts.
+- The session token is no longer passed in `curl` arguments (visible in `ps`) but through curl's config input;
+  tokens with unexpected characters are never used or stored.
+- Values read from the API are validated as plain numbers before use in arithmetic.
+- Paths given to SwiftBar `shell=` actions are restricted to a safe character set.
+- Everything the plugin creates is private (`umask 077`, working directory `700`).
+
+## [1.0.0] - 2026-12-15
+
+### Added
+- Glucose value in mg/dL with a trend arrow (`↓ ↘ → ↗ ↑`) in the menu bar, from the unofficial LibreLinkUp API.
+- Colours: red below 70 mg/dL, orange above 180 mg/dL, gray when the data is stale.
+- Stale-data warning with the age of the reading (default threshold 10 minutes).
+- Password stored in the macOS Keychain, session token cached in `~/.cache/librelinkup` (mode `600`) and renewed
+  automatically.
+- SwiftBar/xbar metadata, README with installation, dependencies and disclaimers, BSD 2-Clause license.
+
+### Security
+- Fixed an injection through values returned by the API.
+
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/releases/tag/v1.0.0
