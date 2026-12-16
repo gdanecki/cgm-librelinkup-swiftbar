@@ -23,6 +23,7 @@ Measured: 12/15/2026 1:07:05 PM (3 min ago)
 - Refreshes every minute.
 
 - Offline mode: when there is no connection the last known reading is shown with `⚠️offline` (and its age).
+- CSV log of every reading in `log/glucose.csv` (`date,time,value_mg_dl`, see *Logging* below).
 - Multilingual dropdown: English and Polish included, language auto-detected from macOS (see *Language* below).
 
 ## Requirements
@@ -129,7 +130,25 @@ If the language has no file, English is used; missing keys fall back to English.
 To add a language, copy `i18n/en.sh` to `i18n/<code>.sh` and translate the values
 (`{n}`, `{h}`, `{m}` are placeholders for numbers).
 
-### 5. Optional settings
+### 5. Logging
+
+Every fresh reading is appended to `log/glucose.csv` (the `log` folder is created next to the script):
+
+```csv
+date,time,value_mg_dl
+2026-12-16,08:52,142
+```
+
+`date` and `time` are the local time of the measurement (not of the refresh), so the same reading is never
+written twice. The "last known" reading shown while offline is not logged. The file is mode `600` and `log/`
+is in `.gitignore`, because it is health data.
+
+```bash
+LOG_DIR=""                  # disable logging
+LOG_DIR="$HOME/cgm-log"     # or choose another folder
+```
+
+### 6. Optional settings
 
 Edit in the script:
 
@@ -147,8 +166,9 @@ Edit in the script:
 3. Takes the latest reading from the first connection (`data[0]`) and computes its age from the UTC
    `FactoryTimestamp` field.
 4. Saves each valid reading to `~/.cache/librelinkup-last`; if the API cannot be reached, shows it marked `⚠️offline`.
-5. Loads texts from `i18n/<lang>.sh` (English fallback).
-6. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
+5. Appends the reading to the CSV log.
+6. Loads texts from `i18n/<lang>.sh` (English fallback).
+7. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
 
 ## Troubleshooting
 

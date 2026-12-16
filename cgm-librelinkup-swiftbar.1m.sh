@@ -27,6 +27,9 @@ API="https://api-eu.libreview.io"
 CACHE="$HOME/.cache/librelinkup"
 LAST="$HOME/.cache/librelinkup-last"   # ostatni udany odczyt (używany, gdy brak połączenia)
 
+# Katalog z logiem CSV (data,godzina,wartość). "" = wyłączony. Domyślnie "log" obok skryptu.
+LOG_DIR="${LOG_DIR-__DEFAULT__}"
+
 # Język: "" = automatycznie (z ustawień macOS), albo kod pliku z katalogu i18n (np. "en", "pl").
 LANG_CODE=""
 
@@ -38,7 +41,8 @@ src="${BASH_SOURCE[0]}"
 while [ -L "$src" ]; do
   t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="$(dirname "$src")/$t"
 done
-I18N_DIR="$(cd "$(dirname "$src")" 2>/dev/null && pwd)/i18n"
+SCRIPT_DIR="$(cd "$(dirname "$src")" 2>/dev/null && pwd)"
+I18N_DIR="$SCRIPT_DIR/i18n"
 [ -d "$I18N_DIR" ] || I18N_DIR="$HOME/SwiftBar/i18n"
 
 if [ -z "$LANG_CODE" ]; then
@@ -56,6 +60,20 @@ tr_() {
   local out=$1 kv; shift
   for kv in "$@"; do out=${out//"{${kv%%=*}}"/${kv#*=}}; done
   printf '%s' "$out"
+}
+
+[ "$LOG_DIR" = "__DEFAULT__" ] && LOG_DIR="$SCRIPT_DIR/log"
+
+# Dopisuje pomiar do log/glucose.csv: data, godzina (czas lokalny pomiaru), wartość mg/dL.
+# Ten sam pomiar (ta sama minuta) nie jest zapisywany dwa razy.
+log_reading() {
+  local epoch=$1 value=$2 file="$LOG_DIR/glucose.csv" d t
+  [ -n "$LOG_DIR" ] || return 0
+  d=$(date -r "$epoch" +%Y-%m-%d) && t=$(date -r "$epoch" +%H:%M) || return 0
+  ( umask 077; mkdir -p "$LOG_DIR" || exit 1
+    [ -s "$file" ] || echo "date,time,value_mg_dl" > "$file"
+    [[ $(tail -n1 "$file") == "$d,$t,"* ]] || echo "$d,$t,$value" >> "$file" ) 2>/dev/null
+  return 0
 }
 
 login() {
@@ -126,6 +144,9 @@ if epoch=$(date -j -u -f "%m/%d/%Y %I:%M:%S %p" "$fts" +%s 2>/dev/null); then
   age=$(( ( $(date +%s) - epoch ) / 60 ))
   (( age < 0 )) && age=0   # drobna rozbieżność zegarów
 fi
+
+# Log tylko świeżych, zwalidowanych odczytów (nie ostatniego znanego przy braku połączenia).
+[ -z "$offline" ] && [ -n "${epoch:-}" ] && log_reading "$epoch" "$val"
 
 age_short=""
 if [ -z "$age" ]; then
