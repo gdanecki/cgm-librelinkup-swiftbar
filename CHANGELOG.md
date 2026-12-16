@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
 ### Added
 - **GMI (estimated A1C)** submenu for the last 14, 30 and 90 days, computed from the log as the mean of hourly means,
   with data coverage; shown as reliable only at 70% coverage or more. Cached for an hour (`GMI_ENABLED` to disable).
@@ -85,7 +87,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/releases/tag/v1.0.0
