@@ -3,7 +3,7 @@
 Tiny SwiftBar plugin, showing your glucose level in the menu.
 
 ```
-112 →                                  <- menu bar: value (mg/dL) and trend arrow
+112 →                                  <- menu bar: value (mg/dL or mmol/L) and trend arrow
 ─────────────────────────────────────
 Measured: 15-12-2026 13:07:05 (3 min ago)
 ```
@@ -14,8 +14,9 @@ Measured: 15-12-2026 13:07:05 (3 min ago)
 
 ## Features
 
-- Current glucose value in mg/dL with a trend arrow (`↓ ↘ → ↗ ↑`).
-- Colour: **red** below 70 mg/dL, **orange** above 180 mg/dL.
+- Current glucose value in mg/dL or mmol/L with a trend arrow (`↓ ↘ → ↗ ↑`), and the change since the previous reading.
+- A **Last 24 h** submenu with an hourly text chart (`▂▅▃▄▆`) and statistics from the log: min, max, average, time in range.
+- Colour: **red** below `GLUCOSE_LOW` (70 mg/dL), **orange** above `GLUCOSE_HIGH` (180 mg/dL).
 - Stale-data warning: if the last reading is older than 10 minutes, its age is shown in the menu bar
   (e.g. `⚠️12m`) and the dropdown says the data may be outdated.
 - Password stored in the macOS **Keychain**, never in a file, and never passed in process arguments (`ps`).
@@ -104,10 +105,12 @@ committed with the code. See [config.example](config.example) for a ready templa
 |---|---|---|
 | `LLU_EMAIL` | *(empty)* | LibreLinkUp account e-mail. **Required**: until set, the menu shows a hint. |
 | `LLU_REGION` | `eu` | server region, see *Server region* |
-| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | `70` / `180` | mg/dL thresholds for colours and alerts |
+| `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see *Units* |
+| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit |
+| `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
-| `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` | alert repeat interval, hysteresis (mg/dL) |
+| `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
 | `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
@@ -115,7 +118,7 @@ committed with the code. See [config.example](config.example) for a ready templa
 | `LANG_CODE` | *(auto)* | language |
 
 Invalid values (non-numbers, numbers longer than 5 digits, unknown region or language) are replaced by the defaults.
-**Mistakes in the config are shown in the dropdown** as orange `⚠️ Config: …` lines, so a typo is not silent:
+**Mistakes in the config are shown in the dropdown**, in a `⚠️ Configuration warnings (N)` submenu, so a typo is not silent:
 unknown keys (e.g. `GLUCOSE_LOWW`), lines that are not `KEY=value`, invalid values (with the default used instead),
 `ALERT_NODATA_MIN` raised to `STALE_MIN`, and `GLUCOSE_LOW` not lower than `GLUCOSE_HIGH`.
 
@@ -240,6 +243,52 @@ Edit in the script:
 6. Loads texts from `i18n/<lang>.lang` (English fallback).
 7. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
 
+### Units
+
+`GLUCOSE_UNIT=mmol` shows mmol/L (one decimal) in the menu bar, the dropdown, alerts and statistics. Thresholds
+(`GLUCOSE_LOW`, `GLUCOSE_HIGH`, `ALERT_HYST`) are then entered in mmol/L as well, e.g. `GLUCOSE_LOW=3.9`
+(1 mmol/L = 18.018 mg/dL). Internally the plugin always works in mg/dL, and **the CSV logs stay in mg/dL**
+(`value_mg_dl`), so switching units never changes stored data. Mixing units in the config (e.g. `70` while in mmol
+mode) is flagged by the *GLUCOSE_LOW should be lower than GLUCOSE_HIGH* warning.
+
+### Menu
+
+```
+148 →                                   <- menu bar
+─────────────────────────────────────
+Measured: 15-12-2026 13:07:05 (just now)
+Change: +4 mg/dL in 1 min               <- vs the previous reading (1-30 min apart)
+📊 Last 24 h  ▂▅▂···········▃           <- submenu, hourly averages
+  Readings: 1390
+  Min / max: 62 / 241 mg/dL
+  Average: 128 mg/dL
+  In range (70–180 mg/dL): 74%
+  Below: 6%   Above: 20%
+─────────────────────────────────────
+⚠️ Configuration warnings (2)          <- only when the config has problems
+  Config: unknown setting BOGUS (ignored)
+  Config: invalid value of GLUCOSE_LOW ('abc'), using default 70
+Tools
+  Open configuration                    <- opens the config file in a text editor (creates it if missing)
+  Open log folder                       <- Finder, only when logging is on and the folder exists
+  Forget session and sign in again      <- removes the token and the sign-in pause (when present)
+  Refresh now
+  About / documentation
+```
+
+**Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
+minutes apart; the offline view keeps the last known change.
+
+**Last 24 h** is computed from the CSV log (today's and yesterday's file), so it needs logging (`LOG_ENABLED=1`) and
+shows up once there are at least 2 readings. The chart has one character per clock hour (average of that hour), on a
+fixed scale of 40-300 mg/dL from `▁` to `█`; `·` means no data in that hour. The percentages are the share of readings
+below, within and above `GLUCOSE_LOW`..`GLUCOSE_HIGH`. Because gap filling (`LOG_BACKFILL_MIN`) adds 15-minute points,
+statistics weigh every logged reading equally rather than every minute.
+
+The footer is also shown on error screens (no e-mail, no data), where the tools are most useful. Entries that work on
+files (config, logs, session) appear only when the paths contain nothing but letters, digits and `._/~+@-`, because
+they are passed to SwiftBar's `shell=` without quoting. Texts are in `i18n/*.lang` (`T_TOOLS`, `T_TOOL_*`, `T_CFG_*`).
+
 ### Performance
 
 Requests use `--connect-timeout 5` (and a 15 s total limit), so a hung network does not freeze the menu for long.
@@ -316,7 +365,6 @@ rm ~/.cgm-librelinkup-swiftbar/cache/token
 ## Known limitations
 
 - Only the first connection (`data[0]`) is used. With several followed people it shows whoever comes first.
-- mg/dL only.
 - New terms of use / privacy policy cannot be accepted by the plugin (on purpose). The menu tells you to accept
   them once in the LibreLinkUp app.
 - Without any connection **and** without a previously saved reading the menu bar shows `🩸 ?`.

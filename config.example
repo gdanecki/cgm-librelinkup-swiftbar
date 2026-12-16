@@ -7,7 +7,11 @@ LLU_EMAIL=you@example.com
 # Server region: eu, eu2, de, fr, us, ca, au, ap, jp, ae, la
 LLU_REGION=eu
 
-# Thresholds (mg/dL): colours in the menu bar and alert limits
+# Display unit: mgdl or mmol. Thresholds below are entered in this unit (e.g. 3.9 / 10.0 / 0.3 for mmol).
+# Logs always stay in mg/dL.
+GLUCOSE_UNIT=mgdl
+
+# Thresholds: colours in the menu bar and alert limits
 GLUCOSE_LOW=70
 GLUCOSE_HIGH=180
 
@@ -16,12 +20,15 @@ ALERT_LOW_ON=1
 ALERT_HIGH_ON=0
 # No-data alert after this many minutes (0 = off)
 ALERT_NODATA_MIN=20
-# Repeat interval (minutes) and hysteresis (mg/dL)
+# Repeat interval (minutes) and hysteresis (in the selected unit)
 ALERT_REPEAT_MIN=15
 ALERT_HYST=5
 
 # Minutes after which a reading is considered stale
 STALE_MIN=10
+
+# 'Last 24 h' submenu with chart and statistics from the log (1/0; needs logging)
+STATS_ENABLED=1
 
 # CSV logging (1/0) and its folder (empty = default location)
 LOG_ENABLED=1

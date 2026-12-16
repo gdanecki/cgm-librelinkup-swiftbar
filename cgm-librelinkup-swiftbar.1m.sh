@@ -45,7 +45,7 @@ cfg_warn() {  # cfg_warn RODZAJ KLUCZ [WARTOŚĆ] [DOMYŚLNA]; wartość skracam
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -72,20 +72,54 @@ flag() { local n=$1 raw=${!1-}
   case $raw in 1|true|TRUE|True|yes|on) printf -v "$n" 1;; 0|false|FALSE|False|no|off) printf -v "$n" 0;;
     *) [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2";; esac; }
 
-num GLUCOSE_LOW 70          # mg/dL: poniżej = czerwony i alert niskiej
-num GLUCOSE_HIGH 180        # mg/dL: powyżej = pomarańczowy i alert wysokiej
+# Jednostka wyświetlania: mgdl (domyślnie) lub mmol. Wewnątrz zawsze liczymy w mg/dL; progi z konfiguracji
+# podaje się w wybranej jednostce (w mmol/L z częścią dziesiętną, np. 3.9), a logi zostają w mg/dL.
+case ${GLUCOSE_UNIT:-mgdl} in
+  mgdl|MGDL|mg/dL|mg) GLUCOSE_UNIT=mgdl ;;
+  mmol|MMOL|mmol/L)   GLUCOSE_UNIT=mmol ;;
+  *) cfg_warn invalid GLUCOSE_UNIT "$GLUCOSE_UNIT" mgdl; GLUCOSE_UNIT=mgdl ;;
+esac
+UNIT_TXT="mg/dL"; [ "$GLUCOSE_UNIT" = mmol ] && UNIT_TXT="mmol/L"
+
+# fmt_into ZMIENNA MG: zapisuje wartość MG (mg/dL) w jednostce użytkownika (mmol/L: jedno miejsce po przecinku).
+fmt_into() {
+  local t
+  if [ "$GLUCOSE_UNIT" = mmol ]; then
+    t=$(( ($2 * 10000 + 9009) / 18018 )); printf -v "$1" '%d.%d' $(( t / 10 )) $(( t % 10 ))
+  else printf -v "$1" %d "$2"; fi
+}
+
+# thr NAZWA DOMYŚLNA_MG: próg podany w jednostce użytkownika -> mg/dL. Błędna wartość: ostrzeżenie + domyślna.
+thr() {
+  local n=$1 def=$2 raw=${!1-} ip fp d
+  if [ "$GLUCOSE_UNIT" = mmol ]; then
+    if [[ $raw =~ ^([0-9]{1,2})(\.([0-9]{1,2}))?$ ]]; then
+      ip=${BASH_REMATCH[1]}; fp=${BASH_REMATCH[3]}00; fp=${fp:0:2}
+      printf -v "$n" %d $(( ( (10#$ip * 100 + 10#$fp) * 18018 + 50000 ) / 100000 )); return 0
+    fi
+  elif [[ $raw =~ ^[0-9]{1,5}$ ]]; then printf -v "$n" %d "$((10#$raw))"; return 0
+  fi
+  if [ -n "$raw" ]; then fmt_into d "$def"; cfg_warn invalid "$n" "$raw" "$d"; fi
+  printf -v "$n" %s "$def"
+}
+
+thr GLUCOSE_LOW 70          # poniżej = czerwony i alert niskiej (domyślnie 70 mg/dL = 3.9 mmol/L)
+thr GLUCOSE_HIGH 180        # powyżej = pomarańczowy i alert wysokiej (180 mg/dL = 10.0 mmol/L)
 flag ALERT_LOW_ON 1
 flag ALERT_HIGH_ON 0
 num ALERT_NODATA_MIN 20     # 0 = alert braku danych wyłączony
 num ALERT_REPEAT_MIN 15
-num ALERT_HYST 5
+thr ALERT_HYST 5           # histereza alertów (5 mg/dL = 0.3 mmol/L)
 num STALE_MIN 10            # po tylu minutach odczyt jest nieaktualny
 # Alert braku danych nie może wyprzedzać progu nieaktualności, inaczej nigdy by się nie uruchomił
 # (odczyt młodszy niż STALE_MIN jest „świeży” i podlega alertom progowym).
 if (( ALERT_NODATA_MIN > 0 && ALERT_NODATA_MIN < STALE_MIN )); then
   cfg_warn adjusted ALERT_NODATA_MIN "$ALERT_NODATA_MIN" "$STALE_MIN"; ALERT_NODATA_MIN=$STALE_MIN
 fi
-(( GLUCOSE_LOW >= GLUCOSE_HIGH )) && cfg_warn range GLUCOSE_LOW "$GLUCOSE_LOW" "$GLUCOSE_HIGH"
+if (( GLUCOSE_LOW >= GLUCOSE_HIGH )); then
+  fmt_into lo_t "$GLUCOSE_LOW"; fmt_into hi_t "$GLUCOSE_HIGH"; cfg_warn range GLUCOSE_LOW "$lo_t" "$hi_t"
+fi
+flag STATS_ENABLED 1
 flag LOG_ENABLED 1
 num LOG_BACKFILL_MIN 20     # luka w logu dłuższa niż tyle minut jest uzupełniana z historii serwera (0 = wyłączone)
 LOG_DIR="${LOG_DIR:-}"      # puste = domyślny katalog (patrz niżej)
@@ -211,19 +245,42 @@ tr_() {
   printf '%s' "$out"
 }
 
-# print_cfg_warnings: linie ostrzeżeń o konfiguracji w dropdownie.
-print_cfg_warnings() {
+# safe_path ŚCIEŻKA: ścieżka trafia do parametrów shell= w menu bez cudzysłowów, więc musi mieć tylko
+# bezpieczne znaki (bez spacji, cudzysłowów, "|" itp.); w przeciwnym razie pozycji nie pokazujemy.
+safe_path() { [[ $1 =~ ^[A-Za-z0-9._/~+@-]+$ ]]; }
+
+# print_footer: dolna część menu. Ostrzeżenia o konfiguracji w jednym podmenu (jeśli są) i podmenu narzędzi.
+# W podmenu pozycje mają przedrostek "--". Pokazywana też na ekranach błędów (tam narzędzia są najpotrzebniejsze).
+print_footer() {
   local i t
-  for i in "${!WK[@]}"; do
-    case ${WK[$i]} in
-      unknown)  t=$(tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}") ;;
-      line)     t=$(tr_ "$T_CFG_LINE" "n=${WKEY[$i]}") ;;
-      adjusted) t=$(tr_ "$T_CFG_ADJUSTED" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
-      range)    t=$(tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}") ;;
-      *)        t=$(tr_ "$T_CFG_INVALID" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
-    esac
-    echo "⚠️ ${t//|/} | color=orange"
-  done
+  echo "---"
+  if (( ${#WK[@]} > 0 )); then
+    echo "⚠️ $(tr_ "$T_CFG_TITLE" "n=${#WK[@]}") | color=orange"
+    for i in "${!WK[@]}"; do
+      case ${WK[$i]} in
+        unknown)  t=$(tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}") ;;
+        line)     t=$(tr_ "$T_CFG_LINE" "n=${WKEY[$i]}") ;;
+        adjusted) t=$(tr_ "$T_CFG_ADJUSTED" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
+        range)    t=$(tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}") ;;
+        *)        t=$(tr_ "$T_CFG_INVALID" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
+      esac
+      echo "--${t//|/}"
+    done
+  fi
+  echo "$T_TOOLS"
+  # Otwiera konfigurację w edytorze; jeśli pliku nie ma, najpierw tworzy go z pustym LLU_EMAIL.
+  if safe_path "$CONF" && safe_path "$BASE"; then
+    echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+  fi
+  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
+    echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
+  fi
+  # Zapomina sesję i przerwę po odrzuconym logowaniu: następne odświeżenie loguje się od nowa.
+  if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
+    echo "--$T_TOOL_RELOGIN | shell=/bin/rm param1=-f param2=$CACHE param3=$LOGIN_FAIL terminal=false refresh=true"
+  fi
+  echo "--$T_TOOL_REFRESH | refresh=true"
+  echo "--$T_TOOL_ABOUT | href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 
 # Domyślnie $BASE/log (poza katalogiem pluginów).
@@ -281,7 +338,7 @@ show_alert() {
 check_alert() {
   local val=$1 arrow=$2 msg
   alert_clear nodata
-  msg=$(tr_ "$T_ALERT_MSG" "v=$val" "a=$arrow")
+  msg=$(tr_ "$T_ALERT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow")
   if (( ALERT_LOW_ON )); then
     if (( val >= GLUCOSE_LOW + ALERT_HYST )); then alert_clear low
     elif (( val < GLUCOSE_LOW )) && alert_due low; then show_alert low "$T_ALERT_LOW_TITLE" "$msg"; fi
@@ -420,7 +477,7 @@ backfill_log() {
 }
 
 if [ -z "$EMAIL" ]; then
-  echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_cfg_warnings; exit 0
+  echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
 fi
 
 # derive_reason: przyczyna braku odczytu na podstawie ostatniej odpowiedzi serwera.
@@ -481,7 +538,7 @@ if [ -z "$m" ]; then
   [ -n "$reason" ] || reason=$(derive_reason)
   m=""; [ -r "$LAST" ] && read -r m < "$LAST"
   if [ -z "$m" ]; then
-    echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; echo "$(reason_text) | color=red"; print_cfg_warnings; exit 0
+    echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; echo "$(reason_text) | color=red"; print_footer; exit 0
   fi
   offline=1
 fi
@@ -492,7 +549,7 @@ IFS='|' read -r val trend fts <<<"$(jq -r '[.ValueInMgPerDl, .TrendArrow, (.Fact
 # Dane z API są niezaufane: bash traktuje wartości w (( )) i w indeksie tablicy jako wyrażenia
 # arytmetyczne (mogą zawierać $(...)), więc przed użyciem muszą być czystymi liczbami.
 if ! [[ $val =~ ^[0-9]{1,4}$ ]]; then
-  echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; print_cfg_warnings; exit 0
+  echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; print_footer; exit 0
 fi
 val=$(( 10#$val ))                   # bez interpretacji zer wiodących jako ósemkowych
 [[ $trend =~ ^[1-5]$ ]] || trend=0   # nieznany trend => "?"
@@ -534,6 +591,90 @@ if parse_fts "$fts"; then
   [ -n "$when_txt" ] || when_txt="?"
 fi
 
+# Wyświetlana postać wartości (mg/dL lub mmol/L) dla paska menu, alertów i dropdownu.
+fmt_into vtxt "$val"
+
+# update_delta: zmiana względem poprzedniego (innego) odczytu. Plik cache/delta trzyma
+# "epoch wartość epoch_poprzedniego wartość_poprzedniego", więc poprzednia wartość nie ginie, gdy
+# ten sam odczyt zobaczymy w kilku kolejnych odświeżeniach. Zmianę pokazujemy, jeśli odstęp to 1-30 min.
+DELTA_FILE="$CACHE_DIR/delta"
+delta_txt=""
+update_delta() {
+  local ce="" cv="" pe="" pv="" dmg abs n sign dtxt t
+  [ -r "$DELTA_FILE" ] && read -r ce cv pe pv < "$DELTA_FILE"
+  if [ "$ce" != "$epoch" ]; then
+    [ -n "$offline" ] && return 0            # tryb offline: stan dotyczy innego odczytu
+    pe=$ce; pv=$cv
+    ensure_dir "${DELTA_FILE%/*}"; echo "$epoch $val $pe $pv" > "$DELTA_FILE" 2>/dev/null
+  fi
+  [[ $pe =~ ^[0-9]+$ && $pv =~ ^[0-9]+$ ]] || return 0
+  n=$(( (epoch - pe) / 60 ))
+  (( n >= 1 && n <= 30 )) || return 0
+  dmg=$(( val - pv )); abs=$dmg; (( abs < 0 )) && abs=$(( -abs ))
+  sign=""; (( dmg > 0 )) && sign="+"; (( dmg < 0 )) && sign="-"
+  if [ "$GLUCOSE_UNIT" = mmol ]; then
+    t=$(( (abs * 10000 + 9009) / 18018 )); dtxt="$(( t / 10 )).$(( t % 10 ))"
+    (( t == 0 )) && sign=""
+  else dtxt=$abs; fi
+  delta_txt=$(tr_ "$T_DELTA" "d=$sign$dtxt" "u=$UNIT_TXT" "n=$n")
+}
+[ -n "${epoch:-}" ] && update_delta
+
+# compute_stats: statystyki z logu za ostatnie 24 h (dzisiejszy i wczorajszy plik): liczba, min, max, średnia,
+# udział czasu poniżej/w/powyżej zakresu oraz godzinowy wykres tekstowy (skala stała 40-300 mg/dL, "·" = brak
+# danych w danej godzinie). Jeden `date` i jeden `awk`.
+compute_stats() {
+  local y t24 f1 f2 out
+  s_n=""
+  [ -n "$LOG_DIR" ] && (( STATS_ENABLED )) && [ -n "$d_file" ] || return 1
+  IFS='|' read -r y t24 <<<"$(date -r $(( NOW - 86400 )) '+%d-%m-%Y|%Y-%m-%d %H:%M' 2>/dev/null)"
+  [ -n "$t24" ] || return 1
+  f1="$LOG_DIR/$y.log"; f2="$LOG_DIR/$d_file.log"
+  [ -r "$f1" ] || f1=/dev/null
+  [ -r "$f2" ] && [ "$y" != "$d_file" ] || f2=/dev/null
+  out=$(LC_ALL=C awk -F, -v thr="$t24" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
+    function dn(y, m, d,   era, yoe, doy) {
+      if (m <= 2) y--
+      era = int(y / 400); yoe = y - era * 400
+      doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
+      return era * 146097 + yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+    }
+    BEGIN { c[0]="▁"; c[1]="▂"; c[2]="▃"; c[3]="▄"; c[4]="▅"; c[5]="▆"; c[6]="▇"; c[7]="█" }
+    $1 == "date" { next }
+    { key = $1 " " $2; if (key < thr) next
+      v = $3 + 0; if (v <= 0) next
+      n++; sum += v; if (min == "" || v < min) min = v; if (v > max) max = v
+      if (v < lo) b++; else if (v > hi) a++
+      split($1, D, "-"); split($2, T, ":")
+      h = dn(D[1] + 0, D[2] + 0, D[3] + 0) * 24 + T[1]
+      bs[h] += v; bc[h]++
+      if (first == "" || h < first) first = h; if (h > last) last = h }
+    END {
+      if (n < 2) exit
+      for (h = first; h <= last; h++) {
+        if (bc[h] > 0) { l = int((bs[h] / bc[h] - 40) / 260 * 8); if (l < 0) l = 0; if (l > 7) l = 7; sp = sp c[l] }
+        else sp = sp "·"
+      }
+      pb = int(b * 100 / n + 0.5); pa = int(a * 100 / n + 0.5); pr = 100 - pb - pa; if (pr < 0) pr = 0
+      printf "%d|%d|%d|%d|%d|%d|%d|%s\n", n, min, max, sum / n + 0.5, pb, pr, pa, sp
+    }' "$f1" "$f2" 2>/dev/null)
+  IFS='|' read -r s_n s_min s_max s_avg s_below s_in s_above s_spark <<<"$out"
+  [[ $s_n$s_min$s_max$s_avg$s_below$s_in$s_above =~ ^[0-9]+$ ]] && (( s_n >= 2 ))
+}
+
+# print_stats: podmenu "Ostatnie 24 h" z wykresem w nagłówku.
+print_stats() {
+  local a b c lo hi
+  compute_stats || return 0
+  fmt_into a "$s_min"; fmt_into b "$s_max"; fmt_into c "$s_avg"; fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"
+  echo "📊 $T_STATS_TITLE  $s_spark"
+  echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n")"
+  echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT")"
+  echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT")"
+  echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in")"
+  echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above")"
+}
+
 # Log tylko świeżych, zwalidowanych odczytów (nie ostatniego znanego przy braku połączenia).
 if [ -z "$offline" ] && [ -n "${epoch:-}" ]; then
   backfill_log "$epoch"    # najpierw uzupełnienie luki (zapisy starsze niż bieżący), potem bieżący odczyt
@@ -571,16 +712,18 @@ color=""
 (( val > GLUCOSE_HIGH )) && color=" | color=orange"
 [ -n "$stale" ] && [ -z "$color" ] && color=" | color=gray"
 
-echo "${val} ${arrow}${stale}${color}"
+echo "${vtxt} ${arrow}${stale}${color}"
 echo "---"
 # Czas pomiaru wyświetlamy sami, z epoch (czas lokalny). Surowy tekst z API trafiłby do menu, gdzie
 # "|" rozpoczyna parametry SwiftBara (wstrzyknięcie np. shell=), więc nigdy go nie wypisujemy.
 echo "$T_MEASURED: $when_txt ($age_txt)"
+[ -n "$delta_txt" ] && echo "$delta_txt"
 if [ -n "$offline" ]; then
   echo "$T_OFFLINE_MSG | color=red"
   echo "$(reason_text) | color=red"
 elif [ -n "$stale" ]; then
   echo "$T_STALE_MSG | color=red"
 fi
-print_cfg_warnings
+print_stats
+print_footer
 exit 0
