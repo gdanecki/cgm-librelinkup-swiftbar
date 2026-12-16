@@ -5,7 +5,7 @@ Tiny SwiftBar plugin, showing your glucose level in the menu.
 ```
 112 →                                  <- menu bar: value (mg/dL) and trend arrow
 ─────────────────────────────────────
-Pomiar: 12/15/2026 1:07:05 PM (3 min temu)
+Measured: 12/15/2026 1:07:05 PM (3 min ago)
 ```
 
 > **Disclaimer:** this project uses the unofficial LibreLinkUp API and is not affiliated with Abbott.
@@ -22,7 +22,8 @@ Pomiar: 12/15/2026 1:07:05 PM (3 min temu)
 - Session token cached in `~/.cache/librelinkup` (mode `600`) and renewed automatically.
 - Refreshes every minute.
 
-> Menu text in the dropdown is currently in Polish (`Pomiar`, `min temu`, `Dane mogą być nieaktualne`).
+- Offline mode: when there is no connection the last known reading is shown with `⚠️offline` (and its age).
+- Multilingual dropdown: English and Polish included, language auto-detected from macOS (see *Language* below).
 
 ## Requirements
 
@@ -58,6 +59,7 @@ You will use this account's credentials in the configuration steps below.
    ```bash
    git clone git@github.com:gdanecki/cgm-librelinkup-swiftbar.git
    cp cgm-librelinkup-swiftbar/cgm-librelinkup-swiftbar.1m.sh ~/SwiftBar/
+   cp -r cgm-librelinkup-swiftbar/i18n ~/SwiftBar/i18n   # translations
    chmod +x ~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh
    ```
    The `.1m.` part of the file name sets the refresh interval to 1 minute (`.30s.`, `.5m.` also work).
@@ -116,7 +118,18 @@ If your account lives in another region, replace it with one of:
 | Middle East | `api-ae.libreview.io` |
 | Latin America | `api-la.libreview.io` |
 
-### 4. Optional settings
+### 4. Language
+
+```bash
+LANG_CODE=""   # "" = auto (first macOS preferred language), or "en", "pl", ...
+```
+
+Texts live in `i18n/<code>.sh` (the folder must sit next to the script, or in `~/SwiftBar/i18n`).
+If the language has no file, English is used; missing keys fall back to English.
+To add a language, copy `i18n/en.sh` to `i18n/<code>.sh` and translate the values
+(`{n}`, `{h}`, `{m}` are placeholders for numbers).
+
+### 5. Optional settings
 
 Edit in the script:
 
@@ -133,16 +146,18 @@ Edit in the script:
    password from the Keychain and caches the new token.
 3. Takes the latest reading from the first connection (`data[0]`) and computes its age from the UTC
    `FactoryTimestamp` field.
-4. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
+4. Saves each valid reading to `~/.cache/librelinkup-last`; if the API cannot be reached, shows it marked `⚠️offline`.
+5. Loads texts from `i18n/<lang>.sh` (English fallback).
+6. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 |---|---|
-| `🩸 ?` and "Brak danych / błąd logowania" | Keychain password (`security find-generic-password -s librelinkup -a "your-address@example.com" -w`), the `EMAIL` value, the region in `API`, internet connection. |
+| `🩸 ?` and "No data / login error" (shown in your language, see `i18n/`) | Keychain password (`security find-generic-password -s librelinkup -a "your-address@example.com" -w`), the `EMAIL` value, the region in `API`, internet connection. |
 | SwiftBar shows a plugin error | That the script is executable (`chmod +x`). Run it in a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh`. The exit code must be `0`. |
 | `jq: command not found` | SwiftBar may run with a limited `PATH`. Add `export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` near the top of the script. |
-| Constant `⚠️` with "wiek nieznany" | The age could not be parsed. Inspect the reading: `jq '.data[0].glucoseMeasurement'` on the API response. `FactoryTimestamp` should look like `MM/DD/YYYY H:MM:SS AM/PM`. |
+| Constant `⚠️` with "age unknown" | The age could not be parsed. Inspect the reading: `jq '.data[0].glucoseMeasurement'` on the API response. `FactoryTimestamp` should look like `MM/DD/YYYY H:MM:SS AM/PM`. |
 | `⚠️` although the sensor works | Check whether the LibreLinkUp phone app also shows no fresh data. If so, the problem is the sensor or sharing, not the plugin. |
 | Sign-in stopped working after a while | The API may reject an outdated client version: raise `version` in the `H` headers (current value can be found in the LibreLinkUp app). The account or region may also have changed. |
 | Account locked after many failures | While sign-in fails the plugin retries every minute. Fix the Keychain password and wait. |
@@ -166,7 +181,7 @@ rm ~/.cache/librelinkup
 - mg/dL only.
 - Region redirects returned by the API and new terms-of-use acceptance are not handled. In that case sign in once
   in the LibreLinkUp app and fix `API`.
-- When offline the menu bar shows `🩸 ?` instead of the last known value.
+- Without any connection **and** without a previously saved reading the menu bar shows `🩸 ?`.
 
 ## License
 
