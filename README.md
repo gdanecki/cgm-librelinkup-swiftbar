@@ -24,7 +24,7 @@ Measured: 12/15/2026 1:07:05 PM (3 min ago)
 
 - Offline mode: when there is no connection the last known reading is shown with `⚠️offline` (and its age).
 - Low-glucose alert: a system dialog with a sound when a fresh reading drops below a threshold (see *Alerts* below).
-- CSV log of every reading in `log/glucose.csv` (`date,time,value_mg_dl`, see *Logging* below).
+- CSV log of every reading in `dd-mm-yyyy.log` (`date,time,value_mg_dl`, see *Logging* below).
 - Multilingual dropdown: English and Polish included, language auto-detected from macOS (see *Language* below).
 
 ## Requirements
@@ -61,7 +61,8 @@ You will use this account's credentials in the configuration steps below.
    ```bash
    git clone git@github.com:gdanecki/cgm-librelinkup-swiftbar.git
    cp cgm-librelinkup-swiftbar/cgm-librelinkup-swiftbar.1m.sh ~/SwiftBar/
-   cp -r cgm-librelinkup-swiftbar/i18n ~/SwiftBar/i18n   # translations
+   # translations go OUTSIDE the plugin folder (SwiftBar treats every file there as a plugin)
+   mkdir -p ~/.local/share/librelinkup && cp -r cgm-librelinkup-swiftbar/i18n ~/.local/share/librelinkup/
    chmod +x ~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh
    ```
    The `.1m.` part of the file name sets the refresh interval to 1 minute (`.30s.`, `.5m.` also work).
@@ -126,14 +127,17 @@ If your account lives in another region, replace it with one of:
 LANG_CODE=""   # "" = auto (first macOS preferred language), or "en", "pl", ...
 ```
 
-Texts live in `i18n/<code>.sh` (the folder must sit next to the script, or in `~/SwiftBar/i18n`).
+Texts live in `i18n/<code>.lang` (searched next to the script, then in `$SWIFTBAR_PLUGIN_DATA_PATH/i18n`, then in
+`~/.local/share/librelinkup/i18n`). **Do not put `i18n` in the SwiftBar plugin folder**: SwiftBar lists every file
+there as a plugin. Alternatively, symlink the script from a clone instead of copying it
+(`ln -s "$PWD/cgm-librelinkup-swiftbar.1m.sh" ~/SwiftBar/`); `i18n` is then found in the clone.
 If the language has no file, English is used; missing keys fall back to English.
-To add a language, copy `i18n/en.sh` to `i18n/<code>.sh` and translate the values
+To add a language, copy `i18n/en.lang` to `i18n/<code>.lang` and translate the values
 (`{n}`, `{h}`, `{m}` are placeholders for numbers).
 
 ### 5. Logging
 
-Every fresh reading is appended to `log/glucose.csv` (the `log` folder is created next to the script):
+Every fresh reading is appended to a daily CSV file `dd-mm-yyyy.log`, e.g. `16-12-2026.log` (created automatically **outside** the SwiftBar plugin folder, so writes do not disturb SwiftBar):
 
 ```csv
 date,time,value_mg_dl
@@ -141,12 +145,14 @@ date,time,value_mg_dl
 ```
 
 `date` and `time` are the local time of the measurement (not of the refresh), so the same reading is never
-written twice. The "last known" reading shown while offline is not logged. The file is mode `600` and `log/`
-is in `.gitignore`, because it is health data.
+written twice. The "last known" reading shown while offline is not logged. The files are mode `600`; it is health data.
+
+Default location: `$SWIFTBAR_PLUGIN_DATA_PATH/log` (provided by SwiftBar), or `~/.local/share/librelinkup/log`
+when that variable is not set. Logs from older versions (`log/` next to the script) are not moved automatically.
 
 ```bash
 LOG_DIR=""                  # disable logging
-LOG_DIR="$HOME/cgm-log"     # or choose another folder
+LOG_DIR="$HOME/cgm-log"     # or choose another folder (default: see below)
 ```
 
 ### 6. Low-glucose alert
@@ -159,7 +165,7 @@ ALERT_REPEAT_MIN=15    # repeat the alert this often while glucose stays low
 
 A critical-style macOS dialog with a sound appears (auto-dismissed after 10 minutes). It is shown only for
 **fresh** readings, so never offline and never for stale data. State is kept in `~/.cache/librelinkup-alert`.
-Texts are in `i18n/*.sh` (`T_ALERT_TITLE`, `T_ALERT_MSG`). macOS may ask once to let SwiftBar control
+Texts are in `i18n/*.lang` (`T_ALERT_TITLE`, `T_ALERT_MSG`). macOS may ask once to let SwiftBar control
 System Events / show notifications, so allow it.
 
 > The alert depends on your Mac, SwiftBar and the internet. It does **not** replace the alarms of the
@@ -184,7 +190,7 @@ Edit in the script:
    `FactoryTimestamp` field.
 4. Saves each valid reading to `~/.cache/librelinkup-last`; if the API cannot be reached, shows it marked `⚠️offline`.
 5. Appends the reading to the CSV log and, if the value is low, shows the alert.
-6. Loads texts from `i18n/<lang>.sh` (English fallback).
+6. Loads texts from `i18n/<lang>.lang` (English fallback).
 7. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
 
 ## Troubleshooting

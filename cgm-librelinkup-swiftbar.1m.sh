@@ -27,7 +27,7 @@ API="https://api-eu.libreview.io"
 CACHE="$HOME/.cache/librelinkup"
 LAST="$HOME/.cache/librelinkup-last"   # ostatni udany odczyt (używany, gdy brak połączenia)
 
-# Katalog z logiem CSV (data,godzina,wartość). "" = wyłączony. Domyślnie "log" obok skryptu.
+# Katalog z logiem CSV (data,godzina,wartość). "" = wyłączony. Domyślnie poza katalogiem pluginów (patrz niżej).
 LOG_DIR="${LOG_DIR-__DEFAULT__}"
 
 # Alert o niskiej glikemii (okno systemowe). ALERT_LOW=0 wyłącza.
@@ -42,24 +42,29 @@ LANG_CODE=""
 H=(-s -m 15 -H "Content-Type: application/json" -H "product: llu.android" -H "version: 4.16.0")
 
 # --- i18n: ładowanie tekstów ---------------------------------------------------------------
-# Katalog i18n szukany obok skryptu (z rozwiązaniem dowiązania symbolicznego), potem w ~/SwiftBar.
+# SwiftBar uznaje każdy plik w katalogu pluginów za plugin, więc tłumaczenia NIE mogą tam leżeć.
+# Katalog i18n szukany kolejno: obok skryptu (po rozwiązaniu dowiązania symbolicznego, czyli w klonie
+# repozytorium), w katalogu danych SwiftBara, w ~/.local/share/librelinkup.
 src="${BASH_SOURCE[0]}"
 while [ -L "$src" ]; do
   t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="$(dirname "$src")/$t"
 done
 SCRIPT_DIR="$(cd "$(dirname "$src")" 2>/dev/null && pwd)"
-I18N_DIR="$SCRIPT_DIR/i18n"
-[ -d "$I18N_DIR" ] || I18N_DIR="$HOME/SwiftBar/i18n"
+I18N_DIR=""
+for d in "$SCRIPT_DIR/i18n" "${SWIFTBAR_PLUGIN_DATA_PATH:+$SWIFTBAR_PLUGIN_DATA_PATH/i18n}" \
+         "$HOME/.local/share/librelinkup/i18n"; do
+  [ -n "$d" ] && [ -f "$d/en.lang" ] && { I18N_DIR=$d; break; }
+done
 
 if [ -z "$LANG_CODE" ]; then
   # Pierwszy preferowany język macOS, np. "pl-PL" => "pl".
   LANG_CODE=$(defaults read -g AppleLanguages 2>/dev/null | sed -n 's/^[[:space:]]*"\{0,1\}\([A-Za-z]\{2,3\}\).*/\1/p' | head -n1 | tr 'A-Z' 'a-z')
 fi
 # Kod trafia do ścieżki pliku: tylko litery, i musi istnieć odpowiedni plik; w przeciwnym razie angielski.
-[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -f "$I18N_DIR/$LANG_CODE.sh" ]] || LANG_CODE="en"
+[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -f "$I18N_DIR/$LANG_CODE.lang" ]] || LANG_CODE="en"
 # shellcheck disable=SC1090
-source "$I18N_DIR/en.sh" 2>/dev/null          # wartości domyślne dla brakujących kluczy
-[ "$LANG_CODE" = "en" ] || source "$I18N_DIR/$LANG_CODE.sh" 2>/dev/null
+source "$I18N_DIR/en.lang" 2>/dev/null          # wartości domyślne dla brakujących kluczy
+[ "$LANG_CODE" = "en" ] || source "$I18N_DIR/$LANG_CODE.lang" 2>/dev/null
 
 # tr TEXT KEY=VALUE...  - podstawia {klucz} wartościami (bez eval).
 tr_() {
@@ -68,14 +73,18 @@ tr_() {
   printf '%s' "$out"
 }
 
-[ "$LOG_DIR" = "__DEFAULT__" ] && LOG_DIR="$SCRIPT_DIR/log"
+# Domyślnie poza katalogiem pluginów: katalog danych SwiftBara (SWIFTBAR_PLUGIN_DATA_PATH), a gdy go
+# brak (starsze wersje, uruchomienie z terminala) ~/.local/share/librelinkup.
+[ "$LOG_DIR" = "__DEFAULT__" ] && LOG_DIR="${SWIFTBAR_PLUGIN_DATA_PATH:-$HOME/.local/share/librelinkup}/log"
 
-# Dopisuje pomiar do log/glucose.csv: data, godzina (czas lokalny pomiaru), wartość mg/dL.
+# Dopisuje pomiar do log/dd-mm-yyyy.log (CSV, jeden plik na dzień): data, godzina (czas lokalny
+# pomiaru), wartość mg/dL.
 # Ten sam pomiar (ta sama minuta) nie jest zapisywany dwa razy.
 log_reading() {
-  local epoch=$1 value=$2 file="$LOG_DIR/glucose.csv" d t
+  local epoch=$1 value=$2 file d t
   [ -n "$LOG_DIR" ] || return 0
-  d=$(date -r "$epoch" +%Y-%m-%d) && t=$(date -r "$epoch" +%H:%M) || return 0
+  d=$(date -r "$epoch" +%Y-%m-%d) && t=$(date -r "$epoch" +%H:%M) \
+    && file="$LOG_DIR/$(date -r "$epoch" +%d-%m-%Y).log" || return 0
   ( umask 077; mkdir -p "$LOG_DIR" || exit 1
     [ -s "$file" ] || echo "date,time,value_mg_dl" > "$file"
     [[ $(tail -n1 "$file") == "$d,$t,"* ]] || echo "$d,$t,$value" >> "$file" ) 2>/dev/null
