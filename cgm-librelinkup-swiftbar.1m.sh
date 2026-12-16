@@ -27,7 +27,36 @@ API="https://api-eu.libreview.io"
 CACHE="$HOME/.cache/librelinkup"
 LAST="$HOME/.cache/librelinkup-last"   # ostatni udany odczyt (używany, gdy brak połączenia)
 
+# Język: "" = automatycznie (z ustawień macOS), albo kod pliku z katalogu i18n (np. "en", "pl").
+LANG_CODE=""
+
 H=(-s -m 15 -H "Content-Type: application/json" -H "product: llu.android" -H "version: 4.16.0")
+
+# --- i18n: ładowanie tekstów ---------------------------------------------------------------
+# Katalog i18n szukany obok skryptu (z rozwiązaniem dowiązania symbolicznego), potem w ~/SwiftBar.
+src="${BASH_SOURCE[0]}"
+while [ -L "$src" ]; do
+  t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="$(dirname "$src")/$t"
+done
+I18N_DIR="$(cd "$(dirname "$src")" 2>/dev/null && pwd)/i18n"
+[ -d "$I18N_DIR" ] || I18N_DIR="$HOME/SwiftBar/i18n"
+
+if [ -z "$LANG_CODE" ]; then
+  # Pierwszy preferowany język macOS, np. "pl-PL" => "pl".
+  LANG_CODE=$(defaults read -g AppleLanguages 2>/dev/null | sed -n 's/^[[:space:]]*"\{0,1\}\([A-Za-z]\{2,3\}\).*/\1/p' | head -n1 | tr 'A-Z' 'a-z')
+fi
+# Kod trafia do ścieżki pliku: tylko litery, i musi istnieć odpowiedni plik; w przeciwnym razie angielski.
+[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -f "$I18N_DIR/$LANG_CODE.sh" ]] || LANG_CODE="en"
+# shellcheck disable=SC1090
+source "$I18N_DIR/en.sh" 2>/dev/null          # wartości domyślne dla brakujących kluczy
+[ "$LANG_CODE" = "en" ] || source "$I18N_DIR/$LANG_CODE.sh" 2>/dev/null
+
+# tr TEXT KEY=VALUE...  - podstawia {klucz} wartościami (bez eval).
+tr_() {
+  local out=$1 kv; shift
+  for kv in "$@"; do out=${out//"{${kv%%=*}}"/${kv#*=}}; done
+  printf '%s' "$out"
+}
 
 login() {
   local pass resp
@@ -63,7 +92,7 @@ offline=""
 if [ -z "$m" ]; then
   m=$(cat "$LAST" 2>/dev/null)
   if [ -z "$m" ]; then
-    echo "🩸 ?"; echo "---"; echo "Brak danych / błąd logowania / brak połączenia"; exit 0
+    echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; exit 0
   fi
   offline=1
 fi
@@ -76,7 +105,7 @@ fts=$(jq -r '.FactoryTimestamp // empty' <<<"$m" 2>/dev/null)   # czas UTC, bez 
 # Dane z API są niezaufane: bash traktuje wartości w (( )) i w indeksie tablicy jako wyrażenia
 # arytmetyczne (mogą zawierać $(...)), więc przed użyciem muszą być czystymi liczbami.
 if ! [[ $val =~ ^[0-9]{1,4}$ ]]; then
-  echo "🩸 ?"; echo "---"; echo "Nieprawidłowy odczyt z API"; exit 0
+  echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; exit 0
 fi
 val=$(( 10#$val ))                   # bez interpretacji zer wiodących jako ósemkowych
 [[ $trend =~ ^[1-5]$ ]] || trend=0   # nieznany trend => "?"
@@ -100,21 +129,21 @@ fi
 
 age_short=""
 if [ -z "$age" ]; then
-  age_txt="wiek nieznany"; stale=" ⚠️"
+  age_txt="$T_AGE_UNKNOWN"; stale=" ⚠️"
 elif (( age < 1 )); then
-  age_txt="przed chwilą"; stale=""
+  age_txt="$T_JUST_NOW"; stale=""
 elif (( age >= 60 )); then
   age_short="$(( age / 60 ))h"
-  age_txt="$(( age / 60 )) h $(( age % 60 )) min temu"; stale=" ⚠️${age_short}"
+  age_txt=$(tr_ "$T_AGO_HM" "h=$(( age / 60 ))" "m=$(( age % 60 ))"); stale=" ⚠️${age_short}"
 else
   age_short="${age}m"
-  age_txt="${age} min temu"; stale=""
+  age_txt=$(tr_ "$T_AGO_MIN" "n=$age"); stale=""
   (( age >= STALE_MIN )) && stale=" ⚠️${age_short}"
 fi
 
 # Brak połączenia: zawsze ostrzeżenie, nawet gdy ostatni odczyt jest jeszcze świeży.
 if [ -n "$offline" ]; then
-  stale=" ⚠️offline${age_short:+ $age_short}"
+  stale=" ⚠️${T_OFFLINE}${age_short:+ $age_short}"
 fi
 
 color=""
@@ -124,10 +153,10 @@ color=""
 
 echo "${val} ${arrow}${stale}${color}"
 echo "---"
-echo "Pomiar: $ts ($age_txt)"
+echo "$T_MEASURED: $ts ($age_txt)"
 if [ -n "$offline" ]; then
-  echo "⚠️ Brak połączenia z LibreLinkUp, pokazuję ostatni znany odczyt | color=red"
+  echo "$T_OFFLINE_MSG | color=red"
 elif [ -n "$stale" ]; then
-  echo "⚠️ Dane mogą być nieaktualne | color=red"
+  echo "$T_STALE_MSG | color=red"
 fi
 exit 0

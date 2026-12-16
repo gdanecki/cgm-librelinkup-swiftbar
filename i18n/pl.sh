@@ -1,0 +1,11 @@
+# Polskie teksty. Znaczniki: {n} liczba, {h} godziny, {m} minuty.
+T_NO_DATA="Brak danych / błąd logowania / brak połączenia"
+T_BAD_READING="Nieprawidłowy odczyt z API"
+T_MEASURED="Pomiar"
+T_AGE_UNKNOWN="wiek nieznany"
+T_JUST_NOW="przed chwilą"
+T_AGO_MIN="{n} min temu"
+T_AGO_HM="{h} h {m} min temu"
+T_OFFLINE="offline"
+T_OFFLINE_MSG="⚠️ Brak połączenia z LibreLinkUp, pokazuję ostatni znany odczyt"
+T_STALE_MSG="⚠️ Dane mogą być nieaktualne"

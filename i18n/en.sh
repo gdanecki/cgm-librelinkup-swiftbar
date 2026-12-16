@@ -1,0 +1,11 @@
+# English strings. Placeholders: {n} number, {h} hours, {m} minutes.
+T_NO_DATA="No data / login error / no connection"
+T_BAD_READING="Invalid reading from the API"
+T_MEASURED="Measured"
+T_AGE_UNKNOWN="age unknown"
+T_JUST_NOW="just now"
+T_AGO_MIN="{n} min ago"
+T_AGO_HM="{h} h {m} min ago"
+T_OFFLINE="offline"
+T_OFFLINE_MSG="⚠️ No connection to LibreLinkUp, showing the last known reading"
+T_STALE_MSG="⚠️ Data may be outdated"
