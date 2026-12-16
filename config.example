@@ -1,4 +1,4 @@
-# Copy to ~/.config/librelinkup.conf and edit. One KEY=value per line, no inline comments.
+# Copy to ~/.cgm-librelinkup-swiftbar/config and edit. One KEY=value per line, no inline comments.
 # Environment variables of the same name take precedence over this file.
 
 # LibreLinkUp account e-mail (required). The password lives in the macOS Keychain.
@@ -26,6 +26,11 @@ STALE_MIN=10
 # CSV logging (1/0) and its folder (empty = default location)
 LOG_ENABLED=1
 LOG_DIR=
+# Fill log gaps longer than this many minutes from the server history (0 = off)
+LOG_BACKFILL_MIN=20
+
+# LibreLinkUp app version sent to the API (the plugin raises it automatically when the server asks)
+# LLU_CLIENT_VERSION=4.16.0
 
 # Language: en, pl, ... (empty = automatic, from macOS)
 LANG_CODE=

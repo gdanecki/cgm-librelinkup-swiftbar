@@ -19,7 +19,7 @@ Measured: 15-12-2026 13:07:05 (3 min ago)
 - Stale-data warning: if the last reading is older than 10 minutes, its age is shown in the menu bar
   (e.g. `⚠️12m`) and the dropdown says the data may be outdated.
 - Password stored in the macOS **Keychain**, never in a file, and never passed in process arguments (`ps`).
-- Session token cached in `~/.cache/librelinkup` (mode `600`) and renewed automatically.
+- Session token cached in `~/.cgm-librelinkup-swiftbar/cache/token` (mode `600`) and renewed automatically.
 - Refreshes every minute.
 
 - Offline mode: when there is no connection the last known reading is shown with `⚠️offline` (and its age).
@@ -62,7 +62,7 @@ You will use this account's credentials in the configuration steps below.
    git clone git@github.com:gdanecki/cgm-librelinkup-swiftbar.git
    cp cgm-librelinkup-swiftbar/cgm-librelinkup-swiftbar.1m.sh ~/SwiftBar/
    # translations go OUTSIDE the plugin folder (SwiftBar treats every file there as a plugin)
-   mkdir -p ~/.local/share/librelinkup && cp -r cgm-librelinkup-swiftbar/i18n ~/.local/share/librelinkup/
+   mkdir -m 700 -p ~/.cgm-librelinkup-swiftbar && cp -r cgm-librelinkup-swiftbar/i18n ~/.cgm-librelinkup-swiftbar/
    chmod +x ~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh
    ```
    The `.1m.` part of the file name sets the refresh interval to 1 minute (`.30s.`, `.5m.` also work).
@@ -70,20 +70,34 @@ You will use this account's credentials in the configuration steps below.
 4. Create the config file (below) with at least your e-mail, store the password in the Keychain, then choose
    *Refresh All* in SwiftBar:
    ```bash
-   mkdir -p ~/.config
-   cp cgm-librelinkup-swiftbar/librelinkup.conf.example ~/.config/librelinkup.conf
-   open -e ~/.config/librelinkup.conf     # set LLU_EMAIL
+   cp cgm-librelinkup-swiftbar/config.example ~/.cgm-librelinkup-swiftbar/config
+   open -e ~/.cgm-librelinkup-swiftbar/config     # set LLU_EMAIL
    ```
 
 ## Configuration
 
-Settings live in **`~/.config/librelinkup.conf`**, outside the script and the repository, so nothing personal is
-committed with the code. See [librelinkup.conf.example](librelinkup.conf.example) for a ready template.
+### Working directory
+
+Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinkup-swiftbar/`** (override with
+`CGM_HOME=/other/path`), outside the SwiftBar plugin folder, which would treat every file as a plugin:
+
+```
+~/.cgm-librelinkup-swiftbar/
+├── config      settings (KEY=value)
+├── cache/      token, last reading, language, alert/login state
+├── log/        daily CSV logs, dd-mm-yyyy.log
+└── i18n/       translations, <code>.lang
+```
+
+The folder and everything the plugin writes into it is private (mode `700` / `600`).
+
+Settings live in **`~/.cgm-librelinkup-swiftbar/config`**, outside the script and the repository, so nothing personal is
+committed with the code. See [config.example](config.example) for a ready template.
 
 - Format: one `KEY=value` per line, `#` starts a comment line (no inline comments), quotes around values are optional.
 - The file is parsed, not executed, and only the keys listed below are read.
 - Environment variables of the same name override the file (handy in a terminal:
-  `LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh`). `LLU_CONFIG=/path/file.conf` selects another file.
+  `LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh`). `LLU_CONFIG=/path/file` selects another config file.
 - Without the file, defaults apply and the menu shows a hint to set `LLU_EMAIL`.
 
 | Setting (variable) | Default | Meaning |
@@ -96,13 +110,18 @@ committed with the code. See [librelinkup.conf.example](librelinkup.conf.example
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` | alert repeat interval, hysteresis (mg/dL) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
+| `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
+| `LLU_CLIENT_VERSION` | `4.16.0` | LibreLinkUp app version sent to the API; raised automatically when the server demands a newer one |
 | `LANG_CODE` | *(auto)* | language |
 
-Invalid values (non-numbers, unknown region) are ignored and replaced by the defaults.
+Invalid values (non-numbers, numbers longer than 5 digits, unknown region or language) are replaced by the defaults.
+**Mistakes in the config are shown in the dropdown** as orange `⚠️ Config: …` lines, so a typo is not silent:
+unknown keys (e.g. `GLUCOSE_LOWW`), lines that are not `KEY=value`, invalid values (with the default used instead),
+`ALERT_NODATA_MIN` raised to `STALE_MIN`, and `GLUCOSE_LOW` not lower than `GLUCOSE_HIGH`.
 
 ### 1. E-mail address
 
-Set `LLU_EMAIL` in `~/.config/librelinkup.conf`.
+Set `LLU_EMAIL` in `~/.cgm-librelinkup-swiftbar/config`.
 
 ### 2. Password in Keychain
 
@@ -144,8 +163,8 @@ Set `LLU_REGION` in the config file (default `eu`):
 
 Setting `LANG_CODE`: empty = auto (first macOS preferred language), or `en`, `pl`, ...
 
-Texts live in `i18n/<code>.lang` (searched next to the script, then in `$SWIFTBAR_PLUGIN_DATA_PATH/i18n`, then in
-`~/.local/share/librelinkup/i18n`). **Do not put `i18n` in the SwiftBar plugin folder**: SwiftBar lists every file
+Texts live in `i18n/<code>.lang` (searched next to the script, then in `~/.cgm-librelinkup-swiftbar/i18n`).
+**Do not put `i18n` in the SwiftBar plugin folder**: SwiftBar lists every file
 there as a plugin. Alternatively, symlink the script from a clone instead of copying it
 (`ln -s "$PWD/cgm-librelinkup-swiftbar.1m.sh" ~/SwiftBar/`); `i18n` is then found in the clone.
 If the language has no file, English is used; missing keys fall back to English.
@@ -166,10 +185,16 @@ date,time,value_mg_dl
 `date` and `time` are the local time of the measurement (not of the refresh), so the same reading is never
 written twice. The "last known" reading shown while offline is not logged. The files are mode `600`; it is health data.
 
-Default location: `$SWIFTBAR_PLUGIN_DATA_PATH/log` (provided by SwiftBar), or `~/.local/share/librelinkup/log`
-when that variable is not set. Logs from older versions (`log/` next to the script) are not moved automatically.
+Default location: `~/.cgm-librelinkup-swiftbar/log`.
 
 Config keys: `LOG_ENABLED` (1/0) and `LOG_DIR` (empty = the default location above, or e.g. `/Users/you/cgm-log`).
+
+**Gap filling (`LOG_BACKFILL_MIN`).** If the Mac was off or offline, the log would have a hole. When a fresh reading
+arrives and the last logged one is at least `LOG_BACKFILL_MIN` minutes older (default 20), the plugin asks the server
+for its history (`/llu/connections/<patientId>/graph`, about the last 12 hours) and adds the missing points before the
+current one. Server history has a **15-minute resolution**, so the filled part is coarser than the minute-by-minute log.
+On the very first run with an empty log folder the same history is loaded (about 12 hours). If logs already exist but
+the marker file `cache/logged` is missing, nothing is filled, to avoid duplicates.
 
 ### 6. Alerts
 
@@ -183,9 +208,9 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 | High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 
-A critical-style macOS dialog with a sound appears (auto-dismissed after 10 minutes). Low and high alerts use
+A critical-style macOS dialog with a sound appears (auto-dismissed after 10 minutes). If the dialog cannot be shown (e.g. macOS denied the permission), a regular macOS notification with the same text is used instead; if even that fails, the alert is not marked as sent, so the next refresh tries again instead of staying silent for `ALERT_REPEAT_MIN` minutes. Low and high alerts use
 **fresh** readings only, never offline or stale data. The "no data" alert covers exactly that gap, so a lost
-sensor or connection is not silent. State is kept in `~/.cache/librelinkup-alert.{low,high,nodata}`.
+sensor or connection is not silent. State is kept in `~/.cgm-librelinkup-swiftbar/cache/alert.{low,high,nodata}`.
 Texts are in `i18n/*.lang` (`T_ALERT_*`). macOS may ask once to let SwiftBar control
 System Events / show notifications, so allow it.
 
@@ -199,22 +224,49 @@ Edit in the script:
 | Setting | Default | Meaning |
 |---|---|---|
 | `LOGIN_BACKOFF_MIN` | `10` | pause (minutes) before another sign-in attempt after the server rejected one |
-| `version` in the `H` headers | `4.16.0` | client version sent to the API (see Troubleshooting) |
 
 ## How it works
 
-1. Reads the token from `~/.cache/librelinkup` and calls `/llu/connections`.
+1. Reads the token from `~/.cgm-librelinkup-swiftbar/cache/token` and calls `/llu/connections`.
 2. Signs in again (`/llu/auth/login`, password from the Keychain, new token cached; follows a region redirect and
    stops with a hint when new terms must be accepted) **only** when there is no
    token or the server rejected it (HTTP 401/403). Network errors, 5xx or 429 do not trigger a sign-in: the last
    known reading is shown instead. After a rejected sign-in the plugin waits `LOGIN_BACKOFF_MIN` minutes
-   (state in `~/.cache/librelinkup-loginfail`) before trying again.
+   (state in `~/.cgm-librelinkup-swiftbar/cache/loginfail`) before trying again.
 3. Takes the latest reading from the first connection (`data[0]`) and computes its age from the UTC
    `FactoryTimestamp` field.
-4. Saves each valid reading to `~/.cache/librelinkup-last`; if the API cannot be reached, shows it marked `⚠️offline`.
+4. Saves each valid reading to `~/.cgm-librelinkup-swiftbar/cache/last`; if the API cannot be reached, shows it marked `⚠️offline`.
 5. Appends the reading to the CSV log and shows an alert if the value is out of range or data has stopped arriving.
 6. Loads texts from `i18n/<lang>.lang` (English fallback).
 7. Prints SwiftBar output: first line is the menu bar item, everything after `---` is the dropdown.
+
+### Performance
+
+Requests use `--connect-timeout 5` (and a 15 s total limit), so a hung network does not freeze the menu for long.
+
+The script runs every minute, so it avoids spawning processes: one `curl`, two `jq` calls (one to extract the
+reading, one to split its fields) and two `date` calls. Everything else uses bash built-ins. The timestamp is parsed
+in bash, the language is detected once and cached in `~/.cgm-librelinkup-swiftbar/cache/lang` (re-detected when the macOS global
+preferences change), the account hash is computed at sign-in and stored with the token, and CSV de-duplication uses a
+marker file instead of reading the log. A run takes roughly a third of the time of earlier versions.
+
+Files in `~/.cgm-librelinkup-swiftbar/cache/`: `token`, `last` (last reading), `lang`, `logged`, `region`,
+`loginfail`, `alert.{low,high,nodata}`.
+
+### Upgrading from older versions
+
+Files used to live in `~/.cache/librelinkup*`, `~/.config/librelinkup.conf` and `~/.local/share/librelinkup/`:
+
+```bash
+d=~/.cgm-librelinkup-swiftbar; mkdir -m 700 -p $d/cache
+mv ~/.config/librelinkup.conf $d/config 2>/dev/null
+mv ~/.cache/librelinkup $d/cache/token 2>/dev/null
+for n in last lang logged region loginfail; do mv ~/.cache/librelinkup-$n $d/cache/$n 2>/dev/null; done
+rm -f ~/.cache/librelinkup-alert.*          # alert state is simply rebuilt
+mv ~/.local/share/librelinkup/log $d/log 2>/dev/null
+rm -r ~/.local/share/librelinkup; cp -r i18n $d/
+```
+Missing files are harmless: the plugin recreates them.
 
 ## Troubleshooting
 
@@ -224,10 +276,10 @@ Edit in the script:
 | `🩸 ?` and "No data / login error" (shown in your language, see `i18n/`) | Keychain password (`security find-generic-password -s librelinkup -a "your-address@example.com" -w`), the `LLU_EMAIL` setting, `LLU_REGION`, internet connection. A hint to set the e-mail means `LLU_EMAIL` is empty. |
 | SwiftBar shows a plugin error | That the script is executable (`chmod +x`). Run it in a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh`. The exit code must be `0`. |
 | `jq: command not found` | The script already prepends `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`. If `jq` lives elsewhere, add its directory to the `export PATH=…` line near the top. |
-| Constant `⚠️` with "age unknown" | The age could not be parsed. Inspect the reading: `jq '.data[0].glucoseMeasurement'` on the API response. `FactoryTimestamp` should look like `MM/DD/YYYY H:MM:SS AM/PM`. (The plugin parses it with `LC_ALL=C`, so the macOS region settings do not matter.) |
+| Constant `⚠️` with "age unknown" | The age could not be parsed. Inspect the reading: `jq '.data[0].glucoseMeasurement'` on the API response. `FactoryTimestamp` should look like `MM/DD/YYYY H:MM:SS AM/PM`. (The plugin parses it itself, in pure bash, so the macOS region settings do not matter.) |
 | `⚠️` although the sensor works | Check whether the LibreLinkUp phone app also shows no fresh data. If so, the problem is the sensor or sharing, not the plugin. |
-| Sign-in stopped working after a while | The API may reject an outdated client version: raise `version` in the `H` headers (current value can be found in the LibreLinkUp app). The account or region may also have changed. |
-| Account locked after many failures | After a rejected sign-in the plugin retries only every 10 minutes (`LOGIN_BACKOFF_MIN`). Fix the Keychain password, then `rm ~/.cache/librelinkup-loginfail` to retry immediately. |
+| Sign-in stopped working after a while | The API may reject an outdated client version. The plugin learns the required version from the server's reply (`data.minimumVersion`) and stores it in `cache/client_version`; you can also set `LLU_CLIENT_VERSION` (the version shown in the LibreLinkUp app). Delete `cache/client_version` to forget a learned value. The account or region may also have changed. |
+| Account locked after many failures | After a rejected sign-in the plugin retries only every 10 minutes (`LOGIN_BACKOFF_MIN`). Fix the Keychain password, then `rm ~/.cgm-librelinkup-swiftbar/cache/loginfail` to retry immediately. |
 
 **Reason lines** (shown in your language, texts `T_ERR_*` in `i18n/`):
 
@@ -241,13 +293,13 @@ Edit in the script:
 | The account follows nobody | Accept the invitation in the LibreLinkUp app (see *LibreLinkUp account*). |
 
 **Region redirect:** if the server says the account lives in another region, the plugin signs in there
-automatically and remembers it in `~/.cache/librelinkup-region` (valid as long as `LLU_REGION` is unchanged). Delete
+automatically and remembers it in `~/.cgm-librelinkup-swiftbar/cache/region` (valid as long as `LLU_REGION` is unchanged). Delete
 that file after changing accounts.
 
 To force a fresh sign-in (e.g. after switching accounts):
 
 ```bash
-rm ~/.cache/librelinkup
+rm ~/.cgm-librelinkup-swiftbar/cache/token
 ```
 
 ## Security notes
@@ -255,9 +307,11 @@ rm ~/.cache/librelinkup
 - The API response is untrusted: the reading time shown in the menu is formatted by the plugin from the parsed UTC
   timestamp, never copied from the response (a `|` in it could inject SwiftBar parameters such as `shell=`).
 - The password lives in the Keychain and is handed to `jq` via an environment variable and to `curl` via stdin,
-  so it is not visible in `ps`.
-- The session token in `~/.cache/librelinkup` is `600`. Anyone who can read it can fetch your data until it expires.
-- Your e-mail address is kept in `~/.config/librelinkup.conf`, not in the script, so it is not committed with the code.
+  so it is not visible in `ps`. The session token is not passed in `curl` arguments either: the `Authorization`
+  header is given through curl's config input (`-K`, a file descriptor), so it does not show up in `ps` for the
+  fraction of a second a request takes. Tokens with unexpected characters are never used or stored.
+- The session token in `~/.cgm-librelinkup-swiftbar/cache/token` is `600`. Anyone who can read it can fetch your data until it expires.
+- Your e-mail address is kept in `~/.cgm-librelinkup-swiftbar/config`, not in the script, so it is not committed with the code.
 
 ## Known limitations
 

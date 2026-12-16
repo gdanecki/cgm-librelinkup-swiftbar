@@ -12,29 +12,65 @@
 # SwiftBar często uruchamia pluginy z ograniczonym PATH (brak jq z Homebrew).
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
+# Skrypt uruchamia się co minutę, więc unikamy zbędnych procesów (fork/exec): tam, gdzie się da,
+# używamy wbudowanych mechanizmów basha zamiast dirname/sed/tail/cat/rm itp.
+umask 077                 # wszystkie tworzone pliki prywatne (token, cache, log)
+NOW=$(date +%s)
+
+# ensure_dir KATALOG: tworzy katalog tylko wtedy, gdy go nie ma (zero procesów w typowym przebiegu).
+ensure_dir() { [ -d "$1" ] || mkdir -p "$1" 2>/dev/null; }
+
+# --- Katalog roboczy ------------------------------------------------------------------------
+# Wszystko, co wtyczka tworzy, leży w jednym katalogu (poza katalogiem pluginów SwiftBara, który
+# traktuje każdy plik jako plugin):
+#   ~/.cgm-librelinkup-swiftbar/config   ustawienia (KLUCZ=wartość)
+#   ~/.cgm-librelinkup-swiftbar/cache/   token, ostatni odczyt, stan alertów itd.
+#   ~/.cgm-librelinkup-swiftbar/log/     logi CSV (dd-mm-yyyy.log)
+#   ~/.cgm-librelinkup-swiftbar/i18n/    tłumaczenia (*.lang)
+BASE="${CGM_HOME:-$HOME/.cgm-librelinkup-swiftbar}"
+CACHE_DIR="$BASE/cache"
+
+# --- Ostrzeżenia o konfiguracji -------------------------------------------------------------
+# Błędy w ustawieniach nie przerywają działania (obowiązują wartości domyślne), ale są pokazywane w menu.
+WK=(); WKEY=(); WVAL=(); WDEF=()
+cfg_warn() {  # cfg_warn RODZAJ KLUCZ [WARTOŚĆ] [DOMYŚLNA]; wartość skracamy i bez "|" (parametry SwiftBara)
+  local v=${3//|/}
+  WK+=("$1"); WKEY+=("$2"); WVAL+=("${v:0:30}"); WDEF+=("${4:-}")
+}
+
 # --- Ustawienia ----------------------------------------------------------------------------
-# Źródła (od najważniejszego): zmienne środowiskowe, plik ~/.config/librelinkup.conf, wartości domyślne
-# poniżej. Plik to proste linie KLUCZ=wartość (patrz librelinkup.conf.example); jest PARSOWANY, nie
+# Źródła (od najważniejszego): zmienne środowiskowe, plik ~/.cgm-librelinkup-swiftbar/config, wartości domyślne
+# poniżej. Plik to proste linie KLUCZ=wartość (patrz config.example); jest PARSOWANY, nie
 # wykonywany. Przykład z terminala: LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh
-CONF="${LLU_CONFIG:-$HOME/.config/librelinkup.conf}"
+CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE "
+  lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
+    lineno=$(( lineno + 1 ))
     line=${line%$'\r'}
-    [[ $line =~ $conf_re ]] || continue          # komentarze (#) i puste linie pomijane
+    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue                          # komentarze i puste linie
+    if ! [[ $line =~ $conf_re ]]; then cfg_warn line "$lineno"; continue; fi   # nie KLUCZ=wartość
     k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
     v=${v%"${v##*[![:space:]]}"}                 # bez spacji na końcu
     case $v in \"*\"|\'*\') v=${v:1:${#v}-2} ;; esac   # bez otaczających cudzysłowów
-    case $k in
-      LLU_EMAIL|LLU_REGION|GLUCOSE_LOW|GLUCOSE_HIGH|ALERT_LOW_ON|ALERT_HIGH_ON|ALERT_NODATA_MIN|\
-      ALERT_REPEAT_MIN|ALERT_HYST|STALE_MIN|LOG_ENABLED|LOG_DIR|LANG_CODE)
-        [ -z "${!k+x}" ] && printf -v "$k" %s "$v" ;;   # zmienna środowiskowa ma pierwszeństwo
-    esac
+    if [[ $CFG_KEYS == *" $k "* ]]; then
+      [ -z "${!k+x}" ] && printf -v "$k" %s "$v"   # zmienna środowiskowa ma pierwszeństwo
+    else
+      cfg_warn unknown "$k"
+    fi
   done < "$CONF"
 fi
 
-num()  { local n=$1; [[ ${!n-} =~ ^[0-9]+$ ]] && printf -v "$n" %d "$((10#${!n}))" || printf -v "$n" %s "$2"; }
-flag() { case ${!1-} in 1|true|TRUE|True|yes|on) printf -v "$1" 1;; 0|false|FALSE|False|no|off) printf -v "$1" 0;; *) printf -v "$1" %s "$2";; esac; }
+# num NAZWA DOMYŚLNA: liczba całkowita 0-99999 (limit cyfr chroni przed przepełnieniem 64-bitowej arytmetyki).
+# Niepoprawna (niepusta) wartość daje ostrzeżenie w menu i wartość domyślną.
+num()  { local n=$1 raw=${!1-}
+  if [[ $raw =~ ^[0-9]{1,5}$ ]]; then printf -v "$n" %d "$((10#$raw))"
+  else [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2"; fi; }
+flag() { local n=$1 raw=${!1-}
+  case $raw in 1|true|TRUE|True|yes|on) printf -v "$n" 1;; 0|false|FALSE|False|no|off) printf -v "$n" 0;;
+    *) [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2";; esac; }
 
 num GLUCOSE_LOW 70          # mg/dL: poniżej = czerwony i alert niskiej
 num GLUCOSE_HIGH 180        # mg/dL: powyżej = pomarańczowy i alert wysokiej
@@ -46,8 +82,12 @@ num ALERT_HYST 5
 num STALE_MIN 10            # po tylu minutach odczyt jest nieaktualny
 # Alert braku danych nie może wyprzedzać progu nieaktualności, inaczej nigdy by się nie uruchomił
 # (odczyt młodszy niż STALE_MIN jest „świeży” i podlega alertom progowym).
-(( ALERT_NODATA_MIN > 0 && ALERT_NODATA_MIN < STALE_MIN )) && ALERT_NODATA_MIN=$STALE_MIN
+if (( ALERT_NODATA_MIN > 0 && ALERT_NODATA_MIN < STALE_MIN )); then
+  cfg_warn adjusted ALERT_NODATA_MIN "$ALERT_NODATA_MIN" "$STALE_MIN"; ALERT_NODATA_MIN=$STALE_MIN
+fi
+(( GLUCOSE_LOW >= GLUCOSE_HIGH )) && cfg_warn range GLUCOSE_LOW "$GLUCOSE_LOW" "$GLUCOSE_HIGH"
 flag LOG_ENABLED 1
+num LOG_BACKFILL_MIN 20     # luka w logu dłuższa niż tyle minut jest uzupełniana z historii serwera (0 = wyłączone)
 LOG_DIR="${LOG_DIR:-}"      # puste = domyślny katalog (patrz niżej)
 LANG_CODE="${LANG_CODE:-}"  # puste = automatycznie z ustawień macOS
 EMAIL="${LLU_EMAIL:-}"
@@ -56,46 +96,96 @@ EMAIL="${LLU_EMAIL:-}"
 # us, ca, au, ap: Azja i Pacyfik, jp, ae: Bliski Wschód, la: Ameryka Łacińska)
 case ${LLU_REGION:-eu} in
   eu|eu2|de|fr|us|ca|au|ap|jp|ae|la) REGION=${LLU_REGION:-eu} ;;
-  *) REGION=eu ;;
+  *) cfg_warn invalid LLU_REGION "$LLU_REGION" eu; REGION=eu ;;
 esac
 API="https://api-$REGION.libreview.io"
 # Serwer potrafi przekierować konto do innego regionu (odpowiedź logowania z data.redirect). Zapamiętany
 # region obowiązuje tylko dopóki w konfiguracji jest ten sam region, dla którego go zapisano.
-REGION_CACHE="$HOME/.cache/librelinkup-region"
+REGION_CACHE="$CACHE_DIR/region"
 if [ -r "$REGION_CACHE" ]; then
   read -r rc_cfg rc_dest < "$REGION_CACHE"
   [[ $rc_cfg == "$REGION" && $rc_dest =~ ^[a-z0-9]{2,5}$ ]] && API="https://api-$rc_dest.libreview.io"
 fi
 
-CACHE="$HOME/.cache/librelinkup"
-LAST="$HOME/.cache/librelinkup-last"             # ostatni udany odczyt (używany, gdy brak połączenia)
-LOGIN_FAIL="$HOME/.cache/librelinkup-loginfail"  # "czas rodzaj kod" ostatniej odrzuconej próby logowania (backoff)
+CACHE="$CACHE_DIR/token"
+LAST="$CACHE_DIR/last"                                # ostatni udany odczyt (używany, gdy brak połączenia)
+LOGIN_FAIL="$CACHE_DIR/loginfail"                    # "czas rodzaj kod" ostatniej odrzuconej próby logowania (backoff)
 LOGIN_BACKOFF_MIN=10                             # tyle minut przerwy po odrzuconym logowaniu
-ALERT_STATE="$HOME/.cache/librelinkup-alert"     # + sufiks .low / .high / .nodata
+ALERT_STATE="$CACHE_DIR/alert"                     # + sufiks .low / .high / .nodata
 
-H=(-s -m 15 -H "Content-Type: application/json" -H "product: llu.android" -H "version: 4.16.0")
+# --- Wersja klienta API ----------------------------------------------------------------------
+# API odrzuca zbyt stare wersje aplikacji. Domyślna wersja może być zmieniona w konfiguracji
+# (LLU_CLIENT_VERSION), a gdy serwer zażąda nowszej (data.minimumVersion), wtyczka przyjmuje ją sama
+# i zapamiętuje w cache/client_version.
+ver_re='^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$'
+ver_gt() {  # ver_gt A B: 0, jeśli wersja A jest nowsza od B
+  local IFS=. i x y; local -a a=($1) b=($2)
+  for i in 0 1 2 3; do
+    x=$(( 10#${a[i]:-0} )); y=$(( 10#${b[i]:-0} ))
+    (( x > y )) && return 0
+    (( x < y )) && return 1
+  done
+  return 1
+}
+CLIENT_VERSION=4.16.0
+if [ -n "${LLU_CLIENT_VERSION:-}" ]; then
+  if [[ $LLU_CLIENT_VERSION =~ $ver_re ]]; then CLIENT_VERSION=$LLU_CLIENT_VERSION
+  else cfg_warn invalid LLU_CLIENT_VERSION "$LLU_CLIENT_VERSION" "$CLIENT_VERSION"; fi
+fi
+VERSION_CACHE="$CACHE_DIR/client_version"
+if [ -r "$VERSION_CACHE" ]; then
+  read -r cv < "$VERSION_CACHE"
+  [[ $cv =~ $ver_re ]] && ver_gt "$cv" "$CLIENT_VERSION" && CLIENT_VERSION=$cv
+fi
+set_headers() {
+  # --connect-timeout: zawieszona sieć (np. portal logowania) nie blokuje menu na pełne 15 s.
+  H=(-s --connect-timeout 5 -m 15 -H "Content-Type: application/json" -H "product: llu.android" -H "version: $CLIENT_VERSION")
+}
+set_headers
+
+# learn_version: jeśli odpowiedź serwera zawiera data.minimumVersion nowszą niż nasza, przyjmuje ją,
+# zapamiętuje i zwraca 0 (wywołujący powinien powtórzyć żądanie). W przeciwnym razie 1.
+learn_version() {
+  local v
+  [[ $HTTP_BODY == *minimumVersion* ]] || return 1
+  v=$(jq -r '.data.minimumVersion // empty' <<<"$HTTP_BODY" 2>/dev/null)
+  [[ $v =~ $ver_re ]] && ver_gt "$v" "$CLIENT_VERSION" || return 1
+  CLIENT_VERSION=$v; set_headers
+  ensure_dir "${VERSION_CACHE%/*}"; echo "$v" > "$VERSION_CACHE" 2>/dev/null
+  return 0
+}
 
 # --- i18n: ładowanie tekstów ---------------------------------------------------------------
 # SwiftBar uznaje każdy plik w katalogu pluginów za plugin, więc tłumaczenia NIE mogą tam leżeć.
 # Katalog i18n szukany kolejno: obok skryptu (po rozwiązaniu dowiązania symbolicznego, czyli w klonie
-# repozytorium), w katalogu danych SwiftBara, w ~/.local/share/librelinkup.
+# repozytorium), potem w katalogu roboczym ($BASE/i18n).
 src="${BASH_SOURCE[0]}"
 while [ -L "$src" ]; do
-  t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="$(dirname "$src")/$t"
+  t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="${src%/*}/$t"
 done
-SCRIPT_DIR="$(cd "$(dirname "$src")" 2>/dev/null && pwd)"
+SCRIPT_DIR=${src%/*}; [[ $src == */* ]] || SCRIPT_DIR=.
+[[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR=$(cd "$SCRIPT_DIR" 2>/dev/null && pwd)
 I18N_DIR=""
-for d in "$SCRIPT_DIR/i18n" "${SWIFTBAR_PLUGIN_DATA_PATH:+$SWIFTBAR_PLUGIN_DATA_PATH/i18n}" \
-         "$HOME/.local/share/librelinkup/i18n"; do
+for d in "$SCRIPT_DIR/i18n" "$BASE/i18n"; do
   [ -n "$d" ] && [ -f "$d/en.lang" ] && { I18N_DIR=$d; break; }
 done
 
+LANG_USER=$LANG_CODE   # wartość podana przez użytkownika (do ostrzeżenia, gdy brak pliku języka)
 if [ -z "$LANG_CODE" ]; then
-  # Pierwszy preferowany język macOS, np. "pl-PL" => "pl".
-  LANG_CODE=$(defaults read -g AppleLanguages 2>/dev/null | sed -n 's/^[[:space:]]*"\{0,1\}\([A-Za-z]\{2,3\}\).*/\1/p' | head -n1 | tr 'A-Z' 'a-z')
+  # Pierwszy preferowany język macOS, np. "pl-PL" => "pl". Wynik jest w pamięci podręcznej i liczony
+  # od nowa dopiero po zmianie ustawień globalnych macOS (plik nowszy niż cache), bo `defaults` jest wolne.
+  LANG_CACHE="$CACHE_DIR/lang"
+  if [ -r "$LANG_CACHE" ] && [ "$LANG_CACHE" -nt "$HOME/Library/Preferences/.GlobalPreferences.plist" ]; then
+    read -r LANG_CODE < "$LANG_CACHE"
+  else
+    out=$(defaults read -g AppleLanguages 2>/dev/null)
+    lang_re='"([a-z]{2,3})[-_"]'
+    [[ $out =~ $lang_re ]] && LANG_CODE=${BASH_REMATCH[1]} || LANG_CODE=en
+    ensure_dir "${LANG_CACHE%/*}"; echo "$LANG_CODE" > "$LANG_CACHE" 2>/dev/null
+  fi
 fi
 # Kod trafia do ścieżki pliku: tylko litery, i musi istnieć odpowiedni plik; w przeciwnym razie angielski.
-[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -f "$I18N_DIR/$LANG_CODE.lang" ]] || LANG_CODE="en"
+[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -f "$I18N_DIR/$LANG_CODE.lang" ]] || { [ -n "$LANG_USER" ] && cfg_warn invalid LANG_CODE "$LANG_USER" en; LANG_CODE="en"; }
 
 # load_lang PLIK: wczytuje linie T_KLUCZ="wartość". Plik jest PARSOWANY, nie wykonywany (bez source/eval),
 # więc cudzy plik tłumaczenia nie uruchomi kodu; $(...) i `...` w wartościach pozostają zwykłym tekstem.
@@ -121,45 +211,70 @@ tr_() {
   printf '%s' "$out"
 }
 
-# Domyślnie poza katalogiem pluginów: katalog danych SwiftBara (SWIFTBAR_PLUGIN_DATA_PATH), a gdy go
-# brak (starsze wersje, uruchomienie z terminala) ~/.local/share/librelinkup.
-(( LOG_ENABLED )) || LOG_DIR=""
-[ -z "$LOG_DIR" ] && (( LOG_ENABLED )) && LOG_DIR="${SWIFTBAR_PLUGIN_DATA_PATH:-$HOME/.local/share/librelinkup}/log"
+# print_cfg_warnings: linie ostrzeżeń o konfiguracji w dropdownie.
+print_cfg_warnings() {
+  local i t
+  for i in "${!WK[@]}"; do
+    case ${WK[$i]} in
+      unknown)  t=$(tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}") ;;
+      line)     t=$(tr_ "$T_CFG_LINE" "n=${WKEY[$i]}") ;;
+      adjusted) t=$(tr_ "$T_CFG_ADJUSTED" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
+      range)    t=$(tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}") ;;
+      *)        t=$(tr_ "$T_CFG_INVALID" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
+    esac
+    echo "⚠️ ${t//|/} | color=orange"
+  done
+}
 
-# Dopisuje pomiar do log/dd-mm-yyyy.log (CSV, jeden plik na dzień): data, godzina (czas lokalny
-# pomiaru), wartość mg/dL.
-# Ten sam pomiar (ta sama minuta) nie jest zapisywany dwa razy.
+# Domyślnie $BASE/log (poza katalogiem pluginów).
+(( LOG_ENABLED )) || LOG_DIR=""
+[ -z "$LOG_DIR" ] && (( LOG_ENABLED )) && LOG_DIR="$BASE/log"
+
+# Dopisuje pomiar do dd-mm-yyyy.log (CSV, jeden plik na dzień): data, godzina (czas lokalny pomiaru),
+# wartość mg/dL. Ten sam pomiar nie jest zapisywany dwa razy (zapamiętujemy epoch ostatniego zapisu).
+# Pola czasu (d_iso, t_hm, d_file) ustawia główny przebieg jednym wywołaniem `date`.
+LOG_STATE="$CACHE_DIR/logged"
 log_reading() {
-  local epoch=$1 value=$2 file d t
-  [ -n "$LOG_DIR" ] || return 0
-  d=$(date -r "$epoch" +%Y-%m-%d) && t=$(date -r "$epoch" +%H:%M) \
-    && file="$LOG_DIR/$(date -r "$epoch" +%d-%m-%Y).log" || return 0
-  ( umask 077; mkdir -p "$LOG_DIR" || exit 1
+  local epoch=$1 value=$2 file="$LOG_DIR/$d_file.log" prev=""
+  [ -n "$LOG_DIR" ] && [ -n "$d_file" ] || return 0
+  [ -r "$LOG_STATE" ] && read -r prev < "$LOG_STATE"
+  [ "$prev" = "$epoch" ] && return 0
+  ensure_dir "$LOG_DIR" || return 0
+  {
     [ -s "$file" ] || echo "date,time,value_mg_dl" > "$file"
-    [[ $(tail -n1 "$file") == "$d,$t,"* ]] || echo "$d,$t,$value" >> "$file" ) 2>/dev/null
+    echo "$d_iso,$t_hm,$value" >> "$file" && echo "$epoch" > "$LOG_STATE"
+  } 2>/dev/null
   return 0
 }
 
 # --- alerty ---------------------------------------------------------------------------------
 # alert_due KIND: 0, jeśli od ostatniego alertu tego rodzaju minęło ALERT_REPEAT_MIN; zapisuje czas.
 alert_due() {
-  local f="$ALERT_STATE.$1" now last=0
-  now=$(date +%s)
+  local f="$ALERT_STATE.$1" last=0
   [ -f "$f" ] && read -r last < "$f"
   [[ $last =~ ^[0-9]+$ ]] || last=0
-  (( now - last >= ALERT_REPEAT_MIN * 60 )) || return 1
-  ( umask 077; mkdir -p "$(dirname "$f")" && echo "$now" > "$f" ) 2>/dev/null
+  (( NOW - last >= ALERT_REPEAT_MIN * 60 )) || return 1
+  ensure_dir "${f%/*}"; echo "$NOW" > "$f" 2>/dev/null
   return 0
 }
-alert_clear() { rm -f "$ALERT_STATE.$1"; }
+# Usuwa plik stanu tylko jeśli istnieje (bez uruchamiania rm przy każdym odświeżeniu).
+alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; }
 
-# show_alert TITLE MESSAGE: teksty jako argumenty osascript (nie wklejane do kodu AppleScript).
-# Wszystko w tle i bez dziedziczenia wyjścia, żeby SwiftBar nie czekał na zamknięcie okna.
+# show_alert RODZAJ TYTUŁ TREŚĆ: okno alertu (osascript), a gdy nie da się go pokazać (brak zgody macOS,
+# błąd AppleScript), zwykłe powiadomienie systemowe. Jeśli nie uda się żadne, kasujemy znacznik czasu
+# alertu, żeby następne odświeżenie spróbowało ponownie, zamiast czekać ALERT_REPEAT_MIN minut w ciszy.
+# Teksty idą jako argumenty osascript (nie są wklejane do kodu AppleScript). Wszystko w tle i bez
+# dziedziczenia wyjścia, żeby SwiftBar nie czekał na zamknięcie okna.
 show_alert() {
+  local kind=$1 title=$2 msg=$3
   ( afplay /System/Library/Sounds/Basso.aiff &
     osascript -e 'on run argv' \
               -e 'display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 600' \
-              -e 'end run' "$1" "$2" ) </dev/null >/dev/null 2>&1 &
+              -e 'end run' "$title" "$msg" \
+    || osascript -e 'on run argv' \
+                 -e 'display notification (item 2 of argv) with title (item 1 of argv) sound name "Basso"' \
+                 -e 'end run' "$title" "$msg" \
+    || rm -f "$ALERT_STATE.$kind" ) </dev/null >/dev/null 2>&1 &
 }
 
 # Alerty progowe; wywoływane tylko dla świeżego odczytu.
@@ -169,11 +284,11 @@ check_alert() {
   msg=$(tr_ "$T_ALERT_MSG" "v=$val" "a=$arrow")
   if (( ALERT_LOW_ON )); then
     if (( val >= GLUCOSE_LOW + ALERT_HYST )); then alert_clear low
-    elif (( val < GLUCOSE_LOW )) && alert_due low; then show_alert "$T_ALERT_LOW_TITLE" "$msg"; fi
+    elif (( val < GLUCOSE_LOW )) && alert_due low; then show_alert low "$T_ALERT_LOW_TITLE" "$msg"; fi
   fi
   if (( ALERT_HIGH_ON )); then
     if (( val <= GLUCOSE_HIGH - ALERT_HYST )); then alert_clear high
-    elif (( val > GLUCOSE_HIGH )) && alert_due high; then show_alert "$T_ALERT_HIGH_TITLE" "$msg"; fi
+    elif (( val > GLUCOSE_HIGH )) && alert_due high; then show_alert high "$T_ALERT_HIGH_TITLE" "$msg"; fi
   fi
 }
 
@@ -181,7 +296,7 @@ check_alert() {
 check_nodata_alert() {
   local age=$1
   (( ALERT_NODATA_MIN > 0 && age >= ALERT_NODATA_MIN )) || return 0
-  alert_due nodata && show_alert "$T_ALERT_NODATA_TITLE" "$(tr_ "$T_ALERT_NODATA_MSG" "n=$age")"
+  alert_due nodata && show_alert nodata "$T_ALERT_NODATA_TITLE" "$(tr_ "$T_ALERT_NODATA_MSG" "n=$age")"
   return 0
 }
 
@@ -201,7 +316,7 @@ login_allowed() {
   local last=0 kind="" code="" left
   [ -f "$LOGIN_FAIL" ] && read -r last kind code < "$LOGIN_FAIL"
   [[ $last =~ ^[0-9]+$ ]] || last=0
-  left=$(( LOGIN_BACKOFF_MIN * 60 - ( $(date +%s) - last ) ))
+  left=$(( LOGIN_BACKOFF_MIN * 60 - ( NOW - last ) ))
   (( left > 0 )) || return 0
   BACKOFF_LEFT=$(( (left + 59) / 60 ))
   [[ $kind =~ ^(rejected|terms)$ ]] || kind=rejected
@@ -212,26 +327,28 @@ login_allowed() {
 
 login_failed() {  # login_failed KIND CODE: zapisuje przerwę i przyczynę
   LOGIN_ERR=$1; LOGIN_CODE=$2
-  ( umask 077; mkdir -p "$(dirname "$LOGIN_FAIL")" && echo "$(date +%s) $1 $2" > "$LOGIN_FAIL" ) 2>/dev/null
+  ensure_dir "${LOGIN_FAIL%/*}"; echo "$NOW $1 $2" > "$LOGIN_FAIL" 2>/dev/null
 }
 
 # login: 0 = mamy nowy token; 1 = błąd, przyczyna w LOGIN_ERR (nopass|network|rejected|terms).
 # Obsługuje przekierowanie regionu (data.redirect) i wymóg akceptacji warunków (data.step).
 login() {
-  local pass token uid step region try
+  local pass token uid aid step region try
   LOGIN_ERR=""; LOGIN_CODE=""
-  umask 077
   pass=$(security find-generic-password -s librelinkup -a "$EMAIL" -w 2>/dev/null) || { LOGIN_ERR=nopass; return 1; }
-  for try in 1 2; do
+  local redirected=""
+  for try in 1 2 3; do
     # Hasło przekazywane przez środowisko i stdin, żeby nie trafiało do argumentów procesów (ps).
     http -X POST "$API/llu/auth/login" -d @- < <(LLU_PASS=$pass jq -n --arg e "$EMAIL" '{email:$e,password:env.LLU_PASS}')
     if [ "$(jq -r '.data.redirect // false' <<<"$HTTP_BODY" 2>/dev/null)" = true ]; then
       region=$(jq -r '.data.region // empty' <<<"$HTTP_BODY" 2>/dev/null)
-      if (( try == 1 )) && [[ $region =~ ^[a-z0-9]{2,5}$ ]]; then
-        API="https://api-$region.libreview.io"
-        ( mkdir -p "$(dirname "$REGION_CACHE")" && echo "$REGION $region" > "$REGION_CACHE" ) 2>/dev/null
+      if [ -z "$redirected" ] && [[ $region =~ ^[a-z0-9]{2,5}$ ]]; then
+        redirected=1; API="https://api-$region.libreview.io"
+        ensure_dir "${REGION_CACHE%/*}"; echo "$REGION $region" > "$REGION_CACHE" 2>/dev/null
         continue   # ponów logowanie na serwerze właściwego regionu
       fi
+    elif learn_version; then
+      continue     # serwer zażądał nowszej wersji klienta: ponów z nową wersją
     fi
     break
   done
@@ -244,19 +361,66 @@ login() {
     if [ "$HTTP_CODE" = 000 ]; then LOGIN_ERR=network; else login_failed rejected "$HTTP_CODE"; fi
     return 1
   fi
+  if ! [[ $token =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then login_failed rejected "$HTTP_CODE"; return 1; fi   # nietypowy token: nie zapisujemy
   rm -f "$LOGIN_FAIL"
-  mkdir -p "$(dirname "$CACHE")" 2>/dev/null; printf '%s %s\n' "$token" "$uid" > "$CACHE"
+  # Skrót konta (Account-Id) liczymy raz, przy logowaniu, i trzymamy w pliku razem z tokenem.
+  aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)
+  ensure_dir "${CACHE%/*}"; printf '%s %s %s\n' "$token" "$uid" "$aid" > "$CACHE"
 }
 
+# Token nie może trafić do argumentów curl (widoczne w `ps`), więc nagłówki podajemy w pliku konfiguracji
+# curl (-K) z deskryptora procesu, tak samo jak hasło przy logowaniu. Token i skrót trafiają do cudzysłowu
+# w tym pliku, dlatego muszą mieć bezpieczny zestaw znaków (JWT: litery, cyfry, . _ - ~ + / =).
+# api_get ŚCIEŻKA: GET z tokenem z cache; wynik w HTTP_CODE/HTTP_BODY.
+api_get() {
+  local token uid aid safe='^[A-Za-z0-9._~+/=-]+$'
+  read -r token uid aid < "$CACHE"
+  [ -n "$aid" ] || aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)   # plik w starym formacie
+  if ! [[ $token =~ $safe && $aid =~ ^[0-9a-f]{64}$ ]]; then HTTP_CODE=401; HTTP_BODY=""; return 1; fi   # uszkodzony plik => nowe logowanie
+  http -K <(printf 'header = "Authorization: Bearer %s"\nheader = "Account-Id: %s"\n' "$token" "$aid") "$API$1"
+}
+# fetch: lista połączeń; przy żądaniu nowszej wersji klienta powtarza zapytanie z nową wersją.
 fetch() {
-  local token uid aid
-  read -r token uid < "$CACHE"
-  aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)
-  http -H "Authorization: Bearer $token" -H "Account-Id: $aid" "$API/llu/connections"
+  api_get /llu/connections
+  if learn_version; then api_get /llu/connections; fi
+}
+
+# backfill_log CUR: uzupełnia log punktami z historii serwera (graph, ok. 12 h co 15 min), gdy od ostatniego
+# zapisu minęło co najmniej LOG_BACKFILL_MIN minut (np. Mac był wyłączony). Bez znacznika ostatniego zapisu
+# robi to tylko wtedy, gdy w katalogu logów nie ma jeszcze żadnych plików (pierwsze uruchomienie).
+# Punkty trafiają do plików dziennych w kolejności czasu. jq liczy czas lokalny (strflocaltime).
+bf_re='^([0-9]{9,11})\|([0-9]{4}-[0-9]{2}-[0-9]{2})\|([0-9]{2}:[0-9]{2})\|([0-9]{2}-[0-9]{2}-[0-9]{4})\|([0-9]{1,4})$'
+backfill_log() {
+  local cur=$1 prev="" line f
+  [ -n "$LOG_DIR" ] && (( LOG_BACKFILL_MIN > 0 )) && [[ ${pid:-} =~ ^[A-Za-z0-9-]{8,64}$ ]] || return 0
+  [ -r "$LOG_STATE" ] && read -r prev < "$LOG_STATE"
+  if [[ $prev =~ ^[0-9]+$ ]]; then
+    (( cur - prev >= LOG_BACKFILL_MIN * 60 )) || return 0
+  else
+    prev=0
+    compgen -G "$LOG_DIR/*.log" >/dev/null && return 0
+  fi
+  api_get "/llu/connections/$pid/graph" && [ "$HTTP_CODE" = 200 ] || return 0
+  ensure_dir "$LOG_DIR" || return 0
+  while IFS= read -r line; do
+    [[ $line =~ $bf_re ]] || continue
+    f="$LOG_DIR/${BASH_REMATCH[4]}.log"
+    {
+      [ -s "$f" ] || echo "date,time,value_mg_dl" > "$f"
+      echo "${BASH_REMATCH[2]},${BASH_REMATCH[3]},${BASH_REMATCH[5]}" >> "$f"
+    } 2>/dev/null
+  done < <(LC_ALL=C jq -r --argjson prev "$prev" --argjson cur "$cur" '
+      [ .data.graphData[]? | select(.ValueInMgPerDl | type == "number")
+        | (try (.FactoryTimestamp | strptime("%m/%d/%Y %I:%M:%S %p") | mktime) catch null) as $e
+        | select($e != null and $e > $prev and $e < $cur - 30)
+        | {e: $e, v: (.ValueInMgPerDl | floor)} ]
+      | sort_by(.e)[]
+      | [.e, (.e | strflocaltime("%Y-%m-%d")), (.e | strflocaltime("%H:%M")), (.e | strflocaltime("%d-%m-%Y")), .v]
+      | join("|")' <<<"$HTTP_BODY" 2>/dev/null)
 }
 
 if [ -z "$EMAIL" ]; then
-  echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; exit 0
+  echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_cfg_warnings; exit 0
 fi
 
 # derive_reason: przyczyna braku odczytu na podstawie ostatniej odpowiedzi serwera.
@@ -287,64 +451,94 @@ reason_text() {
   printf '%s' "$t"
 }
 
+# extract_m: z odpowiedzi /llu/connections bierze patientId (pid) i najnowszy odczyt (m, zwarty JSON).
+extract_m() {
+  pid=""; m=""
+  { IFS= read -r pid; IFS= read -r m; } < <(jq -r '(.data[0].patientId // ""), (.data[0].glucoseMeasurement // empty | tojson)' <<<"$data" 2>/dev/null)
+}
+
 HTTP_CODE=""; HTTP_BODY=""; reason=""; BACKOFF_LEFT=""; LOGIN_CODE=""
 [ -f "$CACHE" ] && fetch
 data=$HTTP_BODY
-if ! jq -e '.data[0].glucoseMeasurement' >/dev/null 2>&1 <<<"$data"; then
+extract_m
+if [ -z "$m" ]; then
   # Logujemy się tylko, gdy brakuje tokena albo serwer go odrzucił (401/403). Błąd sieci, 5xx czy 429
   # nie są powodem do ponownego logowania: pokazujemy ostatni znany odczyt.
   if [ ! -f "$CACHE" ] || [[ $HTTP_CODE == 401 || $HTTP_CODE == 403 ]] \
      || jq -e '.message == "notAuthenticated"' >/dev/null 2>&1 <<<"$data"; then
     if login_allowed; then   # przy przerwie login_allowed ustawia reason
-      if login; then fetch; data=$HTTP_BODY; else reason=$LOGIN_ERR; fi
+      if login; then
+        fetch; data=$HTTP_BODY
+        extract_m
+      else reason=$LOGIN_ERR; fi
     fi
   fi
 fi
-
-m=$(jq -c '.data[0].glucoseMeasurement // empty' <<<"$data" 2>/dev/null)
 
 # Brak odpowiedzi (sieć, API, logowanie): pokaż ostatni znany odczyt z oznaczeniem "offline".
 offline=""
 if [ -z "$m" ]; then
   [ -n "$reason" ] || reason=$(derive_reason)
-  m=$(cat "$LAST" 2>/dev/null)
+  m=""; [ -r "$LAST" ] && read -r m < "$LAST"
   if [ -z "$m" ]; then
-    echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; echo "$(reason_text) | color=red"; exit 0
+    echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; echo "$(reason_text) | color=red"; print_cfg_warnings; exit 0
   fi
   offline=1
 fi
 
-val=$(jq -r '.ValueInMgPerDl' <<<"$m" 2>/dev/null)
-trend=$(jq -r '.TrendArrow' <<<"$m" 2>/dev/null)
-fts=$(jq -r '.FactoryTimestamp // empty' <<<"$m" 2>/dev/null)   # czas UTC, bez problemu ze strefą
+# Jedno wywołanie jq na wszystkie trzy pola (FactoryTimestamp to czas UTC, bez problemu ze strefą).
+IFS='|' read -r val trend fts <<<"$(jq -r '[.ValueInMgPerDl, .TrendArrow, (.FactoryTimestamp // "")] | map(tostring) | join("|")' <<<"$m" 2>/dev/null)"
 
 # Dane z API są niezaufane: bash traktuje wartości w (( )) i w indeksie tablicy jako wyrażenia
 # arytmetyczne (mogą zawierać $(...)), więc przed użyciem muszą być czystymi liczbami.
 if ! [[ $val =~ ^[0-9]{1,4}$ ]]; then
-  echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; exit 0
+  echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; print_cfg_warnings; exit 0
 fi
 val=$(( 10#$val ))                   # bez interpretacji zer wiodących jako ósemkowych
 [[ $trend =~ ^[1-5]$ ]] || trend=0   # nieznany trend => "?"
 
 # Zapisz zwalidowany, świeży odczyt na wypadek braku połączenia przy kolejnym odświeżeniu.
 if [ -z "$offline" ]; then
-  ( umask 077; mkdir -p "$(dirname "$LAST")" \
-    && printf '%s\n' "$m" > "$LAST.tmp" && mv "$LAST.tmp" "$LAST" ) 2>/dev/null
+  ensure_dir "${LAST%/*}"
+  # Plik tymczasowy z PID: równoległe uruchomienia (ręczne + automatyczne odświeżenie) nie nadpisują sobie danych.
+  { printf '%s\n' "$m" > "$LAST.tmp.$$" && mv "$LAST.tmp.$$" "$LAST"; } 2>/dev/null || rm -f "$LAST.tmp.$$"
 fi
 
 arrows=("?" "↓" "↘" "→" "↗" "↑")
 arrow=${arrows[$trend]}
 
 # Wiek pomiaru w minutach (sensor wysyła odczyt co ~1 min; powyżej progu dane są nieaktualne).
-# LC_ALL=C: znaczniki AM/PM w FactoryTimestamp są angielskie, niezależnie od ustawień regionalnych macOS.
-age=""
-if epoch=$(LC_ALL=C date -j -u -f "%m/%d/%Y %I:%M:%S %p" "$fts" +%s 2>/dev/null); then
-  age=$(( ( $(date +%s) - epoch ) / 60 ))
+# FactoryTimestamp ("MM/DD/YYYY H:MM:SS AM|PM", UTC) parsujemy samodzielnie, bez `date`: nie zależy to od
+# ustawień regionalnych macOS, a oszczędza proces. Wynik: epoch (lub puste przy złym formacie).
+parse_fts() {
+  local re='^([0-9]{1,2})/([0-9]{1,2})/([0-9]{4}) ([0-9]{1,2}):([0-9]{2}):([0-9]{2}) (AM|PM)$'
+  local mo d y h mi sec era yoe doy doe
+  [[ $1 =~ $re ]] || return 1
+  mo=$((10#${BASH_REMATCH[1]})); d=$((10#${BASH_REMATCH[2]})); y=${BASH_REMATCH[3]}
+  h=$((10#${BASH_REMATCH[4]})); mi=$((10#${BASH_REMATCH[5]})); sec=$((10#${BASH_REMATCH[6]}))
+  (( mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && h >= 1 && h <= 12 && mi < 60 && sec < 61 )) || return 1
+  h=$(( h % 12 )); [ "${BASH_REMATCH[7]}" = PM ] && h=$(( h + 12 ))
+  # dni od 1970-01-01 (algorytm "days from civil")
+  (( mo <= 2 )) && y=$(( y - 1 ))
+  era=$(( y / 400 )); yoe=$(( y - era * 400 ))
+  doy=$(( (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1 ))
+  doe=$(( yoe * 365 + yoe / 4 - yoe / 100 + doy ))
+  epoch=$(( (era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + sec ))
+}
+age=""; epoch=""; d_iso=""; t_hm=""; d_file=""; when_txt="?"
+if parse_fts "$fts"; then
+  age=$(( ( NOW - epoch ) / 60 ))
   (( age < 0 )) && age=0   # drobna rozbieżność zegarów
+  # Jedno wywołanie `date` daje wszystkie lokalne postaci czasu (log i napis w menu).
+  IFS='|' read -r d_iso t_hm d_file when_txt <<<"$(date -r "$epoch" '+%Y-%m-%d|%H:%M|%d-%m-%Y|%d-%m-%Y %H:%M:%S' 2>/dev/null)"
+  [ -n "$when_txt" ] || when_txt="?"
 fi
 
 # Log tylko świeżych, zwalidowanych odczytów (nie ostatniego znanego przy braku połączenia).
-[ -z "$offline" ] && [ -n "${epoch:-}" ] && log_reading "$epoch" "$val"
+if [ -z "$offline" ] && [ -n "${epoch:-}" ]; then
+  backfill_log "$epoch"    # najpierw uzupełnienie luki (zapisy starsze niż bieżący), potem bieżący odczyt
+  log_reading "$epoch" "$val"
+fi
 
 age_short=""
 if [ -z "$age" ]; then
@@ -381,8 +575,6 @@ echo "${val} ${arrow}${stale}${color}"
 echo "---"
 # Czas pomiaru wyświetlamy sami, z epoch (czas lokalny). Surowy tekst z API trafiłby do menu, gdzie
 # "|" rozpoczyna parametry SwiftBara (wstrzyknięcie np. shell=), więc nigdy go nie wypisujemy.
-when_txt="?"
-[ -n "${epoch:-}" ] && when_txt=$(date -r "$epoch" '+%d-%m-%Y %H:%M:%S' 2>/dev/null || echo "?")
 echo "$T_MEASURED: $when_txt ($age_txt)"
 if [ -n "$offline" ]; then
   echo "$T_OFFLINE_MSG | color=red"
@@ -390,4 +582,5 @@ if [ -n "$offline" ]; then
 elif [ -n "$stale" ]; then
   echo "$T_STALE_MSG | color=red"
 fi
+print_cfg_warnings
 exit 0
