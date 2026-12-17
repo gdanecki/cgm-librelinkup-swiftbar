@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.6.1</xbar.version>
+# <xbar.version>v1.7.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.6.1"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.7.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -391,6 +391,20 @@ T_GMI_CALC="GMI (est. A1C): calculating…"
 T_ALERT_PREDICT_HIGH_TITLE="Glucose rising"
 T_ALERT_PREDICT_HIGH_MSG="{v} {u} {a}: above {hi} {u} in about {m} min"
 T_REP_SENSORS="Sensors started in this period"
+T_TOOL_NOTE="Add a note…"
+T_NOTE_TITLE="Glucose note"
+T_NOTE_PROMPT="A short note for the log (meal, insulin, exercise, …):"
+T_REP_NOTES="Notes"
+T_REP_COL_TIME="Time"
+T_REP_COL_NOTE="Note"
+T_REP_COL_ATNOTE="At note"
+T_REP_COL_HIGHEST2="Highest in 2 h"
+T_REP_COL_LOWEST2="Lowest in 2 h"
+T_REP_PARTS="Night and day"
+T_REP_PART_NIGHT="Night (00:00-06:00)"
+T_REP_PART_DAY="Day (06:00-24:00)"
+T_REP_COL_HIGH="Above"
+T_NOTE_NOLOG="Logging is off, so notes cannot be saved."
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -469,6 +483,10 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_120 | shell=$SELF param1=--snooze param2=120 terminal=false refresh=true"
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
+  fi
+  # Add a note to the log (the plugin script itself is started with --note and asks for the text).
+  if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
   fi
   # HTML reports (7 and 14 days) from the log; the plugin script itself is started with --report.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
@@ -812,7 +830,11 @@ html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf
 #   H|hour|n|p5|p25|p50|p75|p95      (per hour of the day with at least 3 readings)
 #   D|date|n|mean|min|max|%in|%below (per day)       E|start|minutes|lowest   (low episode)
 #   R|rise|when|fall|when            G|<svg element>  (the daily-profile chart)
+#   N|part|n|mean|sd|cv|%in|%below|%above   (part 1 = night 00:00-06:00, 2 = day 06:00-24:00)
+#   T|i|at|highest|lowest            (for the i-th note given in the environment variable CGM_NOTES, one epoch per line:
+#                                     the reading nearest to it within 10 minutes, and the extremes of the next 2 hours)
 REPORT_AWK='
+BEGIN { nn = split(ENVIRON["CGM_NOTES"], nep, "\n"); for (i = 1; i <= nn; i++) nep[i] += 0; ns = 1 }
 function dn(y, m, d,   era, yoe, doy) {
   if (m <= 2) y--
   era = int(y / 400); yoe = y - era * 400
@@ -854,6 +876,16 @@ $1 == "date" { next }
   if (v < 54) vl++; else if (v < lo) lw++; else if (v <= hi) ir++; else if (v <= 250) hg++; else vh++
   hs[h] += v; hc[h]++
   vv = (v > 600 ? 600 : v); hist[hh, vv]++; hn[hh]++
+  pt = (hh < 6 ? 1 : 2); xn[pt]++; xs[pt] += v; xq[pt] += v * v
+  if (v < lo) xl[pt]++; else if (v <= hi) xi[pt]++; else xh[pt]++
+  if (ep) {                                                         # notes: the readings around each of them
+    while (ns <= nn && nep[ns] + 7200 < ep) ns++
+    for (i = ns; i <= nn && nep[i] - 600 <= ep; i++) {
+      d = ep - nep[i]; ad = (d < 0 ? -d : d)
+      if (ad <= 600 && (!(i in nat) || ad < nad[i])) { nat[i] = v; nad[i] = ad }
+      if (d >= 0 && d <= 7200) { if (!(i in nhi) || v > nhi[i]) nhi[i] = v; if (!(i in nlo) || v < nlo[i]) nlo[i] = v }
+    }
+  }
   if (!($1 in dseen)) { dseen[$1] = 1; dord[++nd] = $1 }
   dsum[$1] += v; dcnt[$1]++; if (dmin[$1] == "" || v < dmin[$1]) dmin[$1] = v; if (v > dmax[$1]) dmax[$1] = v
   if (v < lo) dlow[$1]++; else if (v <= hi) dir[$1]++
@@ -895,6 +927,12 @@ END {
   for (i = 1; i <= nd; i++) { k = dord[i]
     printf "D|%s|%d|%.3f|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5 }
   for (i = 1; i <= epn; i++) printf "E|%s|%d|%d\n", epwhen[i], epm[i], eplo[i]
+  for (pt = 1; pt <= 2; pt++) if (xn[pt] > 0) {
+    xm = xs[pt] / xn[pt]; xv = xq[pt] / xn[pt] - xm * xm; if (xv < 0) xv = 0; xd = sqrt(xv)
+    printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
+           xi[pt] * 100 / xn[pt] + 0.5, xl[pt] * 100 / xn[pt] + 0.5, xh[pt] * 100 / xn[pt] + 0.5
+  }
+  for (i = 1; i <= nn; i++) printf "T|%d|%s|%s|%s\n", i, (i in nat ? nat[i] : ""), (i in nhi ? nhi[i] : ""), (i in nlo ? nlo[i] : "")
   printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
   # --- daily-profile chart (SVG), y axis fixed to 40-300 mg/dL
   W = 720; Hh = 300; left = 46; top = 10; pw = W - left - 12; ph = Hh - top - 30
@@ -940,8 +978,13 @@ generate_report() {
   t1=$(date -r $(( NOW - 2 * days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1     # start of the previous period
   while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
+  # notes of the period (notes.csv: epoch,date,time,text), oldest first, at most the last 100; awk gets their epochs
+  local nf="$LOG_DIR/notes.csv" nrows="" nepochs=""
+  [ -r "$nf" ] && nrows=$(awk -F, -v t="$(( NOW - days * 86400 ))" -v n="$NOW" \
+    'length($1) >= 9 && $1 ~ /^[0-9]+$/ && $1 + 0 >= t && $1 + 0 <= n { print }' "$nf" 2>/dev/null | sort -t, -k1,1n | tail -n 100)
+  [ -n "$nrows" ] && nepochs=$(cut -d, -f1 <<<"$nrows")
   if (( ${#files[@]} )); then
-    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
+    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
           -v mmol="$mm" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
           "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
@@ -1028,6 +1071,16 @@ svg{width:100%;height:auto}
         echo "</table>"
         (( qcov < 70 )) && echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_CMP_LOWDATA" "c=$qcov")")</p>"
       fi
+      # --- night (00:00-06:00) and day (06:00-24:00), as the numbers differ a lot between them
+      if grep -q '^N|' <<<"$out"; then
+        echo "<h2>$(html_esc "$T_REP_PARTS")</h2><table><tr><th></th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_CV")</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th><th>$(html_esc "$T_REP_COL_HIGH")</th></tr>"
+        grep '^N|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g mm; do
+          local pm pn=$T_REP_PART_DAY; [ "$a" = 1 ] && pn=$T_REP_PART_NIGHT
+          printf -v pm '%.0f' "$c"; fmt_into pm "$pm"
+          echo "<tr><td>$(html_esc "$pn")</td><td>$b</td><td>$pm</td><td>${e}%</td><td>${f2}%</td><td>${g}%</td><td>${mm}%</td></tr>"
+        done
+        echo "</table>"
+      fi
       echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
       echo "<svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
       grep '^G|' <<<"$out" | sed 's/^G|//'
@@ -1053,6 +1106,19 @@ svg{width:100%;height:auto}
         echo "<h2>$(html_esc "$T_REP_SENSORS")</h2><ul>"
         while IFS= read -r line; do echo "<li>$(html_esc "$line")</li>"; done <<<"$evrows"
         echo "</ul>"
+      fi
+      if [ -n "$nrows" ]; then
+        echo "<h2>$(html_esc "$T_REP_NOTES")</h2><table><tr><th>$(html_esc "$T_REP_COL_TIME")</th><th>$(html_esc "$T_REP_COL_NOTE")</th><th>$(html_esc "$T_REP_COL_ATNOTE") ($u)</th><th>$(html_esc "$T_REP_COL_HIGHEST2") ($u)</th><th>$(html_esc "$T_REP_COL_LOWEST2") ($u)</th></tr>"
+        local ni=0 nd nt nx
+        while IFS=, read -r _ nd nt nx; do
+          ni=$(( ni + 1 )); local nat nhi nlo
+          IFS='|' read -r _ _ nat nhi nlo <<<"$(grep -m1 "^T|$ni|" <<<"$out")"
+          [ -n "$nat" ] && fmt_into nat "$nat" || nat="&ndash;"
+          [ -n "$nhi" ] && fmt_into nhi "$nhi" || nhi="&ndash;"
+          [ -n "$nlo" ] && fmt_into nlo "$nlo" || nlo="&ndash;"
+          echo "<tr><td>$(html_esc "$nd $nt")</td><td style=\"text-align:left\">$(html_esc "$nx")</td><td>$nat</td><td>$nhi</td><td>$nlo</td></tr>"
+        done <<<"$nrows"
+        echo "</table>"
       fi
       if [ -n "$risew" ]; then
         local rr ff; fmt_into rr "${rise:-0}"; fmt_into ff "${fall#-}"
@@ -1115,6 +1181,28 @@ snooze_cmd() {
   exit 1
 }
 if [ "${1:-}" = --snooze ]; then snooze_cmd "${2:-}"; fi
+
+# `script --note [TEXT]`: adds a short note (meal, insulin, exercise, ...) to notes.csv next to the logs; the report shows
+# it with the glucose around it. Without TEXT (Tools -> Add a note) a dialog asks for it. Commas become semicolons and
+# control characters are dropped, so the file stays one simple line per note; the text is cut at 200 characters.
+note_cmd() {
+  local txt=${1-} had=$# d f
+  [ -n "$LOG_DIR" ] || { echo "$T_NOTE_NOLOG" >&2; exit 1; }
+  if (( ! had )); then
+    txt=$(osascript -e 'on run argv' -e 'text returned of (display dialog (item 1 of argv) default answer "" with title (item 2 of argv) buttons {"Cancel", "OK"} default button "OK")' \
+          -e 'end run' "$T_NOTE_PROMPT" "$T_NOTE_TITLE" 2>/dev/null) || exit 0          # Cancel: nothing to do
+  fi
+  txt=$(printf '%s' "${txt:0:400}" | LC_ALL=C tr -d '\000-\037\177' | tr ',' ';' | iconv -c -f UTF-8 -t UTF-8 2>/dev/null)
+  txt=${txt:0:200}
+  txt=${txt#"${txt%%[![:space:]]*}"}; txt=${txt%"${txt##*[![:space:]]}"}               # trim
+  if [ -z "$txt" ]; then (( had )) && { echo "usage: --note TEXT" >&2; exit 1; }; exit 0; fi
+  ensure_dir "$LOG_DIR" || exit 1
+  d=$(date -r "$NOW" '+%Y-%m-%d,%H:%M' 2>/dev/null) || exit 1
+  f="$LOG_DIR/notes.csv"
+  { [ -s "$f" ] || echo "epoch,date,time,note" > "$f"; echo "$NOW,$d,$txt" >> "$f"; } 2>/dev/null || exit 1
+  exit 0
+}
+if [ "${1:-}" = --note ]; then shift; note_cmd "$@"; fi
 
 # jq does all the JSON work; without it nothing else can succeed, so say so plainly.
 if ! command -v jq >/dev/null 2>&1; then

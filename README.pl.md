@@ -1,0 +1,126 @@
+# cgm-librelinkup-swiftbar
+
+*[English](README.md)*
+
+Mała wtyczka do [SwiftBar](https://github.com/swiftbar/SwiftBar), która pokazuje poziom glukozy na pasku menu macOS,
+na podstawie danych z sensora FreeStyle Libre udostępnianych przez LibreLinkUp.
+
+```
+112 →                                  <- pasek menu: wartość (mg/dL lub mmol/L) i strzałka trendu
+─────────────────────────────────────
+Pomiar: 15-12-2026 13:07:05 (3 min temu)
+Zmiana: +4 mg/dL w 1 min
+Sensor: dzień 11 z 14, zostało 3 d 4 h
+Ostatnie 24 h  ▂▅▂···········▃         <- podmenu ze statystykami
+GMI (szac. A1C): 6.9% (14 d)           <- podmenu z szacowanym A1C
+```
+
+<p align="center"><img src="docs/images/menu.png" alt="Pozycja na pasku menu i jej rozwinięte menu z podmenu Last 24 h" width="720"></p>
+
+> **Zastrzeżenie:** projekt korzysta z nieoficjalnego API LibreLinkUp i nie jest związany z firmą Abbott.
+> **Nie jest wyrobem medycznym** i nie może zastępować oficjalnej aplikacji ani czytnika FreeStyle Libre przy
+> podejmowaniu decyzji o leczeniu. API może się zmienić bez uprzedzenia.
+
+## Funkcje
+
+- Glukoza w **mg/dL lub mmol/L** ze strzałką trendu (`↓ ↘ → ↗ ↑`), kolorami dla wartości niskich i wysokich oraz zmianą
+  względem poprzedniego pomiaru.
+- **Alarmy** (okno systemowe + dźwięk): niska glikemia, **predykcyjne ostrzeżenie „glikemia spada"** zanim próg zostanie
+  osiągnięty (oraz „rośnie" przed progiem wysokim), opcjonalnie wysoka glikemia i „brak danych", gdy pomiary przestają napływać.
+- Linia **sensora**: wiek bieżącego sensora i czas, który mu został.
+- Podmenu **Ostatnie 24 h**: wykres godzinowy, min / maks / średnia, czas w zakresie, zmienność (SD, CV) i epizody niskiej glikemii.
+- **Raporty HTML** (7 lub 14 dni): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
+  i dzień oraz tabela dzień po dniu; **eksport CSV** logu.
+- **Notatki** (posiłek, insulina, wysiłek) z menu; raport pokazuje je razem z glikemią wokół nich.
+- **Drzemka** alarmów z menu (odczyt poniżej 54 mg/dL nadal alarmuje); progi podążają za **zakresem docelowym z aplikacji Libre**,
+  chyba że ustawisz własne.
+- Podmenu **GMI (szacowane A1C)** dla ostatnich 14, 30 i 90 dni.
+- **Logi CSV** każdego pomiaru, z automatycznym uzupełnianiem luk z historii serwera.
+- **Tryb offline** (ostatni znany pomiar oznaczony `⚠️offline`), ostrzeżenie o nieaktualnych danych i czytelna linia z przyczyną,
+  gdy coś jest nie tak (złe hasło, nowe warunki użytkowania, brak sieci, ...).
+- Interfejs po angielsku i polsku, wykrywany automatycznie; dodanie języka to jeden plik.
+- Opcjonalny **tryb obrazka** na pasku menu, przydatny z menedżerami paska w rodzaju Bartendera.
+- Hasło w **Pęku kluczy** macOS; sekrety nigdy nie trafiają do argumentów procesów (`ps`); niezaufane dane z API są walidowane.
+
+## Jak to wygląda
+
+Obrazek powyżej to rozwinięte menu (podmenu *Last 24 h* jest otwarte); poniżej początek raportu HTML z
+*Tools → Report: last 14 days* (podsumowanie, czas w zakresach, porównanie z poprzednim okresem, profil dobowy; dalej
+tabela dzień po dniu, epizody niskiej glikemii i najszybsze zmiany). Oba obrazki powstały z **danych syntetycznych**, nie od prawdziwej osoby.
+
+<p align="center"><img src="docs/images/report.png" alt="Raport HTML: podsumowanie, czas w zakresach, porównanie i profil dobowy" width="560"></p>
+
+## Wymagania
+
+| Składnik | Do czego | Instalacja |
+|---|---|---|
+| macOS | Pęk kluczy (`security`), `shasum`, BSD `date` | |
+| [SwiftBar](https://github.com/swiftbar/SwiftBar) | uruchamia wtyczkę | `brew install --cask swiftbar` |
+| `jq` | parsowanie JSON | wbudowany w nowsze macOS (`/usr/bin/jq`); inaczej `brew install jq` |
+| `curl` | zapytania HTTP | wbudowany w macOS |
+| Konto LibreLinkUp | źródło danych | patrz niżej |
+
+### Konto LibreLinkUp
+
+Wtyczka loguje się jako **obserwujący** w LibreLinkUp, a nie jako właściciel sensora:
+
+1. W aplikacji FreeStyle Libre (konto osoby noszącej sensor) otwórz ustawienia udostępniania
+   (*Connected Apps → LibreLinkUp*) i zaproś adres e-mail obserwującego.
+2. Zainstaluj aplikację **LibreLinkUp** na telefonie, załóż konto na ten adres i zaakceptuj zaproszenie.
+3. Upewnij się, że LibreLinkUp pokazuje bieżące odczyty. Wtyczka zadziała dopiero wtedy.
+
+## Szybki start
+
+```bash
+brew install --cask swiftbar                                 # raz; także `brew install jq`, jeśli `jq --version` nie działa
+git clone git@github.com:gdanecki/cgm-librelinkup-swiftbar.git
+cd cgm-librelinkup-swiftbar
+./install.sh                                                 # zapyta o e-mail i hasło
+```
+
+Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*. `install.sh` kopiuje wtyczkę
+do folderu wtyczek SwiftBar, umieszcza tłumaczenia i plik konfiguracji w `~/.cgm-librelinkup-swiftbar/` i proponuje zapis
+hasła w Pęku kluczy. Przydatne opcje: `--symlink` (dowiązanie zamiast kopii, wygodne przy rozwoju), `--email`, `--plugin-dir`,
+`--no-password`, `--yes`; `./install.sh --uninstall` usuwa instalację (`--help` pokazuje wszystko). Ponowne uruchomienie
+aktualizuje wtyczkę i zachowuje konfigurację.
+
+<details>
+<summary>Instalacja ręczna</summary>
+
+```bash
+cp cgm-librelinkup-swiftbar.1m.sh ~/SwiftBar/ && chmod +x ~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh
+mkdir -m 700 -p ~/.cgm-librelinkup-swiftbar && cp -r i18n ~/.cgm-librelinkup-swiftbar/    # NIE do folderu wtyczek
+cp config.example ~/.cgm-librelinkup-swiftbar/config && open -e ~/.cgm-librelinkup-swiftbar/config   # ustaw LLU_EMAIL
+security add-generic-password -s librelinkup -a "twoj-adres@example.com" -w              # zapyta o hasło
+```
+
+`.1m.` w nazwie pliku ustawia odświeżanie co minutę; częstsze odpytywanie nie ma sensu.
+</details>
+
+Minimalna konfiguracja to Twój e-mail (`LLU_EMAIL`) i hasło w Pęku kluczy. Reszta ma wartości domyślne; zobacz
+[Configuration](docs/configuration.md).
+
+## Dokumentacja
+
+Szczegółowa dokumentacja jest po angielsku.
+
+| Dokument | Zawartość |
+|---|---|
+| [docs/configuration.md](docs/configuration.md) | katalog roboczy, wszystkie ustawienia, Pęk kluczy, region, język, jednostki, logi, alarmy |
+| [docs/menu.md](docs/menu.md) | co pokazuje menu: sensor, ostatnie 24 h, GMI, raporty, narzędzia, notatki, pasek menu jako obrazek |
+| [docs/how-it-works.md](docs/how-it-works.md) | przebieg zapytań, wydajność, uwagi o bezpieczeństwie |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | objawy i rozwiązania, linie z przyczyną, aktualizacja, znane ograniczenia |
+| [CHANGELOG.md](CHANGELOG.md) | co zmieniło się w każdej wersji |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | jak budować, testować i zmieniać wtyczkę |
+| [SECURITY.md](SECURITY.md) | jak zgłosić podatność, co wtyczka chroni |
+
+## Rozwój
+
+`tests/run.sh` uruchamia cały zestaw testów (ok. 450 sprawdzeń, minuta; zwykły bash, nic się nie instaluje, a Twoje prawdziwe
+ustawienia nie są ruszane). Wtyczka jest uruchamiana jako czarna skrzynka na symulowanym API LibreLinkUp, a raport i statystyki są
+weryfikowane niezależnym obliczeniem w Pythonie. Zobacz [tests/README.md](tests/README.md). GitHub Actions uruchamia testy przy
+każdym pushu. Po edycji `i18n/en.lang` uruchom `tools/sync-en-lang.sh` (angielskie teksty są też wbudowane w skrypt).
+
+## Licencja
+
+BSD 2-Clause, zobacz [LICENSE](LICENSE).

@@ -4,7 +4,7 @@
 
 ![The menu bar item and its dropdown](images/menu.png)
 
-Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Reports](#reports) · [Export](#export) · [Menu bar as an image](#menu-bar-as-an-image)
+Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Reports](#reports) · [Export](#export) · [Notes](#notes) · [Menu bar as an image](#menu-bar-as-an-image)
 
 ```
 148 →                                           <- menu bar
@@ -34,11 +34,12 @@ Tools
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
+  Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
   Report: last 7 days                           <- HTML report from the log, opens in the browser
   Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
-  About / documentation (v1.6.1)
+  About / documentation (v1.7.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -110,6 +111,8 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
 - **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
   very high `>250` mg/dL; shown in your unit).
+- **Night and day**: readings, mean, CV, time in range, below and above for the night (00:00-06:00) and the rest of the day
+  (06:00-24:00), because the two usually differ a lot and a single average hides it.
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line with the 25-75%
   and 5-95% bands over your target range, an AGP-style chart that shows *when* highs and lows tend to happen.
   Hours with fewer than three readings are left out.
@@ -119,6 +122,8 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Low episodes** (the last 25): start, minutes and lowest value.
 - **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day.
+- **Notes** you added (the last 100 of the period), each with the reading nearest to it (within 10 minutes) and the highest and
+  lowest reading of the next two hours, so a meal or a dose can be read against what followed (see [Notes](#notes)).
 - **Fastest rise and fall** over about 15 minutes.
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
@@ -133,6 +138,15 @@ the patterns through with your diabetes care team.
 `~/.cgm-librelinkup-swiftbar/export/glucose-30d.csv` / `glucose-all.csv` (mode `600`) and reveals it in Finder. Rows are sorted,
 duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the trend code and the UTC `epoch`, and an extra
 `glucose_mmol_l` column (after the epoch) when mmol/L is your display unit. Handy for a spreadsheet or for sharing with your doctor.
+
+## Notes
+
+*Tools → Add a note…* (or `--note "lunch 60 g"` from a terminal) appends a line to `notes.csv` in the log folder
+(`epoch,date,time,note`); with no text on the command line a small dialog asks for it, and Cancel does nothing. It is
+for what the sensor cannot know: a meal, a dose, exercise, a sick day. Commas are replaced by semicolons, control characters are
+dropped and the text is cut at 200 characters, so the file stays one plain line per note. The entry appears only while logging is on.
+The report lists the notes of its period; the numbers beside each note are readings from the log, so they are shown
+only for readings that have an epoch (everything logged since version 1.6.0). A note is not a medical record and is never sent anywhere.
 
 ## Sensor changes
 

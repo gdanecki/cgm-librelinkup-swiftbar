@@ -123,5 +123,29 @@ med = sorted((xx(h), yy(nearest_rank(l, 50))) for h, l in hod.items() if len(l) 
 pl = re.findall(r'<polyline points="([^"]+)" fill="none" stroke="#1b4f9c"', s)
 got = sorted(tuple(map(float, p.split(","))) for seg in pl for p in seg.split())
 check("median line of the daily profile", len(got) == len(med) and all(abs(a[0]-b[0]) < .06 and abs(a[1]-b[1]) < .06 for a, b in zip(got, med)))
+# --- night (00:00-06:00) and day (06:00-24:00)
+currows = [r for r in allrows if in_period(r, e0, t0)]
+for name, label, sel in (("night", "Night \\(00:00-06:00\\)", lambda t: t.hour < 6), ("day", "Day \\(06:00-24:00\\)", lambda t: t.hour >= 6)):
+    v = [r[1] for r in currows if sel(r[0])]
+    n = len(v); m = sum(v) / n; sd = math.sqrt(sum(x * x for x in v) / n - m * m)
+    pc = lambda c: round(100 * c / n)
+    exp = (n, round(m), round(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)))
+    mt = re.search(label + r" (\d+) (\d+) (\d+)% (\d+)% (\d+)% (\d+)%", text)
+    got = tuple(int(x) for x in mt.groups()) if mt else None
+    check("%s: readings, mean, CV, in range, below, above" % name, got == exp, f"{got} vs {exp}")
+
+# --- notes: only those of the current period, each with the reading near it and the extremes of the next 2 hours
+exp_notes = []
+for r in csv.DictReader(open(logdir + "/notes.csv")):
+    ep = int(r["epoch"])
+    if not (e0 <= ep <= NOW):
+        continue
+    near = sorted((abs(x[2] - ep), x[2], x[1]) for x in allrows if x[2] is not None and abs(x[2] - ep) <= 600)
+    nxt = [x[1] for x in allrows if x[2] is not None and 0 <= x[2] - ep <= 7200]
+    exp_notes.append((r["date"] + " " + r["time"], r["note"], str(near[0][2]) if near else "&ndash;",
+                      str(max(nxt)) if nxt else "&ndash;", str(min(nxt)) if nxt else "&ndash;"))
+got_notes = re.findall(r'<tr><td>(\d{4}-\d\d-\d\d \d\d:\d\d)</td><td style="text-align:left">([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td></tr>', s)
+exp_notes = [(a, b.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), c, d, e) for a, b, c, d, e in exp_notes]
+check("notes of the period with the glucose around them (%d)" % len(exp_notes), len(exp_notes) >= 3 and got_notes == exp_notes, f"{got_notes} vs {exp_notes}")
 check("print stylesheet", "@media print" in s)
 sys.exit(1 if bad else 0)

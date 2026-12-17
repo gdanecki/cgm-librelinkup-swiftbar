@@ -1,5 +1,7 @@
 # cgm-librelinkup-swiftbar
 
+*[Po polsku](README.pl.md)*
+
 Tiny [SwiftBar](https://github.com/swiftbar/SwiftBar) plugin that shows your glucose level in the macOS menu bar,
 using the data of a FreeStyle Libre sensor shared through LibreLinkUp.
 
@@ -29,6 +31,7 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
 - **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
 - **HTML reports** (7 or 14 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
   day-by-day table; **CSV export** of the log.
+- **Notes** (meal, insulin, exercise) from the menu; the report shows them with the glucose around them, plus a night / day split.
 - **Snooze** for alerts from the menu (a reading below 54 mg/dL still alerts); thresholds follow the **target range from
   the Libre app** unless you set your own.
 - **GMI (estimated A1C)** submenu for the last 14, 30 and 90 days.
@@ -106,6 +109,9 @@ default; see [Configuration](docs/configuration.md).
 | [docs/how-it-works.md](docs/how-it-works.md) | request flow, performance, security notes |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | symptoms and fixes, reason lines, upgrading, known limitations |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each version |
+| [README.pl.md](README.pl.md) | this page in Polish |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | how to build, test and change the plugin |
+| [SECURITY.md](SECURITY.md) | how to report a vulnerability, what the plugin protects |
 
 ## Development
 

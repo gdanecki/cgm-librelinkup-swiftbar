@@ -1,0 +1,41 @@
+# Contributing
+
+Bug reports, ideas and pull requests are welcome. For a security problem see [SECURITY.md](SECURITY.md) instead.
+
+## Setup
+
+```bash
+git clone git@github.com:gdanecki/cgm-librelinkup-swiftbar.git
+cd cgm-librelinkup-swiftbar
+./install.sh --symlink          # SwiftBar runs the script straight from your checkout
+```
+
+Needs macOS, [SwiftBar](https://github.com/swiftbar/SwiftBar), `jq`, and for the checks `python3` and `shellcheck` (`brew install shellcheck`).
+
+## The rules of the code
+
+- One bash script, **bash 3.2** (the `/bin/bash` of macOS): no associative arrays, no `${var,,}`, no `mapfile`. Prefer built-ins
+  to new processes; the script runs every minute.
+- Comments, documentation and commit messages are in English. User-visible texts are **not** hard-coded: add a key to
+  `i18n/en.lang` and `i18n/pl.lang` (same keys in both), then run `tools/sync-en-lang.sh` because the English copy is also built
+  into the script.
+- Treat everything from the network, the config file and translation files as untrusted (see [SECURITY.md](SECURITY.md)).
+- Document a new setting in `docs/configuration.md` and `config.example`, and add a line to `CHANGELOG.md` under `[Unreleased]`.
+
+## Checks
+
+```bash
+tests/run.sh                    # the whole suite, about a minute (see tests/README.md)
+tests/run.sh report             # only tests/t_report.sh
+shellcheck -S warning cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh tests/*.sh tests/fakes/*
+tools/sync-en-lang.sh --check
+```
+
+Add a test for every behaviour you change. Tests run the plugin as a black box in a throw-away `HOME` against fake `curl`,
+`security` and `osascript`; real settings are never touched. GitHub Actions runs the same checks on every push.
+
+## Releasing (maintainers)
+
+Bump `xbar.version` and `VERSION` in the script, the version in `docs/menu.md`, add a `CHANGELOG.md` section with its compare
+link, commit, tag `vX.Y.Z`, push with `--follow-tags` and create the GitHub release from the changelog section.
+`tests/t_meta.sh` fails when these places disagree.

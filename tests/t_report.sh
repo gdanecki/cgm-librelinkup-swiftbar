@@ -118,5 +118,51 @@ test_report_lists_the_sensors_started_in_the_period() {
   assert_not_contains "$(cat "$BASE/report/report-7d.html")" "Sensors started" "no events, no section"
 }
 
+# --- notes ---------------------------------------------------------------------------------------------
+test_note_is_saved_with_time_and_cleaned_up() {
+  local f="$BASE/log/notes.csv" now=1790000000 row
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --note "  lunch, 60 g carbs  " ; assert_eq "$?" "0" "saved"
+  assert_eq "$(head -1 "$f")" "epoch,date,time,note" "header"
+  row=$(sed -n 2p "$f")
+  assert_eq "$row" "$now,$(date -r $now '+%Y-%m-%d,%H:%M'),lunch; 60 g carbs" "epoch, local date and time; commas become semicolons; trimmed"
+  plug LOG_ENABLED=1 NOW_FIX=$((now + 60)) -- --note "$(printf 'two\nlines\tand\001bell')" >/dev/null
+  assert_match "$(sed -n 3p "$f")" ",twolinesandbell$" "control characters are dropped"
+  plug LOG_ENABLED=1 NOW_FIX=$((now + 120)) -- --note "zażółć gęślą jaźń" >/dev/null
+  assert_match "$(sed -n 4p "$f")" ",zażółć gęślą jaźń$" "UTF-8 text survives"
+  plug LOG_ENABLED=1 NOW_FIX=$((now + 180)) -- --note "$(printf 'x%.0s' $(seq 1 500))" >/dev/null
+  assert_eq "$(sed -n 5p "$f" | cut -d, -f4 | tr -d '\n' | wc -c | tr -d ' ')" "200" "long notes are cut at 200 characters"
+  assert_eq "$(nlines "$f")" "5" "one line per note"
+  assert_eq "$(stat -f %Lp "$f")" "600" "private file"
+}
+
+test_note_rejects_empty_text_and_logging_off() {
+  local out rc
+  out=$(plug LOG_ENABLED=1 -- --note "   " 2>&1); rc=$?
+  assert_eq "$rc" "1" "blank text given on the command line is an error"
+  assert_contains "$out" "usage: --note TEXT" "with a usage line"
+  assert_no_file "$BASE/log/notes.csv" "and nothing is written"
+  out=$(plug LOG_ENABLED=0 -- --note "x" 2>&1); rc=$?
+  assert_eq "$rc" "1" "logging off: an error"
+  assert_contains "$out" "Logging is off, so notes cannot be saved." "that says why"
+}
+
+test_note_dialog_asks_for_the_text() {
+  plug LOG_ENABLED=1 NOW_FIX=1790000000 FK_NOTE="insulin 4 u" -- --note >/dev/null
+  assert_contains "$(cat "$SB/dialog.log")" "A short note for the log" "the dialog asks in the user's language"
+  assert_match "$(sed -n 2p "$BASE/log/notes.csv")" ",insulin 4 u$" "what was typed is saved"
+  local before; before=$(nlines "$BASE/log/notes.csv")
+  plug LOG_ENABLED=1 -- --note >/dev/null; assert_eq "$?" "0" "Cancel is not an error"
+  plug LOG_ENABLED=1 FK_NOTE="" -- --note >/dev/null; assert_eq "$?" "0" "an empty answer is not an error either"
+  assert_eq "$(nlines "$BASE/log/notes.csv")" "$before" "and neither saves anything"
+}
+
+test_note_menu_entry() {
+  local out; out=$(plug LOG_ENABLED=1 -- 2>&1)
+  assert_contains "$out" "Add a note… | shell=" "Tools -> Add a note"
+  assert_contains "$out" "param1=--note terminal=false" "it starts the script with --note"
+  assert_not_contains "$(plug LOG_ENABLED=0 -- 2>&1)" "Add a note" "no entry while logging is off"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl -- 2>&1)" "Dodaj notatkę…" "Polish"
+}
+
 run_tests
 finish

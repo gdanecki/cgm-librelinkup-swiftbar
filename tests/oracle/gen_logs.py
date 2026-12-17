@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes ~34 days of synthetic CSV logs (with gaps, duplicate rows, low episodes and a very high run) for the report
+"""Writes ~34 days of synthetic CSV logs (with gaps, duplicate rows, low episodes and a very high run) and notes.csv for the report
 tests and prints nothing. The numbers the plugin must reproduce are computed independently in check_report.py."""
 import sys, os, math, random, datetime as dt
 
@@ -35,3 +35,13 @@ for name, rows in by.items():
             f.write(row + "\n")
             if i % 97 == 0:
                 f.write(row + "\n")   # duplicate rows, as an old race could leave
+
+# notes (what --note writes): inside the 14-day window, one with markup characters, one in the previous period and one older
+base = int(now.timestamp())
+notes = [(base - 20 * 86400 + 20, "too old"), (base - 16 * 86400 + 20, "previous period"),
+         (base - 9 * 86400 + 20, "dinner 60 g"), (base - 3 * 86400 + 20, "<b>run</b> & rest"),
+         (base - 40 * 60 + 20, "just now")]
+with open(os.path.join(logdir, "notes.csv"), "w") as f:
+    f.write("epoch,date,time,note\n")
+    for ep, text in notes:
+        f.write(f"{ep},{dt.datetime.fromtimestamp(ep):%Y-%m-%d,%H:%M},{text}\n")

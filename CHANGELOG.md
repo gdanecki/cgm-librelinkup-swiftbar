@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-17
+
+### Added
+- **Notes**: *Tools → Add a note…* (or `--note TEXT`) saves a short note (meal, insulin, exercise, ...) to `notes.csv` in the log
+  folder. The report lists the notes of its period together with the reading nearest to each and the highest and lowest reading
+  of the following two hours.
+- **Night and day in the report**: readings, mean, CV and time in range / below / above for 00:00-06:00 and 06:00-24:00.
+- **README.pl.md** (the README in Polish), **SECURITY.md** and **CONTRIBUTING.md**.
+
+### Changed
+- CI: the test job runs on Apple silicon and Intel macOS runners (so a missing runner of one kind no longer leaves a run without a
+  result) and has a timeout; ShellCheck runs on Linux; `actions/checkout` is v5.
+
 ## [1.6.1] - 2026-12-17
 
 ### Fixed
@@ -198,7 +211,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.0...v1.5.1

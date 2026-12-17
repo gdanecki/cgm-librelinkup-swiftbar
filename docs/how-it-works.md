@@ -45,6 +45,8 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `logged.<epoch>` | claim on the reading being logged, so parallel runs write one row |
 | `img/` | cached menu bar images |
 
+`events.csv` (sensor starts) and `notes.csv` (your notes) live in the log folder next to the daily `*.log` files.
+
 The `report/` and `export/` folders next to `cache/` hold the generated HTML reports and CSV exports (not caches; you can delete them).
 
 ## Security notes
