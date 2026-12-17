@@ -1,0 +1,7 @@
+#!/bin/bash
+# Fake macOS `security`: the Keychain "contains" a password unless FK_NO_PASSWORD is set. Calls are logged.
+echo "security $*" >> "$SB/security.log"
+case $1 in
+  find-generic-password) [ -n "${FK_NO_PASSWORD:-}" ] && exit 44; [ -n "${FK_KEYCHAIN_EXISTS:-}" ] || [[ " $* " == *" -w "* ]] || exit 44; echo secret ;;
+  *) exit 0 ;;
+esac

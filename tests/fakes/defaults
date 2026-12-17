@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake `defaults`: no preferences unless FK_DEFAULTS_OUT is set (e.g. the AppleLanguages list).
+[ -n "${FK_DEFAULTS_OUT:-}" ] && { printf '%s\n' "$FK_DEFAULTS_OUT"; exit 0; }
+exit 1

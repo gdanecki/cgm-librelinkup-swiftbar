@@ -97,6 +97,13 @@ default; see [Configuration](docs/configuration.md).
 | [docs/troubleshooting.md](docs/troubleshooting.md) | symptoms and fixes, reason lines, upgrading, known limitations |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each version |
 
+## Development
+
+`tests/run.sh` runs the whole test-suite (about 400 checks, two minutes; plain bash, nothing is installed and your real
+settings are never touched). It runs the plugin as a black box against a simulated LibreLinkUp API and cross-checks the report
+and statistics with an independent Python calculation. See [tests/README.md](tests/README.md). GitHub Actions runs it on every
+push. After editing `i18n/en.lang` run `tools/sync-en-lang.sh` (the English texts are also built into the script).
+
 ## License
 
 BSD 2-Clause, see [LICENSE](LICENSE).

@@ -1,0 +1,50 @@
+# Tests
+
+A black-box test-suite for the plugin, written in plain bash (no frameworks), run with the bash that ships with macOS (3.2),
+exactly like SwiftBar runs the plugin.
+
+```bash
+tests/run.sh                      # everything (about two minutes)
+tests/run.sh alerts login         # only tests/t_alerts.sh and tests/t_login.sh
+CGM_TEST_ONLY=snooze tests/run.sh alerts     # only tests whose name contains "snooze"
+CGM_PLUGIN=/path/to/other.sh tests/run.sh    # test another copy of the script (handy for mutation checks)
+```
+
+Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for the image tests) are not failures.
+
+## How it works
+
+- **Sandbox per test.** `lib.sh` creates a throw-away `HOME` with a cached token and the translations, runs the plugin with a
+  clean environment (`env -i`, nothing leaks in from your shell) and deletes everything afterwards. Your real
+  `~/.cgm-librelinkup-swiftbar`, Keychain and SwiftBar are never touched.
+- **Fake programs** in `tests/fakes/` shadow `curl` (an API simulator driven by `FK_*` variables, see the comment at the top
+  of `fakes/curl`), `security`, `osascript` (records alert windows and notifications), `afplay`, `open` and `defaults`.
+  Requests are logged to `$SB/curl.log`, so tests can assert what was sent (and that the token is not in the arguments).
+- **A patched copy of the plugin** is used, with two lines changed: the `PATH` export is dropped (so the fakes stay first) and
+  `NOW` honours `NOW_FIX`, which lets a test move the clock (the predictive alert and snooze tests simulate hours minute by minute).
+- **Independent oracles.** The report and the export are checked against numbers recomputed in Python from the same CSV
+  files (`tests/oracle/`), so the plugin's `awk` is not compared with itself.
+- **Repository checks** (`t_meta.sh`): syntax under bash 3.2, version numbers (script header, `VERSION`, CHANGELOG), `en.lang` and
+  `pl.lang` having the same keys, every used key being defined and every defined key used, the built-in English copy being up
+  to date, documentation links, every setting being documented, no personal data, and the timestamp parser against `date`.
+
+## Files
+
+| File | Covers |
+|---|---|
+| `t_basic.sh` | menu bar line, colours, stale / offline / error screens, languages, units, injection through API text, missing `jq` / `i18n` |
+| `t_config.sh` | config file, environment overrides, validation and warnings, thresholds from the Libre app |
+| `t_login.sh` | token renewal, back-off, region redirect, client version, secrets kept out of arguments |
+| `t_alerts.sh` | low / high / no-data alerts, cooldown, hysteresis, fallbacks, snooze, the predictive alert, parallel runs |
+| `t_log.sh` | CSV rows, the trend column, upgrading old files, de-duplication, gap filling |
+| `t_stats.sh` | "Last 24 h" and GMI against independently computed numbers |
+| `t_menu.sh` | the sensor line, the image mode, safety of menu actions |
+| `t_report.sh` | the HTML report and the CSV export |
+| `t_install.sh` | `install.sh`: install, upgrade, symlink mode, uninstall and its safety checks |
+| `t_meta.sh` | repository consistency (see above) |
+
+## Adding a test
+
+Add a function named `test_something` to the matching file; it runs in its own sandbox. Use `plug VAR=VALUE ...` to run the plugin
+(`plug -- --report 7` passes arguments), `assert_eq / assert_contains / assert_match / assert_file` and friends, and the
+`FK_*` knobs to shape the API's answers. When the English texts change, run `tools/sync-en-lang.sh`.

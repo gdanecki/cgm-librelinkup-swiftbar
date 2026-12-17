@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Test-suite** (`tests/run.sh`, about 400 checks, plain bash 3.2): runs the plugin against a simulated LibreLinkUp API with
+  fake `curl`, `security`, `osascript`, `open` and `defaults`, in a throw-away `HOME`. Covers the menu, configuration, sign-in,
+  alerts (snooze, predictive, parallel runs), the log, statistics, reports and export (cross-checked with an independent
+  Python calculation), the installer, and repository consistency (versions, translations, docs links). GitHub Actions runs it
+  on every push and pull request.
+
 ## [1.5.1] - 2026-12-17
 
 ### Fixed

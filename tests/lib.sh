@@ -1,0 +1,98 @@
+#!/bin/bash
+# Test helpers: a hermetic sandbox around the plugin, fake external programs and small assertions.
+#
+# The plugin is run as a black box. For every test a throw-away HOME is created, the fakes from tests/fakes (curl,
+# security, osascript, afplay, open, defaults) shadow the real programs, and a patched copy of the plugin is used:
+# only two lines differ from the real script (the PATH export is dropped so the fakes stay first, and `NOW` can be
+# fixed through NOW_FIX to simulate the clock). Everything runs under /bin/bash, i.e. bash 3.2 on macOS, like SwiftBar.
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PLUGIN="${CGM_PLUGIN:-$ROOT/cgm-librelinkup-swiftbar.1m.sh}"
+ORIG_PATH=$PATH
+T_OK=0; T_FAIL=0; T_SKIP=0; T_CUR=""
+
+# ------------------------------------------------------------------------------------------------ reporting
+ok()   { T_OK=$(( T_OK + 1 )); printf '  ok   - %s\n' "$1"; }
+fail() { T_FAIL=$(( T_FAIL + 1 )); printf '  FAIL - %s\n' "$1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/         /' | head -12; return 1; }
+skip() { T_SKIP=$(( T_SKIP + 1 )); printf '  skip - %s\n' "$1"; }
+
+assert_eq()           { if [ "$1" = "$2" ]; then ok "$3"; else fail "$3" "expected: $2
+actual:   $1"; fi; }
+assert_contains()     { if [[ $1 == *"$2"* ]]; then ok "$3"; else fail "$3" "expected to contain: $2
+in: $(printf '%s' "$1" | head -c 600)"; fi; }
+assert_not_contains() { if [[ $1 != *"$2"* ]]; then ok "$3"; else fail "$3" "must not contain: $2
+in: $(printf '%s' "$1" | head -c 600)"; fi; }
+assert_match()        { if [[ $1 =~ $2 ]]; then ok "$3"; else fail "$3" "expected to match: $2
+in: $(printf '%s' "$1" | head -c 600)"; fi; }
+assert_file()         { if [ -e "$1" ]; then ok "$2"; else fail "$2" "missing file: $1"; fi; }
+assert_no_file()      { if [ ! -e "$1" ]; then ok "$2"; else fail "$2" "unexpected file: $1"; fi; }
+assert_line()         { local n; n=$(printf '%s\n' "$1" | sed -n "${2}p"); assert_eq "$n" "$3" "$4"; }   # assert_line TEXT N EXPECTED NAME
+
+# ------------------------------------------------------------------------------------------------ sandbox
+# sb_new: a fresh sandbox (HOME, fake programs, patched plugin, valid cached token).
+sb_new() {
+  SB=$(mktemp -d "${TMPDIR:-/tmp}/cgmtest.XXXXXX") || exit 2
+  SB=$(cd "$SB" && pwd -P)
+  H="$SB/home"; BASE="$H/.cgm-librelinkup-swiftbar"; C="$BASE/cache"
+  mkdir -p "$C" "$SB/bin"
+  cp -R "$ROOT/i18n" "$BASE/i18n"
+  cp "$ROOT"/tests/fakes/* "$SB/bin/"; chmod +x "$SB"/bin/*
+  sed -e 's#^export PATH=.*#:#' -e 's#^NOW=\$(date +%s)#NOW=${NOW_FIX:-$(date +%s)}#' "$PLUGIN" > "$SB/plugin.sh"
+  grep -q '^NOW=${NOW_FIX:-' "$SB/plugin.sh" && grep -q '^:$' "$SB/plugin.sh" || { echo "sandbox: the plugin patch did not apply" >&2; exit 2; }
+  chmod +x "$SB/plugin.sh"
+  echo "tok.en-1 u" > "$C/token"
+}
+sb_end() { [ -n "${SB:-}" ] && rm -rf "$SB"; SB=""; }
+
+# plug [VAR=VALUE ...] [-- ARGS...]: runs the plugin with a clean environment (nothing leaks in from the
+# developer's shell) and the usual test settings; the VAR=VALUE words override them and add FK_* knobs.
+plug() {
+  local -a envs=("HOME=$H" "PATH=$SB/bin:$ORIG_PATH" "SB=$SB" "LLU_EMAIL=x@y.z" "LANG_CODE=en" "ACCOUNT_TARGETS=0"
+                "LOG_ENABLED=0" "STATS_ENABLED=0" "GMI_ENABLED=0" "CGM_REPORT_NO_OPEN=1" "LLU_CONFIG=$SB/no-such-config")
+  local -a args=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --) shift; args=("$@"); break ;;
+      *=*) envs+=("$1") ;;
+      *) args+=("$1") ;;
+    esac
+    shift
+  done
+  env -i "${envs[@]}" /bin/bash "$SB/plugin.sh" "${args[@]}"
+}
+# plug_script SCRIPT [VAR=VALUE ...]: the same for another script (e.g. install.sh) with the sandbox HOME.
+plug_script() {
+  local script=$1; shift
+  local -a envs=("HOME=$H" "PATH=$SB/bin:$ORIG_PATH" "SB=$SB")
+  local -a args=()
+  while [ $# -gt 0 ]; do
+    case $1 in --) shift; args=("$@"); break ;; *=*) envs+=("$1") ;; *) args+=("$1") ;; esac
+    shift
+  done
+  env -i "${envs[@]}" /bin/bash "$script" "${args[@]}"
+}
+first_line() { printf '%s\n' "$1" | sed -n 1p; }
+nlines() { [ -f "$1" ] && grep -c . "$1" | tr -d ' ' || echo 0; }
+alerts() { sleep "${ALERT_WAIT:-0.5}"; nlines "$SB/alerts.log"; }       # alerts are shown from a background job
+
+# Python is used only as an independent oracle for the statistics and the report; tests skip without it.
+have_python() { command -v python3 >/dev/null 2>&1; }
+
+# ------------------------------------------------------------------------------------------------ test files
+# A test file defines functions named test_*; run_tests runs each one in the current shell inside a fresh sandbox
+# (so a test may use `local` and subshells freely, but must not `exit`). finish prints the summary the runner parses.
+run_tests() {
+  local fn only=${CGM_TEST_ONLY:-}
+  for fn in $(declare -F | awk '{print $3}' | grep '^test_'); do
+    [ -n "$only" ] && [[ $fn != *$only* ]] && continue
+    T_CUR=$fn
+    printf '%s\n' "- ${fn#test_}"
+    sb_new
+    "$fn"
+    sb_end
+  done
+}
+finish() {
+  printf 'RESULT ok=%s fail=%s skip=%s\n' "$T_OK" "$T_FAIL" "$T_SKIP"
+  [ "$T_FAIL" -eq 0 ]
+}

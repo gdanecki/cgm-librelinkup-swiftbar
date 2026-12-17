@@ -1,0 +1,13 @@
+#!/bin/bash
+# Fake osascript: records alert windows and notifications (with the simulated minute in MINUTE) in $SB/alerts.log.
+# Rendering the menu bar image (JavaScript for Automation) goes to the real osascript unless FK_NO_RENDER is set.
+if [[ " $* " == *" -l JavaScript "* ]]; then
+  echo render >> "$SB/render.log"
+  [ -n "${FK_NO_RENDER:-}" ] && exit 1
+  exec /usr/bin/osascript "$@"
+fi
+kind=alert; [[ "$*" == *"display notification"* ]] && kind=notification
+t=""; m=""; for a in "$@"; do t=$m; m=$a; done
+case "${FK_OSA:-}:$kind" in fail_all:*|fail_alert:alert) echo "$MINUTE FAILED-$kind $t | $m" >> "$SB/alerts.log"; exit 1 ;; esac
+echo "$MINUTE $kind $t | $m" >> "$SB/alerts.log"
+exit 0

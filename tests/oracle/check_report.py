@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Independent check of the HTML report: recomputes everything from the CSV logs and compares it with the page.
+usage: check_report.py LOGDIR REPORT.html DAYS   -> prints one line per check, 'OK ...' or 'BAD ...'."""
+import sys, glob, csv, re, math, datetime as dt
+
+logdir, html, DAYS = sys.argv[1], sys.argv[2], int(sys.argv[3])
+now = dt.datetime.now()
+t0 = (now - dt.timedelta(days=DAYS)).replace(second=0, microsecond=0)
+t1 = (now - dt.timedelta(days=2 * DAYS)).replace(second=0, microsecond=0)
+seen, allrows = set(), []
+for f in glob.glob(logdir + "/*.log"):
+    for r in csv.DictReader(open(f)):
+        t = dt.datetime.strptime(r["date"] + " " + r["time"], "%Y-%m-%d %H:%M")
+        if t in seen:
+            continue
+        seen.add(t)
+        allrows.append((t, int(r["value_mg_dl"])))
+allrows.sort()
+LO, HI = 70, 180
+
+def stats(rows):
+    v = [x for _, x in rows]
+    n = len(v)
+    mean = sum(v) / n
+    sd = math.sqrt(sum(x * x for x in v) / n - mean ** 2)
+    hb = {}
+    for t, x in rows:
+        hb.setdefault(t.replace(minute=0), []).append(x)
+    gm = sum(sum(l) / len(l) for l in hb.values()) / len(hb)
+    cov = min(100, 100 * len(hb) / (DAYS * 24))
+    eps, cur = [], None
+    tmin = lambda t: int(t.timestamp() // 60)
+    for t, x in rows:
+        if x < LO:
+            if cur and tmin(t) - cur[1] > 20:
+                eps.append(cur); cur = None
+            if not cur:
+                cur = [tmin(t), tmin(t), x, t]
+            else:
+                cur[1] = tmin(t); cur[2] = min(cur[2], x)
+        elif cur:
+            eps.append(cur); cur = None
+    if cur:
+        eps.append(cur)
+    p = lambda c: round(100 * c / n)
+    return dict(n=n, mean=round(mean), sd=round(sd), cv=round(100 * sd / mean), min=min(v), max=max(v),
+                gmi=round(3.31 + 0.02392 * gm, 1), cov=round(cov),
+                vl=p(sum(x < 54 for x in v)), lw=p(sum(54 <= x < LO for x in v)), ir=p(sum(LO <= x <= HI for x in v)),
+                hg=p(sum(HI < x <= 250 for x in v)), vh=p(sum(x > 250 for x in v)),
+                lows=len(eps), lowmin=sum(e[1] - e[0] + 1 for e in eps),
+                episodes=[(e[3].strftime("%Y-%m-%d %H:%M"), e[1] - e[0] + 1, e[2]) for e in eps])
+
+cur = stats([r for r in allrows if r[0] >= t0])
+prev = stats([r for r in allrows if t1 <= r[0] < t0])
+s = open(html).read()
+text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", "", s, flags=re.S)))
+bad = 0
+def check(name, ok, detail=""):
+    global bad
+    print(("OK  " if ok else "BAD ") + name + ("" if ok else "  " + detail))
+    bad += 0 if ok else 1
+
+def card(label):
+    m = re.search(re.escape(label) + r" ([\d.]+)", text)
+    return m.group(1) if m else None
+
+check("readings (duplicates dropped)", card("Readings") == str(cur["n"]), f"{card('Readings')} vs {cur['n']}")
+check("mean", card("Mean glucose") == str(cur["mean"]))
+check("standard deviation", card("Standard deviation") == str(cur["sd"]))
+check("coefficient of variation", card("Variability (CV)") == str(cur["cv"]))
+mm = re.search(r"Lowest / highest (\d+) / (\d+)", text)
+check("lowest / highest", bool(mm) and (int(mm.group(1)), int(mm.group(2))) == (cur["min"], cur["max"]))
+check("coverage", re.search(r"Data coverage (\d+)%", text).group(1) == str(cur["cov"]))
+gm = re.search(r"GMI \(est\. A1C\) ([\d.]+)%", text)
+check("GMI (shown only with >= 70% coverage)", (gm and float(gm.group(1)) == cur["gmi"]) if cur["cov"] >= 70 else gm is None)
+bar = [int(x) for x in re.findall(r"flex:(\d+);background", s)[:5]]
+check("time in ranges", bar == [cur["vl"], cur["lw"], cur["ir"], cur["hg"], cur["vh"]], f"{bar} vs {[cur[k] for k in ('vl','lw','ir','hg','vh')]}")
+eps = re.findall(r"<tr><td>(\d{4}-\d\d-\d\d \d\d:\d\d)</td><td>(\d+)</td><td>(\d+)</td></tr>", s)
+check("low episodes (the last 25)", [(a, int(b), int(c)) for a, b, c in eps] == cur["episodes"][-25:])
+
+def row(label):
+    m = re.search(r"<tr><td>" + re.escape(label) + r"(?: \(mg/dL\))?</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td></tr>", s)
+    return m.groups() if m else None
+cmp_rows = {"Readings": "n", "Data coverage": "cov", "Mean glucose": "mean", "GMI (est. A1C)": "gmi", "Variability (CV)": "cv",
+            "Time in range": "ir", "Time below range": None, "Time above range": None, "Low episodes": "lows", "Minutes below range": "lowmin"}
+cmpbad = 0
+for label, key in cmp_rows.items():
+    r = row(label)
+    if not r:
+        cmpbad += 1; continue
+    if key is None:
+        e = (prev["vl"] + prev["lw"], cur["vl"] + cur["lw"]) if "below" in label else (prev["hg"] + prev["vh"], cur["hg"] + cur["vh"])
+    else:
+        e = (prev[key], cur[key])
+    pct = "%" if key in ("cov", "gmi", "cv", "ir", None) else ""
+    if (r[0], r[1]) != (f"{e[0]}{pct}", f"{e[1]}{pct}"):
+        cmpbad += 1; print("   comparison row", label, "got", r[:2], "expected", e)
+check("comparison with the previous period (10 rows)", cmpbad == 0)
+
+W, Hh, left, top = 720, 300, 46, 10
+pw, ph = W - left - 12, Hh - top - 30
+yy = lambda v: top + ph * (300 - min(300, max(40, v))) / 260
+xx = lambda h: left + pw * (h + 0.5) / 24
+def nearest_rank(l, p):
+    l = sorted(l); k = max(1, math.ceil(p * len(l) / 100 - 1e-9)); return l[k - 1]
+hod = {}
+for t, x in allrows:
+    if t >= t0:
+        hod.setdefault(t.hour, []).append(x)
+med = sorted((xx(h), yy(nearest_rank(l, 50))) for h, l in hod.items() if len(l) >= 3)
+pl = re.findall(r'<polyline points="([^"]+)" fill="none" stroke="#1b4f9c"', s)
+got = sorted(tuple(map(float, p.split(","))) for seg in pl for p in seg.split())
+check("median line of the daily profile", len(got) == len(med) and all(abs(a[0]-b[0]) < .06 and abs(a[1]-b[1]) < .06 for a, b in zip(got, med)))
+check("print stylesheet", "@media print" in s)
+sys.exit(1 if bad else 0)

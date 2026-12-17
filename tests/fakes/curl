@@ -1,0 +1,72 @@
+#!/bin/bash
+# Fake curl for the test-suite: answers like the LibreLinkUp API. Behaviour comes from FK_* variables:
+#   FK_MODE      good (default) | network | <3-digit HTTP code> | noconn | nomeasure | expired | rejected | terms |
+#                redirect | minver
+#   FK_VAL / FK_TREND / FK_AGE_MIN   reading value, TrendArrow, age of the reading in minutes
+#   FK_TS_RAW    raw Timestamp text (injection tests)       FK_FTS_RAW   raw FactoryTimestamp
+#   FK_TLOW / FK_THIGH               targetLow / targetHigh of the connection (omitted when empty)
+#   FK_SENSOR_AGE_MIN / FK_SENSOR_W  sensor activation age and warm-up minutes (sensor omitted when no age)
+#   FK_GRAPH_MINUTES                 minutes ago of the points the /graph endpoint returns (default 135 ... 15)
+# Time comes from NOW_FIX (when set) so that simulations can move the clock. Every request is appended to
+# $SB/curl.log; the contents of a -K config (where the token goes) are saved to $SB/kfile.last.
+url=""; ver=""; kfile=""; prev=""; authargv=0
+for a in "$@"; do
+  [[ $a == https://* ]] && url=$a
+  [[ $prev == -H && $a == version:* ]] && ver=${a#version: }
+  [[ $prev == -H && $a == Authorization:* ]] && authargv=1
+  [[ $prev == -K ]] && kfile=$a
+  [ "$a" = "@-" ] && cat >/dev/null
+  prev=$a
+done
+[ -n "$kfile" ] && cat "$kfile" > "$SB/kfile.last" 2>/dev/null
+echo "$url ver=$ver k=$([ -n "$kfile" ] && echo 1 || echo 0) authargv=$authargv" >> "$SB/curl.log"
+host=${url#https://}; host=${host%%/*}; path=${url#https://$host}
+
+now=${NOW_FIX:-$(date +%s)}
+fmt() { LC_ALL=C date -u -r "$1" '+%m/%d/%Y %I:%M:%S %p'; }
+out() { printf '%s\n%s' "$1" "$2"; }
+pid="11111111-2222-3333-4444-555555555555"
+ts=$(fmt $(( now - ${FK_AGE_MIN:-0} * 60 - 5 )))
+[ -n "${FK_FTS_RAW:-}" ] && ts=$FK_FTS_RAW
+extra=""
+[ -n "${FK_TLOW:-}" ] && extra="$extra\"targetLow\":$FK_TLOW,\"targetHigh\":${FK_THIGH:-180},"
+[ -n "${FK_SENSOR_AGE_MIN:-}" ] && extra="$extra\"sensor\":{\"a\":$(( now - FK_SENSOR_AGE_MIN * 60 )),\"w\":${FK_SENSOR_W:-60}},"
+raw_ts=${FK_TS_RAW:-x}
+val=${FK_VAL:-120}; [[ $val =~ ^[0-9]+$ ]] || val="\"$val\""      # a non-numeric value goes in as a string
+meas="\"glucoseMeasurement\":{\"ValueInMgPerDl\":$val,\"TrendArrow\":${FK_TREND:-3},\"Timestamp\":\"$raw_ts\",\"FactoryTimestamp\":\"$ts\"}"
+good="{\"data\":[{\"patientId\":\"$pid\",$extra$meas}]}"
+tokjson='{"data":{"authTicket":{"token":"NEWTOKEN.abc-1"},"user":{"id":"uid1"}}}'
+graph() {
+  local pts="" m
+  for m in ${FK_GRAPH_MINUTES:-135 120 105 90 75 60 45 30 15}; do
+    pts="$pts{\"FactoryTimestamp\":\"$(fmt $(( now - m * 60 + 5 )))\",\"ValueInMgPerDl\":$(( 100 + m )),\"type\":1},"
+  done
+  printf '{"data":{"graphData":[%s]}}' "${pts%,}"
+}
+old_version() { [ "$ver" != 4.99.0 ] && [ "$(printf '%s\n4.99.0' "$ver" | sort -V | head -1)" = "$ver" ]; }
+
+case "${FK_MODE:-good}" in
+  network) out "" 000 ;;
+  [0-9][0-9][0-9]) out '{}' "$FK_MODE" ;;
+  noconn) out '{"data":[]}' 200 ;;
+  nomeasure) out "{\"data\":[{\"patientId\":\"$pid\"}]}" 200 ;;
+  rejected) out '{"status":2}' 401 ;;
+  terms) case $path in /llu/auth/login) out '{"status":4,"data":{"step":{"type":"tou"},"authTicket":{"token":"x"}}}' 200 ;; *) out '{}' 401 ;; esac ;;
+  expired) case $path in
+      /llu/auth/login) out "$tokjson" 200 ;;
+      /llu/connections) if grep -q 'NEWTOKEN' "$SB/kfile.last" 2>/dev/null; then out "$good" 200; else out '{}' 401; fi ;;
+      *) out "$(graph)" 200 ;; esac ;;
+  redirect) case "$host$path" in
+      api-eu.libreview.io/llu/auth/login) out '{"status":0,"data":{"redirect":true,"region":"de"}}' 200 ;;
+      api-de.libreview.io/llu/auth/login) out "$tokjson" 200 ;;
+      api-de.libreview.io/llu/connections) out "$good" 200 ;;
+      *) out '{}' 401 ;; esac ;;
+  minver) case $path in
+      /llu/auth/login) if old_version; then out '{"status":920,"data":{"minimumVersion":"4.99.0"}}' 403; else out "$tokjson" 200; fi ;;
+      /llu/connections) if old_version; then out '{"status":920,"data":{"minimumVersion":"4.99.0"}}' 403; else out "$good" 200; fi ;;
+      *) out '{}' 404 ;; esac ;;
+  *) case $path in
+      /llu/auth/login) out "$tokjson" 200 ;;
+      */graph) out "$(graph)" 200 ;;
+      *) out "$good" 200 ;; esac ;;
+esac

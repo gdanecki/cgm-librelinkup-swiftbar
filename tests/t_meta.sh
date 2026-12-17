@@ -1,0 +1,126 @@
+#!/bin/bash
+# The repository itself: syntax, versions, translations, documentation and a few pure functions.
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+SCRIPT="$ROOT/cgm-librelinkup-swiftbar.1m.sh"
+
+test_all_scripts_parse_under_bash_3_2() {
+  local f
+  for f in "$SCRIPT" "$ROOT/install.sh" "$ROOT/tools/sync-en-lang.sh" "$ROOT/tests/run.sh" "$ROOT"/tests/t_*.sh "$ROOT/tests/lib.sh" "$ROOT"/tests/fakes/*; do
+    case $(head -1 "$f") in "#!/bin/bash"*) ;; "#!/bin/sh"*) continue ;; *) continue ;; esac
+    if /bin/bash -n "$f" 2>"$SB/err"; then ok "bash -n ${f#$ROOT/}"; else fail "bash -n ${f#$ROOT/}" "$(cat "$SB/err")"; fi
+  done
+  assert_eq "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" "3" "the tests run under bash 3.x (the macOS /bin/bash SwiftBar uses)"
+}
+
+test_scripts_are_executable() {
+  local f
+  for f in cgm-librelinkup-swiftbar.1m.sh install.sh tools/sync-en-lang.sh tests/run.sh; do
+    [ -x "$ROOT/$f" ] && ok "$f is executable" || fail "$f is not executable"
+  done
+}
+
+test_versions_agree() {
+  local hdr var log
+  hdr=$(sed -n 's/^# <xbar.version>v\(.*\)<\/xbar.version>/\1/p' "$SCRIPT")
+  var=$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$SCRIPT")
+  log=$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' "$ROOT/CHANGELOG.md" | head -1)
+  assert_eq "$var" "$hdr" "VERSION equals xbar.version ($hdr)"
+  assert_eq "$log" "$hdr" "the newest CHANGELOG section equals it too"
+  assert_contains "$(cat "$ROOT/CHANGELOG.md")" "[$hdr]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/" "that section has a compare link"
+  assert_contains "$(cat "$ROOT/CHANGELOG.md")" "[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v$hdr...HEAD" "Unreleased compares from it"
+  assert_contains "$(cat "$ROOT/docs/menu.md")" "(v$hdr)" "the sample menu in the docs shows this version"
+}
+
+test_translations_are_complete() {
+  local en pl
+  en=$(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/en.lang" | sort); pl=$(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/pl.lang" | sort)
+  assert_eq "$pl" "$en" "en.lang and pl.lang define the same keys ($(printf '%s\n' "$en" | wc -l | tr -d ' '))"
+  local used undefined unused k
+  used=$(grep -oE '\$\{?T_[A-Z0-9_]+' "$SCRIPT" | tr -d '${' | sort -u)
+  undefined=""; for k in $used; do printf '%s\n' "$en" | grep -qx "$k" || undefined="$undefined $k"; done
+  assert_eq "$undefined" "" "every T_ key the script uses is defined"
+  unused=""; for k in $en; do printf '%s\n' "$used" | grep -qx "$k" || unused="$unused $k"; done
+  assert_eq "$unused" "" "every defined key is used somewhere (no dead texts)"
+  assert_eq "$(grep -c '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]' "$ROOT/i18n/en.lang")" "0" "en.lang has no Polish characters"
+}
+
+test_embedded_english_is_in_sync() {
+  "$ROOT/tools/sync-en-lang.sh" --check >"$SB/out" 2>&1; assert_eq "$?" "0" "the English texts built into the script match i18n/en.lang ($(cat "$SB/out" | head -1))"
+}
+
+test_script_comments_are_english() {
+  assert_eq "$(grep -c '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]' "$SCRIPT")" "0" "no Polish characters in the plugin script"
+  assert_eq "$(grep -c '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]' "$ROOT/install.sh")" "0" "…nor in install.sh"
+}
+
+test_no_personal_data_in_the_repository() {
+  local hits; hits=$(cd "$ROOT" && grep -rIl 'danecki\.pl' . --exclude-dir=.git --exclude-dir=.github 2>/dev/null | grep -v '^./CHANGELOG.md$' || true)
+  assert_eq "$hits" "" "the maintainer's address is not in any file"
+}
+
+test_every_setting_is_documented() {
+  local keys k missing_doc="" missing_ex=""
+  keys=$(sed -n 's/^  CFG_KEYS="\(.*\)"/\1/p' "$SCRIPT")
+  for k in $keys; do
+    grep -q "\`$k\`" "$ROOT/docs/configuration.md" || missing_doc="$missing_doc $k"
+    grep -q "$k" "$ROOT/config.example" || missing_ex="$missing_ex $k"
+  done
+  assert_eq "$missing_doc" "" "docs/configuration.md mentions every setting"
+  assert_eq "$missing_ex" "" "config.example has every setting"
+}
+
+test_the_example_config_is_valid() {
+  cp "$ROOT/config.example" "$SB/conf"
+  # no LLU_EMAIL in the environment: the address must come from the file
+  local out; out=$(plug_script "$SB/plugin.sh" LLU_CONFIG="$SB/conf" ACCOUNT_TARGETS=0)
+  assert_not_contains "$out" "Configuration warnings" "config.example produces no warnings"
+  assert_eq "$(first_line "$out")" "120 →" "and works (the e-mail comes from the file)"
+}
+
+test_documentation_links_resolve() {
+  have_python || { skip "documentation links (python3 not available)"; return; }
+  local res; res=$(cd "$ROOT" && python3 - <<'PY'
+import re, os
+bad = []
+for f in ['README.md', 'CHANGELOG.md'] + ['docs/' + x for x in sorted(os.listdir('docs'))]:
+    s = open(f).read(); base = os.path.dirname(f)
+    for m in re.finditer(r'\]\(([^)#\s]*)(#[^)]*)?\)', s):
+        t, anc = m.group(1), (m.group(2) or '')[1:]
+        if t.startswith(('http', 'mailto')):
+            continue
+        p = os.path.normpath(os.path.join(base, t)) if t else f
+        if not os.path.exists(p):
+            bad.append(f + ' -> ' + t); continue
+        if anc and p.endswith('.md'):
+            heads = [re.sub(r'[^a-z0-9 -]', '', h.lower()).replace(' ', '-') for h in re.findall(r'^#+ (.+)$', open(p).read(), re.M)]
+            if anc not in heads:
+                bad.append(f + ' -> ' + t + '#' + anc)
+print('\n'.join(bad))
+PY
+)
+  assert_eq "$res" "" "every relative link and anchor in README, CHANGELOG and docs/ exists"
+}
+
+# parse_fts (the FactoryTimestamp parser) is compared with `date` for many instants, including leap days and noon/midnight.
+test_timestamp_parser_matches_date() {
+  sed -n '/^parse_fts() {/,/^}/p' "$SCRIPT" > "$SB/pf.sh"
+  . "$SB/pf.sh"
+  local bad=0 n=0 ep off e f f2
+  for ep in 0 951782400 951868800 1000000000 1078012800 1709210400 1709251199 1735689599 1767225600 1797408733 2000000000 4102444799 1583020800; do
+    for off in 0 1 3601 43200 43201 86399; do
+      e=$(( ep + off )); f=$(LC_ALL=C date -u -r $e '+%m/%d/%Y %I:%M:%S %p'); f2=$(printf '%s' "$f" | sed 's#^0##; s# 0# #')
+      for t in "$f" "$f2"; do n=$(( n + 1 )); epoch=""; parse_fts "$t" && [ "$epoch" = "$e" ] || bad=$(( bad + 1 )); done
+    done
+  done
+  assert_eq "$bad" "0" "$n timestamps parse to the same epoch as date -u"
+  local x
+  for x in "" garbage "13/01/2026 1:00:00 AM" "01/01/2026 13:00:00 PM" '$(touch /tmp/cgm-pwn9)' "1/1/2026 0:00:00 AM" "02/30/2026 10:00:00 AM x"; do
+    epoch=""; parse_fts "$x" && bad=$(( bad + 1 ))
+  done
+  assert_eq "$bad" "0" "malformed timestamps are rejected"
+  assert_no_file /tmp/cgm-pwn9 "and nothing in them is evaluated"
+}
+
+run_tests
+finish
