@@ -46,7 +46,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
-| `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in *Tools*, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
+| `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
 | `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
 | `LLU_CLIENT_VERSION` | `4.16.0` | LibreLinkUp app version sent to the API; raised automatically when the server demands a newer one |
@@ -188,7 +188,7 @@ after the first successful fetch (until then, and when the app reports nothing u
 changes. Setting the two keys, or `ACCOUNT_TARGETS=0`, switches this off. Note that `config.example` has the two lines
 commented out for this reason; a config copied from an older template with `GLUCOSE_LOW=70` keeps its explicit values.
 
-**Snooze.** *Tools → Snooze alerts* (30 min, 2 hours, until 07:00) suppresses the low, high and no-data alerts; the menu
+**Snooze.** *Alerts → Snooze alerts* (30 min, 2 hours, until 07:00) suppresses the low, high and no-data alerts; the menu
 then says until when and offers *Resume alerts*. A reading below 54 mg/dL (about 3.0 mmol/L) **still alerts** during a
 snooze: it is meant for "I know, I am handling it", not for hiding an emergency. A snoozed alert is not postponed, it
 is simply not evaluated, so it fires again right after the snooze ends if the condition still holds. From a terminal:

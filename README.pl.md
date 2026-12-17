@@ -8,11 +8,9 @@ na podstawie danych z sensora FreeStyle Libre udostępnianych przez LibreLinkUp.
 ```
 112 →                                  <- pasek menu: wartość (mg/dL lub mmol/L) i strzałka trendu
 ─────────────────────────────────────
-Pomiar: 15-12-2026 13:07:05 (3 min temu)
-Zmiana: +4 mg/dL w 1 min
-Sensor: dzień 11 z 14, zostało 3 d 4 h
 Ostatnie 24 h  ▂▅▂···········▃         <- podmenu ze statystykami
 GMI (szac. A1C): 6.9% (14 d)           <- podmenu z szacowanym A1C
+Informacje                             <- podmenu: czas pomiaru, zmiana, sensor
 ```
 
 <p align="center"><img src="docs/images/menu.png" alt="Pozycja na pasku menu i jej rozwinięte menu z podmenu Last 24 h" width="720"></p>

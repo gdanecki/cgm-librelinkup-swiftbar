@@ -83,6 +83,21 @@ test_snooze_menu_and_state() {
   assert_not_contains "$out" "Snooze alerts for" "snooze entries are replaced by resume"
 }
 
+test_snooze_entries_live_in_their_own_alerts_menu() {
+  local out ln_alerts ln_tools; out=$(plug)
+  ln_alerts=$(printf '%s\n' "$out" | grep -n '^Alerts | ' | head -1 | cut -d: -f1)
+  ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
+  assert_match "$ln_alerts" '^[0-9]+$' "there is an Alerts menu"
+  assert_contains "$out" "Alerts | shell=/usr/bin/true terminal=false" "its parent has a harmless action (not greyed out)"
+  assert_eq "$(printf '%s\n' "$out" | sed -n "$((ln_alerts + 1)),$((ln_alerts + 3))p" | grep -c '^--Snooze alerts ')" "3" "the three snooze entries follow it"
+  assert_eq "$(( ln_alerts < ln_tools ))" "1" "above Tools"
+  assert_not_contains "$(printf '%s\n' "$out" | sed -n "$ln_tools,\$p")" "Snooze alerts" "and are gone from Tools"
+  assert_contains "$(plug LANG_CODE=pl)" "Alarmy | shell=" "Polish"
+  plug NOW_FIX=$T0 -- --snooze 30
+  out=$(plug NOW_FIX=$((T0 + 60))); ln_alerts=$(printf '%s\n' "$out" | grep -n '^Alerts | ' | head -1 | cut -d: -f1)
+  assert_eq "$(printf '%s\n' "$out" | sed -n "$((ln_alerts + 1))p")" "--Resume alerts | shell=$SB/plugin.sh param1=--snooze param2=off terminal=false refresh=true" "while snoozed it holds Resume"
+}
+
 test_snooze_suppresses_alerts_except_urgent_low() {
   plug NOW_FIX=$T0 -- --snooze 30
   at 1 65; at 2 250 ALERT_HIGH_ON=1

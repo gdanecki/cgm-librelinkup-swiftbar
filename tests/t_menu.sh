@@ -4,7 +4,8 @@
 
 T=$(date +%s)
 D=1440
-sensor_line() { printf '%s\n' "$1" | grep '^Sensor' || true; }
+# The sensor row of the Info submenu, without the submenu prefix and the do-nothing action every informational row carries.
+sensor_line() { printf '%s\n' "$1" | grep '^--Sensor' | sed -e 's/^--//' -e 's/ shell=\/usr\/bin\/true terminal=false$//' -e 's/ |$//' || true; }
 
 test_sensor_line() {
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=120)")" "Sensor: day 1 of 14, 13 d 22 h left" "a new sensor"
@@ -12,6 +13,24 @@ test_sensor_line() {
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((13*D + 10*60)))")" "Sensor: day 14 of 14, 14 h 0 min left | color=orange" "orange in the last day"
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((14*D + 5*60)))")" "Sensor: past its wear time by 5 h 0 min | color=red" "red once it is over"
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=20)")" "Sensor: warming up, 40 min left" "warm-up"
+}
+
+test_info_menu_holds_when_change_and_sensor() {
+  local out ln_info ln_alerts ln_tools; plug NOW_FIX=$((T - 60)) FK_VAL=116 >/dev/null
+  out=$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((3*D)))
+  ln_info=$(printf '%s\n' "$out" | grep -n '^Info | ' | head -1 | cut -d: -f1)
+  ln_alerts=$(printf '%s\n' "$out" | grep -n '^Alerts | ' | head -1 | cut -d: -f1)
+  ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
+  assert_eq "$(( ln_alerts < ln_info && ln_info < ln_tools ))" "1" "Info sits with the other lower menus: after Alerts, before Tools"
+  assert_contains "$out" "Info | shell=/usr/bin/true terminal=false" "its parent has a harmless action (not greyed out)"
+  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 1))p")" '^--Measured: ' "first the time of the measurement"
+  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 2))p")" '^--Change: ' "then the change"
+  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 3))p")" '^--Sensor: ' "then the sensor"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^\(Measured\|Change\|Sensor\)')" "0" "none of them is left in the main part of the menu"
+  assert_contains "$(plug LANG_CODE=pl)" "Informacje | shell=" "Polish"
+  rm -f "$C/last"; assert_not_contains "$(plug FK_MODE=noconn)" "Info |" "error screens have no reading, so no Info menu"
+  out=$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((13*D + 10*60)))
+  assert_contains "$out" "--Sensor: day 14 of 14, 14 h 0 min left | color=orange shell=/usr/bin/true terminal=false" "the colour of the sensor row is kept"
 }
 
 test_sensor_settings() {
@@ -85,23 +104,36 @@ test_changing_the_patient_drops_the_other_persons_caches() {
   assert_not_contains "$(cat "$C/delta")" "99" "online with another person: the change line starts afresh"
 }
 
-# --- one-click notes -------------------------------------------------------------------------------------------
-test_note_presets_in_the_tools_menu() {
+# --- the Notes menu ---------------------------------------------------------------------------------------------
+test_notes_menu_holds_the_dialog_entry_and_the_presets() {
+  local out ln_notes ln_add ln_meal ln_tools; out=$(plug LOG_ENABLED=1)
+  ln_notes=$(printf '%s\n' "$out" | grep -n '^Notes | ' | head -1 | cut -d: -f1)
+  ln_add=$(printf '%s\n' "$out" | grep -n '^--Add a note… | ' | head -1 | cut -d: -f1)
+  ln_meal=$(printf '%s\n' "$out" | grep -n '^--Meal | ' | head -1 | cut -d: -f1)
+  ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
+  assert_match "$ln_notes" '^[0-9]+$' "there is a Notes menu"
+  assert_eq "$(( ln_add == ln_notes + 1 && ln_meal == ln_notes + 2 && ln_notes < ln_tools ))" "1" "Add a note and the presets follow it, before Tools"
+  assert_contains "$out" "Notes | shell=/usr/bin/true terminal=false" "the parent has a harmless action, so SwiftBar does not grey it out"
+  assert_not_contains "$(printf '%s\n' "$out" | sed -n "$ln_tools,\$p")" "Add a note" "and nothing about notes is left in Tools"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Notatki | shell=" "Polish"
+  assert_not_contains "$(plug LOG_ENABLED=0)" "Notes |" "no logging, no Notes menu"
+}
+
+test_note_presets() {
   local out; out=$(plug LOG_ENABLED=1)
-  assert_contains "$out" "--Note: Meal | shell=" "default presets"
+  assert_contains "$out" "--Meal | shell=" "default presets"
   assert_contains "$out" "param1=--note param2=\"Insulin\" terminal=false" "each starts --note with its text"
-  assert_contains "$out" "--Note: Exercise | shell=" "three of them"
-  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Notatka: Posiłek | shell=" "Polish defaults"
+  assert_contains "$out" "--Exercise | shell=" "three of them"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Posiłek | shell=" "Polish defaults"
   out=$(plug LOG_ENABLED=1 "NOTE_PRESETS=Coffee; Sport 30 ;bad\"quote;x|y;a=b;back\\slash;$(printf 'L%.0s' $(seq 1 31));Tea")
-  assert_contains "$out" "--Note: Coffee |" "own presets replace the default"
-  assert_contains "$out" "--Note: Sport 30 | shell=" "spaces around an entry are trimmed"
-  assert_contains "$out" "--Note: Tea |" "the last one"
-  assert_not_contains "$out" "Meal" "the defaults are gone"
-  for bad in 'bad"quote' 'x|y' 'a=b' 'back\slash' LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL; do assert_not_contains "$out" "Note: $bad" "unsafe or too long entry '$bad' is left out"; done
-  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=a\;b\;c\;d\;e\;f\;g\;h)" | grep -c -- '^--Note: ')" "6" "at most six"
-  assert_not_contains "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" "--Note:" "an empty setting switches them off"
-  assert_contains "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" "Add a note…" "the dialog entry stays"
-  assert_not_contains "$(plug LOG_ENABLED=0)" "--Note:" "no logging, no note entries"
+  assert_contains "$out" "--Coffee | shell=" "own presets replace the default"
+  assert_contains "$out" "--Sport 30 | shell=" "spaces around an entry are trimmed"
+  assert_contains "$out" "--Tea | shell=" "the last one"
+  assert_not_contains "$out" "--Meal" "the defaults are gone"
+  assert_eq "$(printf '%s\n' "$out" | grep -c 'param1=--note param2=')" "3" "and the unsafe or too long entries are left out"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=a\;b\;c\;d\;e\;f\;g\;h)" | grep -c 'param1=--note param2=')" "6" "at most six"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" | grep -c 'param1=--note param2=')" "0" "an empty setting switches them off"
+  assert_contains "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" "--Add a note…" "the dialog entry stays"
 }
 
 # --- menu bar as an image --------------------------------------------------------------------------

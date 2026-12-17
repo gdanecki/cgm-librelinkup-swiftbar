@@ -21,6 +21,9 @@ shot() {   # shot HTML PNG WIDTH HEIGHT
 # --- the dropdown: two readings a minute apart (for the "Change" line), a sensor on day 11, logging, statistics, GMI
 T=$(date +%s)
 plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_VAL=108 FK_TREND=4 NOW_FIX=$((T - 60)) FK_SENSOR_AGE_MIN=15660 >/dev/null
+# GMI is computed by a background job (the first run shows "calculating..."), so run once, wait for it, and take the real run.
+plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 FK_TREND=4 NOW_FIX=$T FK_SENSOR_AGE_MIN=15660 >/dev/null
+wait_for "$C/gmi" 30 || echo "warning: GMI was not computed in time" >&2
 plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 FK_TREND=4 NOW_FIX=$T FK_SENSOR_AGE_MIN=15660 > "$SB/menu.txt"
 python3 "$ROOT/tools/render_menu.py" "$SB/menu.html" "Last 24 h" < "$SB/menu.txt"
 shot "$SB/menu.html" "$OUT/menu.png" 900 320

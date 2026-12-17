@@ -9,9 +9,6 @@ Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a
 ```
 148 →                                           <- menu bar
 ─────────────────────────────────────
-Measured: 15-12-2026 13:07:05 (just now)
-Change: +4 mg/dL in 1 min                       <- vs the previous reading (1-30 min apart)
-Sensor: day 11 of 14, 3 d 4 h left              <- sensor age and time left (SENSOR_DAYS)
 Last 24 h  ▂▅▂···········▃                      <- submenu, hourly averages
   Readings: 1390
   Min / max: 62 / 241 mg/dL
@@ -29,18 +26,24 @@ GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
 ⚠️ Configuration warnings (2)                   <- only when the config has problems
   Config: unknown setting BOGUS (ignored)
   Config: invalid value of GLUCOSE_LOW ('abc'), using default 70
+Notes                                           <- only while logging is on
+  Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
+  Meal                                          <- one click saves "Meal"; also Insulin, Exercise (NOTE_PRESETS)
+Alerts
+  Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
+Info                                            <- submenu with the facts about the reading
+  Measured: 15-12-2026 13:07:05 (just now)
+  Change: +4 mg/dL in 1 min                     <- vs the previous reading (1-30 min apart)
+  Sensor: day 11 of 14, 3 d 4 h left            <- sensor age and time left (SENSOR_DAYS)
 Tools
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
-  Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
-  Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
-  Note: Meal                                    <- one click saves "Meal"; also Insulin, Exercise (NOTE_PRESETS)
   Report: last 7 days                           <- HTML report from the log, opens in the browser
   Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
-  About / documentation (v1.8.0)
+  About / documentation (v1.8.1)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -142,14 +145,14 @@ duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the t
 
 ## Notes
 
-*Tools → Add a note…* (or `--note "lunch 60 g"` from a terminal) appends a line to `notes.csv` in the log folder
+*Notes → Add a note…* (or `--note "lunch 60 g"` from a terminal) appends a line to `notes.csv` in the log folder
 (`epoch,date,time,note`); with no text on the command line a small dialog asks for it, and Cancel does nothing. It is
 for what the sensor cannot know: a meal, a dose, exercise, a sick day. Commas are replaced by semicolons, control characters are
 dropped and the text is cut at 200 characters, so the file stays one plain line per note. The entry appears only while logging is on.
 The report lists the notes of its period; the numbers beside each note are readings from the log, so they are shown
 only for readings that have an epoch (everything logged since version 1.6.0). A note is not a medical record and is never sent anywhere.
 
-One-click presets (`NOTE_PRESETS`, default *Meal;Insulin;Exercise* in your language) sit under the dialog entry and save their own text
+One-click presets (`NOTE_PRESETS`, default *Meal;Insulin;Exercise* in your language) sit in the same *Notes* menu under the dialog entry and save their own text
 without asking; give your own list separated by `;` (at most 6 entries of up to 30 characters; entries containing quotes, `|`, `=`, `\`,
 `<`, `>`, `$` or a backtick are ignored because they go into a quoted menu parameter), or set it empty to hide them.
 

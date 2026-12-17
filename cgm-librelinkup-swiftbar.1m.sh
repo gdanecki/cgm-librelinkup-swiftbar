@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.8.0</xbar.version>
+# <xbar.version>v1.8.1</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.8.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.8.1"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -407,7 +407,7 @@ T_REP_PART_NIGHT="Night (00:00-06:00)"
 T_REP_PART_DAY="Day (06:00-24:00)"
 T_REP_COL_HIGH="Above"
 T_NOTE_NOLOG="Logging is off, so notes cannot be saved."
-T_TOOL_NOTE_PRESET="Note: {n}"
+T_TOOL_NOTE_PRESET="{n}"
 T_NOTE_PRESETS="Meal;Insulin;Exercise"
 T_ALERT_SENSOR_TITLE="Sensor ending"
 T_ALERT_SENSOR_MSG="The sensor has {l} left. Prepare a new one."
@@ -415,6 +415,9 @@ T_ALERT_SENSOR_EXPIRED_MSG="The sensor's wear time ended {l} ago. Replace it."
 T_ERR_PATIENT="LLU_PATIENT '{p}' does not name exactly one of the {n} people this account follows. Use a number or more of the name:"
 T_PATIENT="Patient: {n} ({i} of {c})"
 T_PATIENT_HINT="Patient: {n} (1 of {c}); set LLU_PATIENT to choose"
+T_NOTES="Notes"
+T_ALERTS="Alerts"
+T_INFO="Info"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -493,16 +496,16 @@ print_footer() {
       echo "--${t//|/} | $NOOP"
     done
   fi
-  echo "$T_TOOLS | $NOOP"
-  # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
-  if safe_path "$CONF" && safe_path "$BASE"; then
-    echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+  # Notes menu: add a note to the log (the plugin script itself is started with --note; without text it asks for it)
+  # and the one-click presets. Needs logging, and an absolute, safe script path.
+  if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "$T_NOTES | $NOOP"
+    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
+    print_note_presets
   fi
-  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
-    echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
-  fi
-  # Alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
+  # Alerts menu: the alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
   if [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "$T_ALERTS | $NOOP"
     if snoozed; then
       echo "--$T_TOOL_UNSNOOZE | shell=$SELF param1=--snooze param2=off terminal=false refresh=true"
     else
@@ -511,10 +514,18 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
   fi
-  # Add a note to the log (the plugin script itself is started with --note and asks for the text).
-  if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
-    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
-    print_note_presets
+  # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
+  if [ -n "${INFO_ROWS:-}" ]; then
+    echo "$T_INFO | $NOOP"
+    printf '%s' "$INFO_ROWS"
+  fi
+  echo "$T_TOOLS | $NOOP"
+  # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
+  if safe_path "$CONF" && safe_path "$BASE"; then
+    echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+  fi
+  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
+    echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
   fi
   # HTML reports (7 and 14 days) from the log; the plugin script itself is started with --report.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
@@ -1808,10 +1819,13 @@ color=""
 print_menubar_title
 # We format the measurement time ourselves, from the epoch (local time). Raw API text would reach the menu, where
 # "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
-echo "$T_MEASURED: $when_txt ($age_txt)"
-[ -n "$delta_txt" ] && echo "$delta_txt"
+# The facts about the reading (when, change, sensor) are collected for the Info submenu in the footer (print_footer).
+info_row() { if [[ $1 == *" | "* ]]; then INFO_ROWS="$INFO_ROWS--$1 $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS--$1 | $NOOP"$'\n'; fi; }
+INFO_ROWS=""
+info_row "$T_MEASURED: $when_txt ($age_txt)"
+[ -n "$delta_txt" ] && info_row "$delta_txt"
+sensor_txt=$(print_sensor); [ -n "$sensor_txt" ] && info_row "$sensor_txt"
 print_patient
-print_sensor
 # While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
 if snoozed; then
   fmt_into urgent_txt "$URGENT_LOW"

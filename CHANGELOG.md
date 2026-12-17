@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-17
+
+### Changed
+- **The menu was restructured.** The part below the statistics is now four submenus instead of one long *Tools* list:
+  - **Notes** (new): *Add a note…* and the one-click presets (*Meal*, *Insulin*, *Exercise*), moved out of *Tools*; shown while logging is on.
+  - **Alerts** (new): the three snooze entries (30 min, 2 hours, until 07:00) or *Resume alerts*, moved out of *Tools*.
+  - **Info** (new): the measurement time, the change and the sensor line, which used to be the first rows of the dropdown. The
+    dropdown now starts with *Last 24 h* and *GMI*. The sensor row keeps its orange / red colour inside the submenu. Error screens
+    without a reading have no *Info* menu.
+  - **Tools**: configuration, logs, reports, export, forgetting the session, refresh and *About*.
+  The order is *Notes*, *Alerts*, *Info*, *Tools*. The presets are labelled just *Meal* / *Insulin* / *Exercise* (no *Note:* prefix).
+- The documentation images were regenerated for the new menu, and `tools/make-docs-images.sh` now waits for the background GMI job.
+- CI: the Apple silicon test job is optional (the Intel one is required), so a missing GitHub runner no longer turns the run red.
+
 ## [1.8.0] - 2026-12-17
 
 ### Added
@@ -14,7 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dropdown names the person. A selection that matches nobody (or several people) shows an error instead of someone else's glucose, and the
   caches of the previous person are dropped when the person changes. Until now the first connection was always used, silently.
 - **Sensor ending alert** (`ALERT_SENSOR_HOURS`, default 24, 0 = off): one alert per sensor when that many hours of wear time are left, or when it has run out.
-- **One-click notes**: *Tools → Note: Meal / Insulin / Exercise* (`NOTE_PRESETS`) save a note without a dialog.
+- **One-click notes** (`NOTE_PRESETS`: Meal, Insulin, Exercise by default) save a note without a dialog.
 
 ## [1.7.0] - 2026-12-17
 
@@ -220,7 +234,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.0...v1.6.1

@@ -158,7 +158,7 @@ test_note_dialog_asks_for_the_text() {
 
 test_note_menu_entry() {
   local out; out=$(plug LOG_ENABLED=1 -- 2>&1)
-  assert_contains "$out" "Add a note… | shell=" "Tools -> Add a note"
+  assert_contains "$out" "Add a note… | shell=" "Notes -> Add a note"
   assert_contains "$out" "param1=--note terminal=false" "it starts the script with --note"
   assert_not_contains "$(plug LOG_ENABLED=0 -- 2>&1)" "Add a note" "no entry while logging is off"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl -- 2>&1)" "Dodaj notatkę…" "Polish"
