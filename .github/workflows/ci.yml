@@ -7,21 +7,30 @@ on:
 
 jobs:
   test:
-    name: Tests (macOS, bash 3.2)
-    runs-on: macos-latest
+    # Two macOS flavours (Apple silicon and Intel): both run the macOS bash 3.2 the plugin is written for, and when
+    # GitHub has no free runner of one kind ("job was not acquired") the other still gives a result.
+    name: Tests (${{ matrix.os }}, bash 3.2)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Make sure jq is available
         run: command -v jq || brew install jq
       - name: Run the test-suite
         run: tests/run.sh
 
   lint:
+    # ShellCheck only reads the scripts, so any OS will do; Linux runners are plentiful.
     name: ShellCheck
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install ShellCheck
-        run: command -v shellcheck || brew install shellcheck
+        run: command -v shellcheck || sudo apt-get install -y shellcheck
       - name: ShellCheck (warnings and errors)
         run: shellcheck -S warning cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh tests/*.sh tests/fakes/*
