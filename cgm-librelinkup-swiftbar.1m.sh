@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.6.0</xbar.version>
+# <xbar.version>v1.6.1</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.6.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.6.1"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -1447,27 +1447,32 @@ print_gmi() {
 # (sensor.w). The wear time is not reported, so it comes from SENSOR_DAYS (14 by default). The values are
 # cached in cache/sensor so that the line is also shown while offline.
 SENSOR_FILE="$CACHE_DIR/sensor"
-# record_sensor_event ACTIVATION_EPOCH: a new sensor was noticed; remembers it in events.csv next to the logs
+# record_sensor_event ACTIVATION_EPOCH: a sensor was noticed; remembers it in events.csv next to the logs
 # (epoch,date,time,event), so reports can show where sensor changes (and their warm-up gaps) fall. The time is the
-# sensor's own activation time reported by the API, not the moment we noticed it. Only when logging is on.
+# sensor's own activation time reported by the API, not the moment we noticed it. Succeeds when the event is in the
+# file (written now or already there); fails when logging is off or the file cannot be written, so the caller tries again.
 record_sensor_event() {
   local f="$LOG_DIR/events.csv" d
-  [ -n "$LOG_DIR" ] || return 0
-  ensure_dir "$LOG_DIR" || return 0
+  [ -n "$LOG_DIR" ] || return 1
+  ensure_dir "$LOG_DIR" || return 1
   [ -f "$f" ] && grep -q "^$1," "$f" 2>/dev/null && return 0              # already recorded
-  d=$(date -r "$1" '+%Y-%m-%d,%H:%M' 2>/dev/null) || return 0
+  d=$(date -r "$1" '+%Y-%m-%d,%H:%M' 2>/dev/null) || return 1
   { [ -s "$f" ] || echo "epoch,date,time,event" > "$f"; echo "$1,$d,sensor_start" >> "$f"; } 2>/dev/null
-  return 0
 }
+# sensor_load sets s_a / s_w (activation epoch, warm-up minutes) from the reply, or from cache/sensor when offline.
+# cache/sensor holds "activation warm-up recorded": the third field is 1 once the sensor's start is in events.csv. The
+# recording is retried on every refresh until it succeeds, so a sensor that was already active before events existed
+# (an upgrade), or one noticed while logging was off, is still recorded as soon as it can be.
 sensor_load() {
-  local fa="" fw=""
-  [ -r "$SENSOR_FILE" ] && read -r fa fw < "$SENSOR_FILE"
+  local fa="" fw="" fr="" rec=0
+  [ -r "$SENSOR_FILE" ] && read -r fa fw fr < "$SENSOR_FILE"
   if [ -z "$offline" ] && [[ $sens_a =~ ^[0-9]{9,11}$ ]]; then
     s_a=$sens_a; s_w=$sens_w
     [[ $s_w =~ ^[0-9]{1,3}$ ]] || s_w=0
-    if [ "$fa $fw" != "$s_a $s_w" ]; then
-      ensure_dir "${SENSOR_FILE%/*}"; echo "$s_a $s_w" > "$SENSOR_FILE" 2>/dev/null
-      [ "$fa" != "$s_a" ] && record_sensor_event "$s_a"
+    [ "$fa" = "$s_a" ] && [ "$fr" = 1 ] && rec=1
+    (( rec )) || { record_sensor_event "$s_a" && rec=1; }
+    if [ "$fa $fw $fr" != "$s_a $s_w $rec" ]; then
+      ensure_dir "${SENSOR_FILE%/*}"; echo "$s_a $s_w $rec" > "$SENSOR_FILE" 2>/dev/null
     fi
   else s_a=$fa; s_w=$fw; fi
 }

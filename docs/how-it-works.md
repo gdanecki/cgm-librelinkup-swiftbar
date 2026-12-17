@@ -32,7 +32,7 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `token` | session token, user id and account hash |
 | `last` | the last reading (shown while offline) |
 | `delta` | current and previous reading, for the *Change* line |
-| `sensor` | sensor activation time and warm-up minutes |
+| `sensor` | sensor activation time, warm-up minutes and a flag that its start is in `events.csv` |
 | `gmi`, `gmi.lock` | cached GMI result, recomputed hourly by a background job (the lock marks a running job) |
 | `lang` | detected macOS language |
 | `logged` | epoch of the last logged reading (de-duplication, gap filling) |

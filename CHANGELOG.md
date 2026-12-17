@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-17
+
+### Fixed
+- **The sensor that was already active was never written to `events.csv`** when the plugin was upgraded from an earlier version (the
+  start of a sensor was recorded only when `cache/sensor` changed). Recording is now retried on every refresh until it succeeds,
+  and the cache remembers whether it did, so an upgrade and a sensor noticed while logging was off are both handled.
+
 ## [1.6.0] - 2026-12-17
 
 ### Added
@@ -191,7 +198,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.4.0...v1.5.0

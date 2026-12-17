@@ -38,7 +38,7 @@ Tools
   Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
-  About / documentation (v1.6.0)
+  About / documentation (v1.6.1)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -137,8 +137,8 @@ duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the t
 ## Sensor changes
 
 When the API reports a new sensor (a new activation time) and logging is on, the plugin adds a line to `events.csv` in the log
-folder (`epoch,date,time,event`, event `sensor_start`, the time being the sensor's own activation time). Only changes the plugin has
-seen are recorded, starting with the sensor that is active when you install it. The report lists the sensors started in its period.
+folder (`epoch,date,time,event`, event `sensor_start`, the time being the sensor's own activation time). Only sensors the plugin has
+seen are recorded, starting with the one that is active when logging is first on (also after an upgrade). The report lists the sensors started in its period.
 
 ## Menu bar as an image
 

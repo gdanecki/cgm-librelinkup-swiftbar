@@ -123,6 +123,27 @@ test_sensor_changes_are_recorded() {
   assert_eq "$(find "$BASE/log" -name '*.log' | wc -l | tr -d ' ')" "1" "the events file is not mistaken for a day log"
 }
 
+# an upgrade: cache/sensor already exists (from before events were recorded), so the active sensor has not "changed"
+test_the_active_sensor_is_recorded_after_an_upgrade() {
+  local f="$BASE/log/events.csv"
+  echo "$((T0 - 6000)) 60" > "$C/sensor"                       # the old two-field cache file
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$T0 FK_SENSOR_AGE_MIN=100 >/dev/null
+  assert_eq "$(grep -c sensor_start "$f")" "1" "the sensor that is already active is recorded"
+  assert_eq "$(cat "$C/sensor")" "$((T0 - 6000)) 60 1" "and the cache remembers that it was recorded"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$((T0 + 60)) FK_SENSOR_AGE_MIN=101 >/dev/null
+  assert_eq "$(grep -c sensor_start "$f")" "1" "and it is not recorded again"
+}
+
+test_a_sensor_noticed_while_logging_was_off_is_recorded_later() {
+  local f="$BASE/log/events.csv"
+  plug LOG_ENABLED=0 NOW_FIX=$T0 FK_SENSOR_AGE_MIN=100 >/dev/null
+  assert_eq "$(cat "$C/sensor")" "$((T0 - 6000)) 60 0" "logging off: remembered as not recorded"
+  assert_no_file "$f" "nothing written"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$((T0 + 60)) FK_SENSOR_AGE_MIN=101 >/dev/null
+  assert_eq "$(grep -c sensor_start "$f")" "1" "logging switched on: the sensor is recorded at once"
+  assert_eq "$(cat "$C/sensor")" "$((T0 - 6000)) 60 1" "and marked as recorded"
+}
+
 test_no_sensor_events_when_logging_is_off() {
   plug LOG_ENABLED=0 NOW_FIX=$T0 FK_SENSOR_AGE_MIN=100 >/dev/null
   assert_no_file "$BASE/log" "nothing is written"
