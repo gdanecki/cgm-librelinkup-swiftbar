@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- **Screenshots** in the README and `docs/menu.md` (the dropdown and the top of the HTML report), generated from synthetic data by
+  `tools/make-docs-images.sh` (needs Google Chrome; `tools/demo_logs.py` and `tools/render_menu.py` make the data and the menu picture).
 - **Test-suite** (`tests/run.sh`, about 400 checks, plain bash 3.2): runs the plugin against a simulated LibreLinkUp API with
   fake `curl`, `security`, `osascript`, `open` and `defaults`, in a throw-away `HOME`. Covers the menu, configuration, sign-in,
   alerts (snooze, predictive, parallel runs), the log, statistics, reports and export (cross-checked with an independent

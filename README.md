@@ -13,6 +13,8 @@ Last 24 h  ▂▅▂···········▃            <- submenu with statist
 GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
 ```
 
+<p align="center"><img src="docs/images/menu.png" alt="The menu bar item and its dropdown with the Last 24 h submenu" width="720"></p>
+
 > **Disclaimer:** this project uses the unofficial LibreLinkUp API and is not affiliated with Abbott.
 > It is **not a medical device** and must not replace the official FreeStyle Libre app or reader
 > for treatment decisions. The API may change without notice.
@@ -36,6 +38,14 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
 - English and Polish interface, auto-detected; adding a language is one file.
 - Optional **image mode** for the menu bar, useful with Bartender-like menu bar managers.
 - Password in the macOS **Keychain**; secrets never appear in process arguments (`ps`); untrusted API data is validated.
+
+## What it looks like
+
+The picture above is the dropdown (the *Last 24 h* submenu is open); below is the top of the HTML report you get from
+*Tools → Report: last 14 days* (summary, time in ranges, comparison with the previous period, daily profile; the page goes on
+with a day-by-day table, the low episodes and the fastest changes). Both are made from **synthetic** data, not from a real person.
+
+<p align="center"><img src="docs/images/report.png" alt="The HTML report: summary, time in ranges, comparison and daily profile" width="560"></p>
 
 ## Requirements
 

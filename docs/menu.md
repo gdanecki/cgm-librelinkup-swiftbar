@@ -2,6 +2,8 @@
 
 # Menu
 
+![The menu bar item and its dropdown](images/menu.png)
+
 Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Reports](#reports) · [Export](#export) · [Menu bar as an image](#menu-bar-as-an-image)
 
 ```
@@ -96,6 +98,8 @@ files (config, logs, session) appear only when the paths contain nothing but let
 they are passed to SwiftBar's `shell=` without quoting. Texts are in `i18n/*.lang` (`T_TOOLS`, `T_TOOL_*`, `T_CFG_*`).
 
 ## Reports
+
+![The top of the HTML report](images/report.png)
 
 *Tools → Report: last 7 / 14 days* builds a self-contained HTML page from the CSV log and opens it in the default
 browser (`~/.cgm-librelinkup-swiftbar/report/report-7d.html`, mode `600`, overwritten each time). Nothing is sent
