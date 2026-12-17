@@ -7,15 +7,21 @@ on:
 
 jobs:
   test:
-    # Two macOS flavours (Apple silicon and Intel): both run the macOS bash 3.2 the plugin is written for, and when
-    # GitHub has no free runner of one kind ("job was not acquired") the other still gives a result.
+    # Two macOS flavours, both running the macOS bash 3.2 the plugin is written for. Intel is the one that counts: GitHub's
+    # Apple silicon runners are often unavailable ("job was not acquired"), so that one is optional and its failure
+    # (or its absence) does not turn the whole run red. It still shows its own result when it does run.
     name: Tests (${{ matrix.os }}, bash 3.2)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    continue-on-error: ${{ matrix.optional }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        include:
+          - os: macos-15-intel
+            optional: false
+          - os: macos-latest
+            optional: true
     steps:
       - uses: actions/checkout@v5
       - name: Make sure jq is available
