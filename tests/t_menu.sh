@@ -50,7 +50,7 @@ test_image_cache_and_fallback() {
   plug MENUBAR_STYLE=image >/dev/null; plug MENUBAR_STYLE=image >/dev/null
   assert_eq "$(grep -c render "$SB/render.log")" "1" "the second run reuses the cached picture"
   assert_eq "$(ls "$C/img")" "n_3_120_.b64" "cache key = state, trend, value"
-  assert_eq "$(ls "$C/img" | grep -c '[^A-Za-z0-9_.]')" "0" "file names contain only safe characters"
+  assert_eq "$(find "$C/img" -type f | sed 's#.*/##' | grep -c '[^A-Za-z0-9_.]' || true)" "0" "file names contain only safe characters"
   rm -rf "$C/img"
   assert_eq "$(first_line "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1)")" "120 →" "if drawing fails the plugin shows plain text"
   assert_eq "$(first_line "$(plug)")" "120 →" "text is the default"

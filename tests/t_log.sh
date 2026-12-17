@@ -29,12 +29,11 @@ test_the_same_reading_is_logged_once() {
   assert_eq "$(rows)" "1" "same epoch twice, one row"
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$((T0 + 60)) >/dev/null
   assert_eq "$(rows)" "2" "a new reading adds a row"
-  assert_eq "$(ls "$C" | grep -c '^logged\.')" "1" "only the latest claim file is kept"
+  assert_eq "$(find "$C" -maxdepth 1 -name 'logged.*' | wc -l | tr -d ' ')" "1" "only the latest claim file is kept"
 }
 
 test_parallel_runs_write_one_row() {
-  local i
-  for i in 1 2 3 4 5 6 7 8; do plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$T0 >/dev/null & done
+  for _ in 1 2 3 4 5 6 7 8; do plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$T0 >/dev/null & done
   wait
   assert_eq "$(rows)" "1" "eight simultaneous refreshes, one row"
   assert_eq "$(headers)" "1" "and one header"
@@ -42,7 +41,7 @@ test_parallel_runs_write_one_row() {
 
 test_old_files_are_upgraded() {
   mkdir -p "$BASE/log"
-  local f="$BASE/log/$(date -r $((T0 - 5)) +%d-%m-%Y).log" d; d=$(date -r $((T0 - 5)) +%Y-%m-%d)
+  local f d; f="$BASE/log/$(date -r $((T0 - 5)) +%d-%m-%Y).log"; d=$(date -r $((T0 - 5)) +%Y-%m-%d)
   printf 'date,time,value_mg_dl\n%s,01:00,111\n%s,01:01,112\n' "$d" "$d" > "$f"
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_VAL=130 FK_TREND=2 NOW_FIX=$T0 >/dev/null
   assert_eq "$(head -1 "$f")" "date,time,value_mg_dl,trend" "the header gets the trend column"

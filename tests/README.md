@@ -43,6 +43,19 @@ Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for
 | `t_install.sh` | `install.sh`: install, upgrade, symlink mode, uninstall and its safety checks |
 | `t_meta.sh` | repository consistency (see above) |
 
+## Lint
+
+The scripts are kept clean under [ShellCheck](https://www.shellcheck.net/) at warning level (`.shellcheckrc` sets the dialect and
+source-following; CI installs ShellCheck and fails on any warning or error):
+
+```bash
+shellcheck -S warning cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh tests/*.sh tests/fakes/*
+```
+
+Style-level notes are intentionally not enforced (for example `A && B || C` used as a cheap `if`, or single-quoted `awk`
+programs). The one file-wide exception, SC2154 in the plugin, is explained at the top of the script: many variables are set
+through `printf -v` and indirect expansion, which ShellCheck cannot follow.
+
 ## Adding a test
 
 Add a function named `test_something` to the matching file; it runs in its own sandbox. Use `plug VAR=VALUE ...` to run the plugin

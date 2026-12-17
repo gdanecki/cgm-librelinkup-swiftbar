@@ -9,6 +9,9 @@
 # <xbar.dependencies>jq</xbar.dependencies>
 # <xbar.abouturl>https://github.com/gdanecki/cgm-librelinkup-swiftbar</xbar.abouturl>
 
+# shellcheck disable=SC2154
+# (SC2154: many variables are assigned indirectly, through `printf -v` and `${!name}`, which shellcheck cannot follow)
+
 # SwiftBar often runs plugins with a minimal PATH (so Homebrew's jq would not be found).
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
@@ -181,7 +184,9 @@ ALERT_STATE="$CACHE_DIR/alert"            # + suffix .low / .high / .nodata
 # on its own and remembers it in cache/client_version.
 ver_re='^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$'
 ver_gt() {  # ver_gt A B: succeeds when version A is newer than B
-  local IFS=. i x y; local -a a=($1) b=($2)
+  local IFS=. i x y
+  # shellcheck disable=SC2206  # splitting the version strings on "." is the point
+  local -a a=($1) b=($2)
   for i in 0 1 2 3; do
     x=$(( 10#${a[i]:-0} )); y=$(( 10#${b[i]:-0} ))
     (( x > y )) && return 0
@@ -680,11 +685,11 @@ login_failed() {  # login_failed KIND CODE: records the pause and the reason
 # login: 0 = we have a new token; 1 = error, the reason is in LOGIN_ERR (nopass|network|rejected|terms).
 # Handles region redirects (data.redirect) and the requirement to accept new terms (data.step).
 login() {
-  local pass token uid aid step region try
+  local pass token uid aid step region
   LOGIN_ERR=""; LOGIN_CODE=""
   pass=$(security find-generic-password -s librelinkup -a "$EMAIL" -w 2>/dev/null) || { LOGIN_ERR=nopass; return 1; }
   local redirected=""
-  for try in 1 2 3; do
+  for _ in 1 2 3; do
     # The password is passed through the environment and stdin so it never lands in process arguments (ps).
     http -X POST "$API/llu/auth/login" -d @- < <(LLU_PASS=$pass jq -n --arg e "$EMAIL" '{email:$e,password:env.LLU_PASS}')
     if [ "$(jq -r '.data.redirect // false' <<<"$HTTP_BODY" 2>/dev/null)" = true ]; then
@@ -911,10 +916,10 @@ generate_report() {
   else out=""; fi
 
   # --- parse the summary and the rates records
-  local n mean sd cv mn mx pvl plw pir phg pvh gmi cov gmean sline rline
+  local n mean sd cv mn mx pvl plw pir phg pvh gmi cov sline rline
   local have=0 rise="" risew="" fall="" fallw=""
   sline=$(grep -m1 '^S|' <<<"$out"); [ -n "$sline" ] && have=1
-  IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov gmean <<<"$sline"
+  IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov _ <<<"$sline"
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
   ensure_dir "$BASE/report" || exit 1
@@ -939,7 +944,7 @@ svg{width:100%;height:auto}
     else
       echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_PERIOD" "n=$days")") &middot; $(html_esc "$(tr_ "$T_REP_GENERATED" "t=$today_s")")</p>"
       echo "<h2>$(html_esc "$T_REP_SUMMARY")</h2><div class=\"cards\">"
-      local v1 v2 v3 v4 v5
+      local v1 v2 v3 v4
       printf -v v1 '%.0f' "$mean"; fmt_into v1 "$v1"; printf -v v2 '%.0f' "$sd"; fmt_into v2 "$v2"
       fmt_into v3 "$mn"; fmt_into v4 "$mx"
       card() { echo "<div class=\"card\"><span class=\"muted\">$(html_esc "$1")</span><b>$2</b></div>"; }
@@ -957,12 +962,12 @@ svg{width:100%;height:auto}
       echo "<div class=\"bar\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
       echo "<div class=\"legend\"><span><i style=\"background:#a0151b\"></i>$(html_esc "$(tr_ "$T_REP_R_VLOW" "x=$vlo" "u=$u")")</span><span><i style=\"background:#e5322d\"></i>$(html_esc "$(tr_ "$T_REP_R_LOW" "x=$vlo" "lo=$lo" "u=$u")")</span><span><i style=\"background:#2e9b4a\"></i>$(html_esc "$(tr_ "$T_REP_R_IN" "lo=$lo" "hi=$hi" "u=$u")")</span><span><i style=\"background:#f0a020\"></i>$(html_esc "$(tr_ "$T_REP_R_HIGH" "hi=$hi" "x=$vhi" "u=$u")")</span><span><i style=\"background:#c76a00\"></i>$(html_esc "$(tr_ "$T_REP_R_VHIGH" "x=$vhi" "u=$u")")</span></div>"
       # --- comparison with the previous period of the same length (only when it has data)
-      local pline qn qmean qsd qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm
+      local pline qn qmean qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm
       pline=$(grep -m1 '^P|' <<<"$out")
       if [ -n "$pline" ]; then
-        IFS='|' read -r k qn qmean qsd qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm <<<"$pline"
+        IFS='|' read -r k qn qmean _ qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm <<<"$pline"
         local cepn cepm; cepn=$(grep -c '^E|' <<<"$out"); cepm=$(grep '^E|' <<<"$out" | awk -F'|' '{ s += $3 } END { print s + 0 }')
-        local m_p m_c m_d dd
+        local m_p m_c dd
         cmp_row() {   # label previous current change
           echo "<tr><td>$(html_esc "$1")</td><td>$2</td><td>$3</td><td>$4</td></tr>"
         }
@@ -1419,7 +1424,7 @@ print_sensor() {
   el=$(( NOW - s_a ))
   (( el >= 0 && el < 400 * 86400 )) || return 0           # ignore nonsense values
   if [[ $s_w =~ ^[0-9]+$ ]] && (( s_w > 0 && el < s_w * 60 )); then
-    echo "$(tr_ "$T_SENSOR_WARMUP" "n=$(( (s_w * 60 - el + 59) / 60 ))")"; return 0
+    tr_ "$T_SENSOR_WARMUP" "n=$(( (s_w * 60 - el + 59) / 60 ))"; echo; return 0
   fi
   rem=$(( SENSOR_DAYS * 86400 - el ))
   if (( rem > 0 )); then

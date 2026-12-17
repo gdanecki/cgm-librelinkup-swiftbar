@@ -5,7 +5,7 @@
 NOW0=$(date +%s)
 # put_row EPOCH VALUE: appends a log row to the daily file of that epoch's local date
 put_row() {
-  local f="$BASE/log/$(date -r "$1" +%d-%m-%Y).log"
+  local f; f="$BASE/log/$(date -r "$1" +%d-%m-%Y).log"
   mkdir -p "$BASE/log"
   [ -s "$f" ] || echo "date,time,value_mg_dl,trend" > "$f"
   echo "$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2,3" >> "$f"
@@ -14,7 +14,7 @@ put_row() {
 test_last_24h_numbers() {
   # 17 readings, 10 minutes apart, ending 10 minutes ago; three of them (a 21 minute run) are lows; the plugin adds
   # the 18th (the current reading, value 140).
-  local i v vals=() t
+  local i v vals=()
   for (( i = 0; i < 17; i++ )); do
     v=$(( 100 + (i * 13) % 90 )); (( i >= 5 && i <= 7 )) && v=60
     vals+=("$v"); put_row $(( NOW0 - (17 - i) * 600 )) "$v"

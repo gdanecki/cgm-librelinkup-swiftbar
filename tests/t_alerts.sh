@@ -182,7 +182,7 @@ test_parallel_runs_alert_once() {
   for i in 1 2 3 4 5 6 7 8; do plug NOW_FIX=$T0 MINUTE=0 FK_VAL=50 >/dev/null & done
   wait
   assert_eq "$(total)" "1" "eight simultaneous refreshes show one alert"
-  assert_eq "$(ls "$C" | grep -c 'lock')" "0" "and leave no lock behind"
+  assert_eq "$(find "$C" -maxdepth 1 -name '*lock*' | wc -l | tr -d ' ')" "0" "and leave no lock behind"
 }
 
 run_tests

@@ -18,7 +18,7 @@ test_colours() {
 }
 
 test_trend_arrows() {
-  local t arrow expect=("?" "↓" "↘" "→" "↗" "↑")
+  local t expect=("?" "↓" "↘" "→" "↗" "↑")
   for t in 1 2 3 4 5; do
     assert_eq "$(first_line "$(plug FK_TREND=$t)")" "120 ${expect[$t]}" "TrendArrow $t is ${expect[$t]}"
   done
@@ -124,7 +124,7 @@ test_mmol_display() {
 }
 
 test_change_since_previous_reading() {
-  local t=$(date +%s)
+  local t; t=$(date +%s)
   plug FK_VAL=100 NOW_FIX=$((t - 120)) FK_AGE_MIN=0 >/dev/null
   local out; out=$(plug FK_VAL=104 NOW_FIX=$((t - 60)))
   assert_contains "$out" "Change: +4 mg/dL in 1 min" "rise"

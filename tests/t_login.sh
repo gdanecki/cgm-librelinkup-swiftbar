@@ -24,7 +24,7 @@ test_old_token_format_still_works() {
 
 test_rejected_signin_backs_off() {
   rm -f "$C/token"
-  local out t=$(date +%s); out=$(plug FK_MODE=rejected NOW_FIX=$t)
+  local out t; t=$(date +%s); out=$(plug FK_MODE=rejected NOW_FIX=$t)
   assert_contains "$out" "Sign-in rejected by the server (HTTP 401)" "reason shown"
   assert_eq "$(awk '{print $2, $3}' "$C/loginfail")" "rejected 401" "kind and code are stored"
   assert_eq "$(logins)" "1" "one attempt so far"

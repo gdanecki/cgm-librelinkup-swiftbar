@@ -9,7 +9,7 @@
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLUGIN="${CGM_PLUGIN:-$ROOT/cgm-librelinkup-swiftbar.1m.sh}"
 ORIG_PATH=$PATH
-T_OK=0; T_FAIL=0; T_SKIP=0; T_CUR=""
+T_OK=0; T_FAIL=0; T_SKIP=0
 
 # ------------------------------------------------------------------------------------------------ reporting
 ok()   { T_OK=$(( T_OK + 1 )); printf '  ok   - %s\n' "$1"; }
@@ -85,7 +85,6 @@ run_tests() {
   local fn only=${CGM_TEST_ONLY:-}
   for fn in $(declare -F | awk '{print $3}' | grep '^test_'); do
     [ -n "$only" ] && [[ $fn != *$only* ]] && continue
-    T_CUR=$fn
     printf '%s\n' "- ${fn#test_}"
     sb_new
     "$fn"

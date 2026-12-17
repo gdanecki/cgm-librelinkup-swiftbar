@@ -1,0 +1,3 @@
+# Used by `shellcheck` run from the repository root and by CI (see .github/workflows/ci.yml, which also passes -S warning).
+shell=bash
+external-sources=true

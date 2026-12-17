@@ -15,3 +15,13 @@ jobs:
         run: command -v jq || brew install jq
       - name: Run the test-suite
         run: tests/run.sh
+
+  lint:
+    name: ShellCheck
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: command -v shellcheck || brew install shellcheck
+      - name: ShellCheck (warnings and errors)
+        run: shellcheck -S warning cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh tests/*.sh tests/fakes/*
