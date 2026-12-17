@@ -100,8 +100,22 @@ test_changing_the_patient_drops_the_other_persons_caches() {
   assert_contains "$(cat "$C/last")" "120" "online again: Anna's reading"
   out=$(plug LLU_PATIENT=1 FK_PATIENTS="Anna Kowalska,Jan Nowak" FK_MODE=network)
   assert_contains "$out" "120 → ⚠️offline" "and the cache of the same person still serves the offline view"
-  echo "$(( $(date +%s) - 3600 )) 99" > "$C/delta"; plug LLU_PATIENT=2 FK_PATIENTS="Anna Kowalska,Jan Nowak" >/dev/null
-  assert_not_contains "$(cat "$C/delta")" "99" "online with another person: the change line starts afresh"
+  local old=$(( $(date +%s) - 3600 )); echo "$old 99" > "$C/delta"; plug LLU_PATIENT=2 FK_PATIENTS="Anna Kowalska,Jan Nowak" >/dev/null
+  assert_not_contains "$(cat "$C/delta")" "$old" "online with another person: the change line starts afresh"
+}
+
+test_reports_menu_holds_the_three_reports() {
+  local out ln i; mkdir -p "$BASE/log"; out=$(plug LOG_ENABLED=1)
+  ln=$(printf '%s\n' "$out" | grep -n '^Reports | ' | head -1 | cut -d: -f1)
+  assert_match "$ln" '^[0-9]+$' "there is a Reports menu"
+  assert_contains "$out" "Reports | shell=/usr/bin/true terminal=false" "its parent has a harmless action (not greyed out)"
+  i=0; for d in 7 14 30; do i=$((i + 1))
+    assert_match "$(printf '%s\n' "$out" | sed -n "$((ln + i))p")" "^--Last $d days \| shell=$SB/plugin.sh param1=--report param2=$d terminal=false\$" "report of $d days is entry $i"
+  done
+  assert_eq "$(printf '%s\n' "$out" | sed -n "$(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1),\$p" | grep -c 'param1=--report')" "0" "none is left in Tools"
+  assert_contains "$out" "--Export CSV: last 30 days" "the export stays in Tools"
+  assert_eq "$(( $(printf '%s\n' "$out" | grep -n '^Alerts | ' | cut -d: -f1) < ln && ln < $(printf '%s\n' "$out" | grep -n '^Info | ' | cut -d: -f1) ))" "1" "between Alerts and Info"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Raporty | shell=" "Polish"
 }
 
 # --- the Notes menu ---------------------------------------------------------------------------------------------
@@ -168,11 +182,11 @@ test_unsafe_paths_hide_file_actions() {
   local out; out=$(plug CGM_HOME="$SB/odd dir/base")
   assert_not_contains "$out" "Open configuration" "a working directory with a space: no 'open configuration'"
   assert_not_contains "$out" "Forget session" "…and no 'forget session'"
-  assert_contains "$out" "Refresh now" "harmless entries stay"
+  assert_contains "$out" "About / documentation" "harmless entries stay"
   cp "$SB/plugin.sh" "$SB/odd dir/plugin.sh"
   out=$(env -i HOME="$H" PATH="$SB/bin:$ORIG_PATH" SB="$SB" LLU_EMAIL=x@y.z LANG_CODE=en /bin/bash "$SB/odd dir/plugin.sh")
   assert_not_contains "$out" "Snooze alerts" "a script path with a space: no snooze entries"
-  assert_not_contains "$out" "Report: last" "…and no report entries"
+  assert_not_contains "$out" "param1=--report" "…and no report entries"
 }
 
 test_menu_actions_cannot_be_injected_through_paths() {

@@ -137,13 +137,15 @@ test_change_since_previous_reading() {
 test_footer_tools() {
   local out; out=$(plug)
   assert_contains "$out" "--Open configuration | shell=/bin/sh" "open configuration"
-  assert_contains "$out" "--Refresh now | refresh=true" "refresh"
+  assert_not_contains "$out" "Refresh now" "no refresh entry: SwiftBar has its own"
   assert_contains "$out" "--About / documentation (v" "version in the footer"
   assert_contains "$out" "--Forget session and sign in again | shell=/bin/rm" "forget session (a token is cached)"
   assert_contains "$out" "Snooze alerts for 30 min" "snooze entries (the script path is absolute and safe)"
-  assert_not_contains "$out" "Report: last 14 days" "no report entries while logging is off"
+  assert_not_contains "$out" "param1=--report" "no report entries while logging is off"
+  assert_not_contains "$out" "Reports |" "and no Reports menu"
   mkdir -p "$BASE/log"; out=$(plug LOG_ENABLED=1)
-  assert_contains "$out" "Report: last 14 days" "report entries (logging on)"
+  assert_contains "$out" "--Last 14 days | shell=$SB/plugin.sh param1=--report param2=14" "report entries (logging on)"
+  assert_contains "$out" "--Last 30 days | shell=$SB/plugin.sh param1=--report param2=30 terminal=false" "including 30 days"
   assert_contains "$out" "Export CSV: all data" "export entries (logging on)"
   assert_contains "$out" "--Open log folder | shell=/usr/bin/open" "open the log folder"
 }

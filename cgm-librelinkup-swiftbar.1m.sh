@@ -304,7 +304,6 @@ T_TOOLS="Tools"
 T_TOOL_CONFIG="Open configuration"
 T_TOOL_LOGS="Open log folder"
 T_TOOL_RELOGIN="Forget session and sign in again"
-T_TOOL_REFRESH="Refresh now"
 T_TOOL_ABOUT="About / documentation"
 T_DELTA="Change: {d} {u} in {n} min"
 T_STATS_TITLE="Last 24 h"
@@ -365,7 +364,7 @@ T_REP_RATES="Fastest changes (about 15 minutes)"
 T_REP_RISE="Fastest rise: +{d} {u} ending {t}"
 T_REP_FALL="Fastest fall: -{d} {u} ending {t}"
 T_REP_DISCLAIMER="An overview computed from CGM readings; it is not a medical device or medical advice. Discuss patterns with your diabetes care team."
-T_TOOL_REPORT="Report: last {n} days"
+T_TOOL_REPORT="Last {n} days"
 T_REP_NA_SHORT="n/a"
 T_REP_CMP="Compared with the previous {n} days"
 T_REP_CMP_PREV="Previous {n} days"
@@ -418,6 +417,7 @@ T_PATIENT_HINT="Patient: {n} (1 of {c}); set LLU_PATIENT to choose"
 T_NOTES="Notes"
 T_ALERTS="Alerts"
 T_INFO="Info"
+T_REPORTS="Reports"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -514,6 +514,13 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
   fi
+  # Reports menu: HTML reports (7, 14 and 30 days) from the log; the plugin script itself is started with --report.
+  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "$T_REPORTS | $NOOP"
+    echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
+    echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
+    echo "--$(tr_ "$T_TOOL_REPORT" "n=30") | shell=$SELF param1=--report param2=30 terminal=false"
+  fi
   # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
   if [ -n "${INFO_ROWS:-}" ]; then
     echo "$T_INFO | $NOOP"
@@ -527,10 +534,8 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
   fi
-  # HTML reports (7 and 14 days) from the log; the plugin script itself is started with --report.
+  # CSV export of the log; the plugin script itself is started with --export.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
-    echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
-    echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
     echo "--$T_TOOL_EXPORT_30 | shell=$SELF param1=--export param2=30 terminal=false"
     echo "--$T_TOOL_EXPORT_ALL | shell=$SELF param1=--export param2=all terminal=false"
   fi
@@ -538,7 +543,6 @@ print_footer() {
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
     echo "--$T_TOOL_RELOGIN | shell=/bin/rm param1=-f param2=$CACHE param3=$LOGIN_FAIL terminal=false refresh=true"
   fi
-  echo "--$T_TOOL_REFRESH | refresh=true"
   echo "--$T_TOOL_ABOUT (v$VERSION) | href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 

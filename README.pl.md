@@ -28,7 +28,7 @@ Informacje                             <- podmenu: czas pomiaru, zmiana, sensor
 - Linia **sensora**: wiek bieżącego sensora i czas, który mu został, z jednorazowym alarmem przed jego końcem.
 - **Wiele osób**: konto obserwujące kilka osób może wybrać, kogo pokazywać (`LLU_PATIENT`).
 - Podmenu **Ostatnie 24 h**: wykres godzinowy, min / maks / średnia, czas w zakresie, zmienność (SD, CV) i epizody niskiej glikemii.
-- **Raporty HTML** (7 lub 14 dni): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
+- **Raporty HTML** (7, 14 lub 30 dni): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
   i dzień oraz tabela dzień po dniu; **eksport CSV** logu.
 - **Notatki** (posiłek, insulina, wysiłek) z menu (także jednym kliknięciem); raport pokazuje je razem z glikemią wokół nich.
 - **Drzemka** alarmów z menu (odczyt poniżej 54 mg/dL nadal alarmuje); progi podążają za **zakresem docelowym z aplikacji Libre**,
@@ -44,7 +44,7 @@ Informacje                             <- podmenu: czas pomiaru, zmiana, sensor
 ## Jak to wygląda
 
 Obrazek powyżej to rozwinięte menu (podmenu *Last 24 h* jest otwarte); poniżej początek raportu HTML z
-*Tools → Report: last 14 days* (podsumowanie, czas w zakresach, porównanie z poprzednim okresem, profil dobowy; dalej
+*Reports → Last 14 days* (podsumowanie, czas w zakresach, porównanie z poprzednim okresem, profil dobowy; dalej
 tabela dzień po dniu, epizody niskiej glikemii i najszybsze zmiany). Oba obrazki powstały z **danych syntetycznych**, nie od prawdziwej osoby.
 
 <p align="center"><img src="docs/images/report.png" alt="Raport HTML: podsumowanie, czas w zakresach, porównanie i profil dobowy" width="560"></p>

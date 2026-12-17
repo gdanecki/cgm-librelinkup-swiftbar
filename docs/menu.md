@@ -31,6 +31,10 @@ Notes                                           <- only while logging is on
   Meal                                          <- one click saves "Meal"; also Insulin, Exercise (NOTE_PRESETS)
 Alerts
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
+Reports                                         <- only while logging is on
+  Last 7 days                                   <- HTML report from the log, opens in the browser
+  Last 14 days
+  Last 30 days
 Info                                            <- submenu with the facts about the reading
   Measured: 15-12-2026 13:07:05 (just now)
   Change: +4 mg/dL in 1 min                     <- vs the previous reading (1-30 min apart)
@@ -39,10 +43,7 @@ Tools
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
-  Report: last 7 days                           <- HTML report from the log, opens in the browser
-  Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
-  Refresh now
   About / documentation (v1.8.1)
 ```
 
@@ -97,7 +98,7 @@ point or more in either direction. Do not use it for treatment decisions.
 
 ## Tools and the footer
 
-The **Report** entries run the plugin itself with `--report 7|14` and open an HTML file in your browser; see
+The **Reports** entries run the plugin itself with `--report 7|14|30` and open an HTML file in your browser; see
 [Reports](#reports). **About / documentation** shows the installed version.
 
 The footer is also shown on error screens (no e-mail, no data), where the tools are most useful. Entries that work on
@@ -108,7 +109,7 @@ they are passed to SwiftBar's `shell=` without quoting. Texts are in `i18n/*.lan
 
 ![The top of the HTML report](images/report.png)
 
-*Tools → Report: last 7 / 14 days* builds a self-contained HTML page from the CSV log and opens it in the default
+*Reports → Last 7 / 14 / 30 days* builds a self-contained HTML page from the CSV log and opens it in the default
 browser (`~/.cgm-librelinkup-swiftbar/report/report-7d.html`, mode `600`, overwritten each time). Nothing is sent
 anywhere; it is computed locally in a fraction of a second. It contains:
 

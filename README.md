@@ -27,7 +27,7 @@ Info                                   <- submenu: time of the measurement, chan
   reached (and "rising" before the high one), optional high glucose, and "no data" when readings stop arriving.
 - **Sensor** line: age of the current sensor and time left, with a one-time alert before it ends.
 - **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
-- **HTML reports** (7 or 14 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
+- **HTML reports** (7, 14 or 30 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
   day-by-day table; **CSV export** of the log.
 - **Several people**: an account that follows more than one person can choose whom to show (`LLU_PATIENT`).
 - **Notes** (meal, insulin, exercise) from the menu, with one-click presets; the report shows them with the glucose around them, plus a night / day split.
@@ -44,7 +44,7 @@ Info                                   <- submenu: time of the measurement, chan
 ## What it looks like
 
 The picture above is the dropdown (the *Last 24 h* submenu is open); below is the top of the HTML report you get from
-*Tools → Report: last 14 days* (summary, time in ranges, comparison with the previous period, daily profile; the page goes on
+*Reports → Last 14 days* (summary, time in ranges, comparison with the previous period, daily profile; the page goes on
 with a day-by-day table, the low episodes and the fastest changes). Both are made from **synthetic** data, not from a real person.
 
 <p align="center"><img src="docs/images/report.png" alt="The HTML report: summary, time in ranges, comparison and daily profile" width="560"></p>

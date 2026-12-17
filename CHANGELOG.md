@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- *Reports → Last 30 days* (next to the 7 and 14 day reports).
+- A **Reports** menu (between *Alerts* and *Info*) holding the 7, 14 and 30 day reports, moved out of *Tools*; the entries are labelled *Last N days*. The CSV export stays in *Tools*.
+
+### Removed
+- The *Tools → Refresh now* entry: SwiftBar already offers a refresh in its own menu.
+
 ## [1.8.1] - 2026-12-17
 
 ### Changed
