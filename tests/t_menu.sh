@@ -126,7 +126,7 @@ test_notes_menu_holds_the_dialog_entry_and_the_presets() {
   ln_meal=$(printf '%s\n' "$out" | grep -n '^--Meal | ' | head -1 | cut -d: -f1)
   ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
   assert_match "$ln_notes" '^[0-9]+$' "there is a Notes menu"
-  assert_eq "$(( ln_add == ln_notes + 1 && ln_meal == ln_notes + 2 && ln_notes < ln_tools ))" "1" "Add a note and the presets follow it, before Tools"
+  assert_eq "$(( ln_add == ln_notes + 1 && ln_meal == ln_notes + 3 && ln_notes < ln_tools ))" "1" "Add a note, Add an earlier note and the presets follow it, before Tools"
   assert_contains "$out" "Notes | shell=/usr/bin/true terminal=false" "the parent has a harmless action, so SwiftBar does not grey it out"
   assert_not_contains "$(printf '%s\n' "$out" | sed -n "$ln_tools,\$p")" "Add a note" "and nothing about notes is left in Tools"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Notatki | shell=" "Polish"
@@ -144,9 +144,9 @@ test_note_presets() {
   assert_contains "$out" "--Sport 30 | shell=" "spaces around an entry are trimmed"
   assert_contains "$out" "--Tea | shell=" "the last one"
   assert_not_contains "$out" "--Meal" "the defaults are gone"
-  assert_eq "$(printf '%s\n' "$out" | grep -c 'param1=--note param2=')" "3" "and the unsafe or too long entries are left out"
-  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=a\;b\;c\;d\;e\;f\;g\;h)" | grep -c 'param1=--note param2=')" "6" "at most six"
-  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" | grep -c 'param1=--note param2=')" "0" "an empty setting switches them off"
+  assert_eq "$(printf '%s\n' "$out" | grep -c 'param1=--note param2="')" "3" "and the unsafe or too long entries are left out"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=a\;b\;c\;d\;e\;f\;g\;h)" | grep -c 'param1=--note param2="')" "6" "at most six"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" | grep -c 'param1=--note param2="')" "0" "an empty setting switches them off"
   assert_contains "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" "--Add a note…" "the dialog entry stays"
 }
 

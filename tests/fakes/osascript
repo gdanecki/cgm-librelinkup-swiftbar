@@ -9,6 +9,7 @@ fi
 # The "add a note" dialog: FK_NOTE is what the user types; unset = the user pressed Cancel (osascript then fails).
 if [[ "$*" == *"default answer"* ]]; then
   echo "dialog $*" >> "$SB/dialog.log"
+  if [[ "$*" == *"minutes ago"* ]]; then [ -n "${FK_AGO+x}" ] || exit 1; printf '%s\n' "$FK_AGO"; exit 0; fi
   [ -n "${FK_NOTE+x}" ] || exit 1
   printf '%s\n' "$FK_NOTE"; exit 0
 fi

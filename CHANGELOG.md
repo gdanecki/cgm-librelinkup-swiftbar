@@ -7,7 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-17
+
 ### Added
+- **Earlier notes**: *Notes → Add an earlier note…* asks how many minutes ago it happened (or `--note --ago MINUTES TEXT`, up to
+  24 hours), so a meal written down afterwards gets its real time.
+- **Undo last note** (*Notes → Undo last note: …*, or `--note --undo`) removes the note added last. The menu entry shows the (cleaned, shortened) text.
+- **After meals** in the report: when three or more notes contain a meal word (`MEAL_WORDS`, translated defaults), the average glucose at
+  the meal, the highest value in the next 2 hours, the rise, the minutes to the highest and the value 2 hours after.
 - *Reports → Last 30 days* (next to the 7 and 14 day reports).
 - A **Reports** menu (between *Alerts* and *Info*) holding the 7, 14 and 30 day reports, moved out of *Tools*; the entries are labelled *Last N days*. The CSV export stays in *Tools*.
 
@@ -241,7 +248,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.1...v1.7.0

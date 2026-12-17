@@ -139,7 +139,7 @@ test_note_rejects_empty_text_and_logging_off() {
   local out rc
   out=$(plug LOG_ENABLED=1 -- --note "   " 2>&1); rc=$?
   assert_eq "$rc" "1" "blank text given on the command line is an error"
-  assert_contains "$out" "usage: --note TEXT" "with a usage line"
+  assert_contains "$out" "usage: --note [--ago MINUTES] TEXT" "with a usage line"
   assert_no_file "$BASE/log/notes.csv" "and nothing is written"
   out=$(plug LOG_ENABLED=0 -- --note "x" 2>&1); rc=$?
   assert_eq "$rc" "1" "logging off: an error"
@@ -162,6 +162,88 @@ test_note_menu_entry() {
   assert_contains "$out" "param1=--note terminal=false" "it starts the script with --note"
   assert_not_contains "$(plug LOG_ENABLED=0 -- 2>&1)" "Add a note" "no entry while logging is off"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl -- 2>&1)" "Dodaj notatkę…" "Polish"
+}
+
+test_note_ago_backdates_the_note() {
+  local f="$BASE/log/notes.csv" now=1790000000 out rc
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --note --ago 30 "lunch" ; assert_eq "$?" "0" "saved"
+  assert_eq "$(sed -n 2p "$f")" "$((now - 1800)),$(date -r $((now - 1800)) '+%Y-%m-%d,%H:%M'),lunch" "the time is 30 minutes earlier"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --note --ago 1440 "yesterday" >/dev/null
+  assert_match "$(sed -n 3p "$f")" "^$((now - 86400))," "up to a day back"
+  for bad in 0 1441 abc ""; do
+    out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --note --ago "$bad" "x" 2>&1); rc=$?
+    assert_eq "$rc" "1" "--ago '$bad' is refused"
+  done
+  assert_eq "$(nlines "$f")" "3" "and nothing was written for them"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --note -- "--undo" >/dev/null
+  assert_match "$(sed -n 4p "$f")" ",--undo$" "-- ends the options, so a note may start with dashes"
+}
+
+test_note_ago_ask_uses_a_dialog() {
+  local f="$BASE/log/notes.csv" now=1790000000 out
+  plug LOG_ENABLED=1 NOW_FIX=$now FK_AGO=45 FK_NOTE="snack" -- --note --ago ask >/dev/null
+  assert_match "$(sed -n 2p "$f")" "^$((now - 2700)),.*,snack$" "minutes from the first dialog, text from the second"
+  assert_contains "$(cat "$SB/dialog.log")" "How many minutes ago did it happen? (1-1440)" "the first dialog asks for the minutes"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now FK_AGO=abc FK_NOTE="x" -- --note --ago ask 2>&1); local rc=$?
+  assert_eq "$rc" "1" "text instead of minutes is refused"
+  assert_contains "$out" "not a number of minutes between 1 and 1440" "with a message"
+  plug LOG_ENABLED=1 FK_NOTE="x" -- --note --ago ask >/dev/null; assert_eq "$?" "0" "Cancel is not an error"
+  assert_eq "$(nlines "$f")" "2" "and nothing else was saved"
+}
+
+test_note_undo_removes_the_last_note_added() {
+  local f="$BASE/log/notes.csv" now=1790000000 out rc
+  out=$(plug LOG_ENABLED=1 -- --note --undo 2>&1); rc=$?
+  assert_eq "$rc" "1" "nothing to undo without a file"
+  assert_contains "$out" "There is no note to undo." "says so"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --note "first" >/dev/null
+  plug LOG_ENABLED=1 NOW_FIX=$((now + 60)) -- --note "second" >/dev/null
+  plug LOG_ENABLED=1 NOW_FIX=$((now + 120)) -- --note --ago 90 "third, written afterwards" >/dev/null
+  plug LOG_ENABLED=1 -- --note --undo; assert_eq "$?" "0" "undo works"
+  assert_eq "$(tail -n 1 "$f" | cut -d, -f4-)" "second" "the note added last is gone, not the one with the latest time"
+  plug LOG_ENABLED=1 -- --note --undo >/dev/null; plug LOG_ENABLED=1 -- --note --undo >/dev/null
+  assert_eq "$(cat "$f")" "epoch,date,time,note" "everything undone: only the header remains"
+  out=$(plug LOG_ENABLED=1 -- --note --undo 2>&1); rc=$?
+  assert_eq "$rc" "1" "and then there is nothing to undo again"
+  assert_eq "$(find "$BASE/log" -name '*tmp*' | wc -l | tr -d ' ')" "0" "no temporary file is left behind"
+}
+
+test_notes_menu_has_earlier_note_and_undo() {
+  local out; out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" "--Add an earlier note… | shell=$SB/plugin.sh param1=--note param2=--ago param3=ask terminal=false" "the earlier-note entry"
+  assert_not_contains "$out" "Undo last note" "no undo entry while there are no notes"
+  plug LOG_ENABLED=1 -- --note "pizza, large" >/dev/null
+  out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" "--Undo last note: pizza; large | shell=$SB/plugin.sh param1=--note param2=--undo terminal=false" "undo shows the note"
+  plug LOG_ENABLED=1 -- --note "x | shell=/bin/rm param1=-rf $(printf 'y%.0s' $(seq 1 60))" >/dev/null
+  out=$(plug LOG_ENABLED=1); local line; line=$(printf '%s\n' "$out" | grep -- '--Undo last note')
+  assert_eq "$(printf '%s' "$line" | grep -o ' | ' | wc -l | tr -d ' ')" "1" "a note cannot add menu parameters through the undo label"
+  assert_contains "$line" "Undo last note: x   shell=/bin/rm param1=-rf …" "the label is cleaned and cut at 30 characters"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Cofnij ostatnią notatkę: " "Polish"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Dodaj wcześniejszą notatkę…" "Polish, earlier note"
+}
+
+test_after_meals_section() {
+  have_python || { skip "after meals (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local now html; now=$(date +%s)
+  mknotes() { { echo "epoch,date,time,note"; local i=0 t; for t in "$@"; do i=$((i + 1)); local ep=$((now - i * 86400 + 20)); echo "$ep,$(date -r $ep '+%Y-%m-%d,%H:%M'),$t"; done; } > "$BASE/log/notes.csv"; }
+  mknotes "Curry" "CURRY night" "curry again" "insulin"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS="curry; pasta" -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "After meals" "three notes with a meal word (any case): the section appears"
+  assert_contains "$html" "(3 meals)" "counting only them"
+  assert_contains "$html" "count as meals: curry; pasta" "and says which words count"
+  mknotes "Curry" "curry" "insulin"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS="curry" -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_not_contains "$html" "After meals" "two meals are too few"
+  mknotes "dinner" "lunch" "snack"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "(3 meals)" "the default words work"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS="" -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_not_contains "$html" "After meals" "an empty list means no meals"
+  mknotes "dinner" "Obiad" "kolacja"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "Po posiłkach" "Polish"
 }
 
 run_tests

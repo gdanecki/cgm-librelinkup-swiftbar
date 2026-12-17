@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.8.1</xbar.version>
+# <xbar.version>v1.9.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.8.1"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.9.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -53,7 +53,7 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -418,6 +418,21 @@ T_NOTES="Notes"
 T_ALERTS="Alerts"
 T_INFO="Info"
 T_REPORTS="Reports"
+T_TOOL_NOTE_EARLIER="Add an earlier note…"
+T_TOOL_NOTE_UNDO="Undo last note: {n}"
+T_NOTE_AGO_PROMPT="How many minutes ago did it happen? (1-1440)"
+T_NOTE_BAD_AGO="That is not a number of minutes between 1 and 1440."
+T_NOTE_NOTHING_TO_UNDO="There is no note to undo."
+T_MEAL_WORDS="meal;lunch;dinner;breakfast;supper;snack"
+T_REP_MEALS="After meals"
+T_REP_MEALS_AVG="Average"
+T_REP_MEALS_N="{n} meals"
+T_REP_MEALS_AT="Glucose at the meal"
+T_REP_MEALS_PEAK="Highest in the next 2 h"
+T_REP_MEALS_RISE="Rise to the highest"
+T_REP_MEALS_TIME="Minutes to the highest"
+T_REP_MEALS_2H="Glucose 2 h after"
+T_REP_MEALS_NOTE="Notes containing one of these words count as meals: {w}. Each is compared with the readings around it; an overview of your own notes, not advice."
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -477,6 +492,18 @@ print_note_presets() {
     (( ++cnt >= 6 )) && break
   done
 }
+# print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
+# could start a SwiftBar parameter ("|"), since a note is free text.
+print_note_undo() {
+  local f="$LOG_DIR/notes.csv" last t
+  [ -s "$f" ] || return 0
+  last=$(tail -n 1 "$f" 2>/dev/null)
+  [[ $last == epoch,date,time,note || $last != *,*,*,* ]] && return 0
+  t=${last#*,}; t=${t#*,}; t=${t#*,}
+  t=${t//|/ }; t=${t//[[:cntrl:]]/}
+  (( ${#t} > 30 )) && t="${t:0:29}…"
+  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false"
+}
 # print_footer: the lower part of the menu. Configuration warnings in one submenu (if any) and the tools submenu.
 # Submenu items carry the "--" prefix. It is also shown on error screens (where the tools are needed most).
 print_footer() {
@@ -501,7 +528,9 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_NOTES | $NOOP"
     echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
+    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false"
     print_note_presets
+    print_note_undo
   fi
   # Alerts menu: the alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
   if [[ $SELF == /* ]] && safe_path "$SELF"; then
@@ -874,8 +903,9 @@ html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf
 #   D|date|n|mean|min|max|%in|%below (per day)       E|start|minutes|lowest   (low episode)
 #   R|rise|when|fall|when            G|<svg element>  (the daily-profile chart)
 #   N|part|n|mean|sd|cv|%in|%below|%above   (part 1 = night 00:00-06:00, 2 = day 06:00-24:00)
-#   T|i|at|highest|lowest            (for the i-th note given in the environment variable CGM_NOTES, one epoch per line:
-#                                     the reading nearest to it within 10 minutes, and the extremes of the next 2 hours)
+#   T|i|at|highest|lowest|minutes-to-highest|after-2h   (for the i-th note given in the environment variable CGM_NOTES,
+#                                     one epoch per line: the reading nearest to it within 10 minutes, the extremes of the next
+#                                     2 hours with the minutes until the highest, and the reading 2 hours after the note)
 REPORT_AWK='
 BEGIN { nn = split(ENVIRON["CGM_NOTES"], nep, "\n"); for (i = 1; i <= nn; i++) nep[i] += 0; ns = 1 }
 function dn(y, m, d,   era, yoe, doy) {
@@ -922,11 +952,16 @@ $1 == "date" { next }
   pt = (hh < 6 ? 1 : 2); xn[pt]++; xs[pt] += v; xq[pt] += v * v
   if (v < lo) xl[pt]++; else if (v <= hi) xi[pt]++; else xh[pt]++
   if (ep) {                                                         # notes: the readings around each of them
-    while (ns <= nn && nep[ns] + 7200 < ep) ns++
+    while (ns <= nn && nep[ns] + 7800 < ep) ns++
     for (i = ns; i <= nn && nep[i] - 600 <= ep; i++) {
       d = ep - nep[i]; ad = (d < 0 ? -d : d)
       if (ad <= 600 && (!(i in nat) || ad < nad[i])) { nat[i] = v; nad[i] = ad }
-      if (d >= 0 && d <= 7200) { if (!(i in nhi) || v > nhi[i]) nhi[i] = v; if (!(i in nlo) || v < nlo[i]) nlo[i] = v }
+      if (d >= 0 && d <= 7200) {
+        if (!(i in nhi) || v > nhi[i]) { nhi[i] = v; nht[i] = int(d / 60 + 0.5) }
+        if (!(i in nlo) || v < nlo[i]) nlo[i] = v
+      }
+      e2 = ep - nep[i] - 7200; if (e2 < 0) e2 = -e2
+      if (e2 <= 600 && (!(i in n2) || e2 < n2d[i])) { n2[i] = v; n2d[i] = e2 }
     }
   }
   if (!($1 in dseen)) { dseen[$1] = 1; dord[++nd] = $1 }
@@ -975,7 +1010,7 @@ END {
     printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
            xi[pt] * 100 / xn[pt] + 0.5, xl[pt] * 100 / xn[pt] + 0.5, xh[pt] * 100 / xn[pt] + 0.5
   }
-  for (i = 1; i <= nn; i++) printf "T|%d|%s|%s|%s\n", i, (i in nat ? nat[i] : ""), (i in nhi ? nhi[i] : ""), (i in nlo ? nlo[i] : "")
+  for (i = 1; i <= nn; i++) printf "T|%d|%s|%s|%s|%s|%s\n", i, (i in nat ? nat[i] : ""), (i in nhi ? nhi[i] : ""), (i in nlo ? nlo[i] : ""), (i in nht ? nht[i] : ""), (i in n2 ? n2[i] : "")
   printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
   # --- daily-profile chart (SVG), y axis fixed to 40-300 mg/dL
   W = 720; Hh = 300; left = 46; top = 10; pw = W - left - 12; ph = Hh - top - 30
@@ -1010,6 +1045,20 @@ END {
     else printf "G|<polyline points=\"%s\" fill=\"none\" stroke=\"#1b4f9c\" stroke-width=\"2\"/>\n", pts
   }
 }'
+
+# is_meal_note TEXT: succeeds when the note contains one of the MEAL_WORDS (";"-separated, default from the translation),
+# ignoring case (letters outside ASCII only where the system locale knows their case, so list both spellings if in doubt).
+is_meal_note() {
+  local -a words=(); local w r=1 IFS=';'
+  read -ra words <<<"${MEAL_WORDS-$T_MEAL_WORDS}"
+  shopt -s nocasematch
+  for w in "${words[@]}"; do
+    w=${w#"${w%%[![:space:]]*}"}; w=${w%"${w##*[![:space:]]}"}
+    [ -n "$w" ] && [[ $1 == *"$w"* ]] && { r=0; break; }
+  done
+  shopt -u nocasematch
+  return $r
+}
 
 # generate_report DAYS: writes and opens the HTML report; exit status 0 on success.
 generate_report() {
@@ -1152,16 +1201,33 @@ svg{width:100%;height:auto}
       fi
       if [ -n "$nrows" ]; then
         echo "<h2>$(html_esc "$T_REP_NOTES")</h2><table><tr><th>$(html_esc "$T_REP_COL_TIME")</th><th>$(html_esc "$T_REP_COL_NOTE")</th><th>$(html_esc "$T_REP_COL_ATNOTE") ($u)</th><th>$(html_esc "$T_REP_COL_HIGHEST2") ($u)</th><th>$(html_esc "$T_REP_COL_LOWEST2") ($u)</th></tr>"
-        local ni=0 nd nt nx
+        local ni=0 nd nt nx meals=""
         while IFS=, read -r _ nd nt nx; do
-          ni=$(( ni + 1 )); local nat nhi nlo
-          IFS='|' read -r _ _ nat nhi nlo <<<"$(grep -m1 "^T|$ni|" <<<"$out")"
+          ni=$(( ni + 1 )); local nat nhi nlo nht n2h
+          IFS='|' read -r _ _ nat nhi nlo nht n2h <<<"$(grep -m1 "^T|$ni|" <<<"$out")"
+          if [ -n "$nat" ] && [ -n "$nhi" ] && is_meal_note "$nx"; then meals="$meals$nat|$nhi|$nht|$n2h"$'\n'; fi
           [ -n "$nat" ] && fmt_into nat "$nat" || nat="&ndash;"
           [ -n "$nhi" ] && fmt_into nhi "$nhi" || nhi="&ndash;"
           [ -n "$nlo" ] && fmt_into nlo "$nlo" || nlo="&ndash;"
           echo "<tr><td>$(html_esc "$nd $nt")</td><td style=\"text-align:left\">$(html_esc "$nx")</td><td>$nat</td><td>$nhi</td><td>$nlo</td></tr>"
         done <<<"$nrows"
         echo "</table>"
+        # --- what the glucose did after the meals (notes holding a MEAL_WORDS word), when there are at least three of them
+        local mline mn m_at m_hi m_rise m_hit m_n2 m_v2 mw=${MEAL_WORDS-$T_MEAL_WORDS}
+        mline=$(printf '%s' "$meals" | awk -F'|' 'NF >= 3 { n++; a += $1; h += $2; if ($3 != "") { t += $3; nt++ } if ($4 != "") { v += $4; n2++ } }
+          END { if (n >= 3) printf "%d|%.0f|%.0f|%.0f|%.0f|%d|%.0f\n", n, a / n, h / n, (h - a) / n, (nt ? t / nt : 0), n2, (n2 ? v / n2 : 0) }' 2>/dev/null)
+        if [ -n "$mline" ]; then
+          IFS='|' read -r mn m_at m_hi m_rise m_hit m_n2 m_v2 <<<"$mline"
+          m_rise=$(( m_rise + 0 )); local m_sgn=+; (( m_rise < 0 )) && { m_sgn=-; m_rise=$(( -m_rise )); }
+          fmt_into m_at "$m_at"; fmt_into m_hi "$m_hi"; fmt_into m_rise "$m_rise"
+          echo "<h2>$(html_esc "$T_REP_MEALS")</h2><table><tr><th></th><th>$(html_esc "$T_REP_MEALS_AVG") ($(html_esc "$(tr_ "$T_REP_MEALS_N" "n=$mn")"))</th></tr>"
+          echo "<tr><td>$(html_esc "$T_REP_MEALS_AT") ($u)</td><td>$m_at</td></tr>"
+          echo "<tr><td>$(html_esc "$T_REP_MEALS_PEAK") ($u)</td><td>$m_hi</td></tr>"
+          echo "<tr><td>$(html_esc "$T_REP_MEALS_RISE") ($u)</td><td>$m_sgn$m_rise</td></tr>"
+          echo "<tr><td>$(html_esc "$T_REP_MEALS_TIME")</td><td>$m_hit</td></tr>"
+          if (( m_n2 > 0 )); then fmt_into m_v2 "$m_v2"; echo "<tr><td>$(html_esc "$T_REP_MEALS_2H") ($u)</td><td>$m_v2</td></tr>"; fi
+          echo "</table><p class=\"muted\">$(html_esc "$(tr_ "$T_REP_MEALS_NOTE" "w=$mw")")</p>"
+        fi
       fi
       if [ -n "$risew" ]; then
         local rr ff; fmt_into rr "${rise:-0}"; fmt_into ff "${fall#-}"
@@ -1225,24 +1291,58 @@ snooze_cmd() {
 }
 if [ "${1:-}" = --snooze ]; then snooze_cmd "${2:-}"; fi
 
-# `script --note [TEXT]`: adds a short note (meal, insulin, exercise, ...) to notes.csv next to the logs; the report shows
-# it with the glucose around it. Without TEXT (Tools -> Add a note) a dialog asks for it. Commas become semicolons and
-# control characters are dropped, so the file stays one simple line per note; the text is cut at 200 characters.
+# `script --note [--ago MINUTES|ask] [--] [TEXT]` and `script --note --undo`: notes (meal, insulin, exercise, ...) in
+# notes.csv next to the logs; the report shows them with the glucose around them.
+#   TEXT          the note; without it (Notes -> Add a note) a dialog asks for it
+#   --ago N       the note is about something N minutes ago (1-1440), e.g. a meal written down afterwards;
+#                 --ago ask (Notes -> Add an earlier note) asks for the minutes in a dialog first
+#   --undo        removes the note added last (the file keeps its other lines, in the order they were added)
+# Commas become semicolons and control characters are dropped, so the file stays one simple line per note; the text is
+# cut at 200 characters.
+note_dialog() {   # note_dialog PROMPT TITLE DEFAULT: the text the user typed; fails when the dialog is cancelled
+  osascript -e 'on run argv' -e 'text returned of (display dialog (item 1 of argv) default answer (item 3 of argv) with title (item 2 of argv) buttons {"Cancel", "OK"} default button "OK")' \
+            -e 'end run' "$1" "$2" "$3" 2>/dev/null
+}
 note_cmd() {
-  local txt=${1-} had=$# d f
+  local txt ago=0 undo=0 had d f ep
   [ -n "$LOG_DIR" ] || { echo "$T_NOTE_NOLOG" >&2; exit 1; }
+  f="$LOG_DIR/notes.csv"
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --undo) undo=1; shift ;;
+      --ago)
+        if [ "${2:-}" = ask ]; then
+          ago=$(note_dialog "$T_NOTE_AGO_PROMPT" "$T_NOTE_TITLE" 30) || exit 0
+          ago=${ago//[[:space:]]/}
+          [[ $ago =~ ^[0-9]{1,4}$ ]] && (( 10#$ago >= 1 && 10#$ago <= 1440 )) || { echo "$T_NOTE_BAD_AGO" >&2; exit 1; }
+          ago=$(( 10#$ago )); shift 2
+        else
+          [[ ${2:-} =~ ^[0-9]{1,4}$ ]] && (( 10#$2 >= 1 && 10#$2 <= 1440 )) || { echo "usage: --note [--ago MINUTES] TEXT" >&2; exit 1; }
+          ago=$(( 10#$2 )); shift 2
+        fi ;;
+      --) shift; break ;;
+      *) break ;;
+    esac
+  done
+  if (( undo )); then
+    if [ -s "$f" ] && [ "$(sed -n '$p' "$f")" != "epoch,date,time,note" ]; then
+      sed '$d' "$f" > "$f.tmp.$$" 2>/dev/null && mv "$f.tmp.$$" "$f" 2>/dev/null && exit 0
+      rm -f "$f.tmp.$$"; exit 1
+    fi
+    echo "$T_NOTE_NOTHING_TO_UNDO" >&2; exit 1
+  fi
+  had=$#; txt=${1-}
   if (( ! had )); then
-    txt=$(osascript -e 'on run argv' -e 'text returned of (display dialog (item 1 of argv) default answer "" with title (item 2 of argv) buttons {"Cancel", "OK"} default button "OK")' \
-          -e 'end run' "$T_NOTE_PROMPT" "$T_NOTE_TITLE" 2>/dev/null) || exit 0          # Cancel: nothing to do
+    txt=$(note_dialog "$T_NOTE_PROMPT" "$T_NOTE_TITLE" "") || exit 0          # Cancel: nothing to do
   fi
   txt=$(printf '%s' "${txt:0:400}" | LC_ALL=C tr -d '\000-\037\177' | tr ',' ';' | iconv -c -f UTF-8 -t UTF-8 2>/dev/null)
   txt=${txt:0:200}
   txt=${txt#"${txt%%[![:space:]]*}"}; txt=${txt%"${txt##*[![:space:]]}"}               # trim
-  if [ -z "$txt" ]; then (( had )) && { echo "usage: --note TEXT" >&2; exit 1; }; exit 0; fi
+  if [ -z "$txt" ]; then (( had )) && { echo "usage: --note [--ago MINUTES] TEXT" >&2; exit 1; }; exit 0; fi
   ensure_dir "$LOG_DIR" || exit 1
-  d=$(date -r "$NOW" '+%Y-%m-%d,%H:%M' 2>/dev/null) || exit 1
-  f="$LOG_DIR/notes.csv"
-  { [ -s "$f" ] || echo "epoch,date,time,note" > "$f"; echo "$NOW,$d,$txt" >> "$f"; } 2>/dev/null || exit 1
+  ep=$(( NOW - ago * 60 ))
+  d=$(date -r "$ep" '+%Y-%m-%d,%H:%M' 2>/dev/null) || exit 1
+  { [ -s "$f" ] || echo "epoch,date,time,note" > "$f"; echo "$ep,$d,$txt" >> "$f"; } 2>/dev/null || exit 1
   exit 0
 }
 if [ "${1:-}" = --note ]; then shift; note_cmd "$@"; fi

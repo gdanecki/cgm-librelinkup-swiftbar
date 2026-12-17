@@ -42,6 +42,10 @@ STALE_MIN=10
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
 
+# Notes containing one of these words (separated by ';', case ignored) count as meals in the report's "After meals" section.
+# Unset = meal;lunch;dinner;breakfast;supper;snack (translated)
+# MEAL_WORDS=meal;lunch;dinner;breakfast;supper;snack
+
 # One-click notes in Tools, separated by ';' (up to 6, 30 characters each). Unset = Meal;Insulin;Exercise (translated), empty = none
 # NOTE_PRESETS=Meal;Insulin;Exercise
 

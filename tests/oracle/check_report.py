@@ -146,6 +146,35 @@ for r in csv.DictReader(open(logdir + "/notes.csv")):
                       str(max(nxt)) if nxt else "&ndash;", str(min(nxt)) if nxt else "&ndash;"))
 got_notes = re.findall(r'<tr><td>(\d{4}-\d\d-\d\d \d\d:\d\d)</td><td style="text-align:left">([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td></tr>', s)
 exp_notes = [(a, b.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), c, d, e) for a, b, c, d, e in exp_notes]
+# --- the "After meals" section: notes holding a meal word, their readings around them averaged
+MEAL_WORDS = ["meal", "lunch", "dinner", "breakfast", "supper", "snack"]
+rowsep = sorted((x for x in allrows if x[2] is not None), key=lambda x: (x[0], x[2]))
+meals = []
+for r in csv.DictReader(open(logdir + "/notes.csv")):
+    ep = int(r["epoch"])
+    if not (e0 <= ep <= NOW) or not any(w in r["note"].lower() for w in MEAL_WORDS):
+        continue
+    near = sorted((abs(x[2] - ep), x[2], x[1]) for x in rowsep if abs(x[2] - ep) <= 600)
+    nxt = [(x[2] - ep, x[1]) for x in rowsep if 0 <= x[2] - ep <= 7200]
+    if not near or not nxt:
+        continue
+    hi = max(v for _, v in nxt); hit = int(next(d for d, v in nxt if v == hi) / 60 + 0.5)
+    c2 = [(abs(x[2] - ep - 7200), i, x[1]) for i, x in enumerate(rowsep) if abs(x[2] - ep - 7200) <= 600]
+    meals.append((near[0][2], hi, hit, min(c2)[2] if c2 else None))
+sec = re.search(r"After meals Average \((\d+) meals\)(.*?)(?:Notes containing|$)", text)
+if len(meals) >= 3:
+    n = len(meals); f0 = lambda x: "%.0f" % x
+    v2 = [m[3] for m in meals if m[3] is not None]
+    exp = [str(n), f0(sum(m[0] for m in meals) / n), f0(sum(m[1] for m in meals) / n), f0(sum(m[1] - m[0] for m in meals) / n),
+           f0(sum(m[2] for m in meals) / n), f0(sum(v2) / len(v2)) if v2 else None]
+    got = None
+    if sec:
+        vals = re.findall(r"\(mg/dL\) (\+?-?\d+)|Minutes to the highest (\d+)", sec.group(2))
+        flat = [a or b for a, b in vals]
+        got = [sec.group(1)] + [x.lstrip("+") for x in flat]
+    check("after meals: the average of %d meals" % n, got == [e for e in exp if e is not None], f"{got} vs {exp}")
+else:
+    check("after meals: fewer than three meals, no section", sec is None)
 check("notes of the period with the glucose around them (%d)" % len(exp_notes), len(exp_notes) >= 3 and got_notes == exp_notes, f"{got_notes} vs {exp_notes}")
 check("print stylesheet", "@media print" in s)
 sys.exit(1 if bad else 0)

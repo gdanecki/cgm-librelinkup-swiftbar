@@ -28,7 +28,9 @@ GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
   Config: invalid value of GLUCOSE_LOW ('abc'), using default 70
 Notes                                           <- only while logging is on
   Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
+  Add an earlier note…                          <- asks how many minutes ago, then the text (a meal written down afterwards)
   Meal                                          <- one click saves "Meal"; also Insulin, Exercise (NOTE_PRESETS)
+  Undo last note: pizza                         <- removes the note added last; only while there is one
 Alerts
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
 Reports                                         <- only while logging is on
@@ -44,7 +46,7 @@ Tools
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
-  About / documentation (v1.8.1)
+  About / documentation (v1.9.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -129,6 +131,10 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day.
 - **Notes** you added (the last 100 of the period), each with the reading nearest to it (within 10 minutes) and the highest and
   lowest reading of the next two hours, so a meal or a dose can be read against what followed (see [Notes](#notes)).
+- **After meals**, when at least three notes of the period contain a meal word (`MEAL_WORDS`: *meal, lunch, dinner, breakfast, supper,
+  snack* by default, case ignored, outside ASCII only as far as the system locale knows case): the average glucose at the
+  meal, the highest value in the next two hours, the rise to it, the minutes until it and the value two hours after. It averages your
+  own notes against the readings around them, which shows how a typical meal goes; it is not advice.
 - **Fastest rise and fall** over about 15 minutes.
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
@@ -150,6 +156,11 @@ duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the t
 (`epoch,date,time,note`); with no text on the command line a small dialog asks for it, and Cancel does nothing. It is
 for what the sensor cannot know: a meal, a dose, exercise, a sick day. Commas are replaced by semicolons, control characters are
 dropped and the text is cut at 200 characters, so the file stays one plain line per note. The entry appears only while logging is on.
+A meal is usually written down afterwards, so *Add an earlier note…* first asks how many minutes ago it happened (1-1440; from a
+terminal `--note --ago 20 "lunch"`), and the note gets that time. *Undo last note: …* (`--note --undo`) removes the note that was
+added last (not the one with the latest time), one per click; the menu shows its text so you know what goes. Notes cannot be edited,
+undo and add again. A note that must start with dashes can be saved with `--note -- "--text"`.
+
 The report lists the notes of its period; the numbers beside each note are readings from the log, so they are shown
 only for readings that have an epoch (everything logged since version 1.6.0). A note is not a medical record and is never sent anywhere.
 
