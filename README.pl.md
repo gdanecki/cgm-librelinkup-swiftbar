@@ -27,11 +27,12 @@ GMI (szac. A1C): 6.9% (14 d)           <- podmenu z szacowanym A1C
   względem poprzedniego pomiaru.
 - **Alarmy** (okno systemowe + dźwięk): niska glikemia, **predykcyjne ostrzeżenie „glikemia spada"** zanim próg zostanie
   osiągnięty (oraz „rośnie" przed progiem wysokim), opcjonalnie wysoka glikemia i „brak danych", gdy pomiary przestają napływać.
-- Linia **sensora**: wiek bieżącego sensora i czas, który mu został.
+- Linia **sensora**: wiek bieżącego sensora i czas, który mu został, z jednorazowym alarmem przed jego końcem.
+- **Wiele osób**: konto obserwujące kilka osób może wybrać, kogo pokazywać (`LLU_PATIENT`).
 - Podmenu **Ostatnie 24 h**: wykres godzinowy, min / maks / średnia, czas w zakresie, zmienność (SD, CV) i epizody niskiej glikemii.
 - **Raporty HTML** (7 lub 14 dni): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
   i dzień oraz tabela dzień po dniu; **eksport CSV** logu.
-- **Notatki** (posiłek, insulina, wysiłek) z menu; raport pokazuje je razem z glikemią wokół nich.
+- **Notatki** (posiłek, insulina, wysiłek) z menu (także jednym kliknięciem); raport pokazuje je razem z glikemią wokół nich.
 - **Drzemka** alarmów z menu (odczyt poniżej 54 mg/dL nadal alarmuje); progi podążają za **zakresem docelowym z aplikacji Libre**,
   chyba że ustawisz własne.
 - Podmenu **GMI (szacowane A1C)** dla ostatnich 14, 30 i 90 dni.

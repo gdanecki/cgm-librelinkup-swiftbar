@@ -27,11 +27,12 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
   change since the previous reading.
 - **Alerts** (system dialog + sound): low glucose, a **predictive "glucose falling" warning** before the threshold is
   reached (and "rising" before the high one), optional high glucose, and "no data" when readings stop arriving.
-- **Sensor** line: age of the current sensor and time left.
+- **Sensor** line: age of the current sensor and time left, with a one-time alert before it ends.
 - **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
 - **HTML reports** (7 or 14 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
   day-by-day table; **CSV export** of the log.
-- **Notes** (meal, insulin, exercise) from the menu; the report shows them with the glucose around them, plus a night / day split.
+- **Several people**: an account that follows more than one person can choose whom to show (`LLU_PATIENT`).
+- **Notes** (meal, insulin, exercise) from the menu, with one-click presets; the report shows them with the glucose around them, plus a night / day split.
 - **Snooze** for alerts from the menu (a reading below 54 mg/dL still alerts); thresholds follow the **target range from
   the Libre app** unless you set your own.
 - **GMI (estimated A1C)** submenu for the last 14, 30 and 90 days.

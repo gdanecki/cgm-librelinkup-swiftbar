@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-17
+
+### Added
+- **Several people on one account**: `LLU_PATIENT` (a number or part of the name) chooses whom to show; with more than one connection the
+  dropdown names the person. A selection that matches nobody (or several people) shows an error instead of someone else's glucose, and the
+  caches of the previous person are dropped when the person changes. Until now the first connection was always used, silently.
+- **Sensor ending alert** (`ALERT_SENSOR_HOURS`, default 24, 0 = off): one alert per sensor when that many hours of wear time are left, or when it has run out.
+- **One-click notes**: *Tools → Note: Meal / Insulin / Exercise* (`NOTE_PRESETS`) save a note without a dialog.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added
@@ -211,7 +220,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.1...v1.6.0

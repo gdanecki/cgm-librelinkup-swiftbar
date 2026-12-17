@@ -31,6 +31,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | Setting (variable) | Default | Meaning |
 |---|---|---|
 | `LLU_EMAIL` | *(empty)* | LibreLinkUp account e-mail. **Required**: until set, the menu shows a hint. |
+| `LLU_PATIENT` | *(empty = the first person)* | which person to show when the account follows several: a number or part of the name, see [Several people](menu.md#several-people-on-one-account) |
 | `LLU_REGION` | `eu` | server region, see [Server region](#server-region) |
 | `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units) |
 | `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app |
@@ -41,9 +42,11 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
 | `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |
+| `ALERT_SENSOR_HOURS` | `24` | one alert per sensor when this many hours of its wear time are left (0 = off; needs `SENSOR_DAYS` above 0) |
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
+| `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in *Tools*, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
 | `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
 | `LLU_CLIENT_VERSION` | `4.16.0` | LibreLinkUp app version sent to the API; raised automatically when the server demands a newer one |
@@ -161,6 +164,7 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 | High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
 | Falling (predictive) | the glucose is above `GLUCOSE_LOW` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
 | Rising (predictive) | `ALERT_HIGH_ON` is on, the glucose is below `GLUCOSE_HIGH` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
+| Sensor ending | `ALERT_SENSOR_HOURS` or less of the sensor's wear time (`SENSOR_DAYS`) is left, or it has run out | once per sensor; follows the snooze, and a failed attempt is retried |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 
 **Predictive low alert ("Glucose falling").** The plain low alert fires only after the threshold is crossed; this one warns

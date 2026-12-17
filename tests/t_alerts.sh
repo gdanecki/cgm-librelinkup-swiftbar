@@ -124,5 +124,51 @@ test_parallel_runs_alert_once() {
   assert_eq "$(find "$C" -maxdepth 1 -name '*lock*' | wc -l | tr -d ' ')" "0" "and leave no lock behind"
 }
 
+# --- the sensor is about to end -------------------------------------------------------------------------
+test_sensor_alert_fires_once_per_sensor() {
+  local D=1440 T; T=$(date +%s)
+  plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((12*D)) >/dev/null
+  assert_eq "$(alerts)" "0" "two days left: nothing yet"
+  plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((13*D + 60)) >/dev/null
+  assert_eq "$(alerts)" "1" "less than 24 hours left: one alert"
+  assert_contains "$(cat "$SB/alerts.log")" "Sensor ending | The sensor has 23 h 0 min left. Prepare a new one." "with the time that is left"
+  plug NOW_FIX=$((T + 600)) FK_SENSOR_AGE_MIN=$((13*D + 70)) >/dev/null
+  plug NOW_FIX=$((T + 1200)) FK_SENSOR_AGE_MIN=$((13*D + 80)) FK_MODE=network >/dev/null
+  assert_eq "$(alerts)" "1" "and no repeat for the same sensor (also not while offline)"
+  plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((13*D + 60)) ALERT_REPEAT_MIN=1 >/dev/null
+  assert_eq "$(alerts)" "1" "ALERT_REPEAT_MIN does not repeat it either"
+}
+
+test_sensor_alert_settings_and_snooze() {
+  local D=1440 T; T=$(date +%s)
+  plug NOW_FIX=$T ALERT_SENSOR_HOURS=0 FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
+  assert_eq "$(alerts)" "0" "ALERT_SENSOR_HOURS=0 switches it off"
+  plug NOW_FIX=$T SENSOR_DAYS=0 FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
+  assert_eq "$(alerts)" "0" "so does hiding the sensor line (SENSOR_DAYS=0)"
+  plug NOW_FIX=$T ALERT_SENSOR_HOURS=48 FK_SENSOR_AGE_MIN=$((12*D + 600)) >/dev/null
+  assert_eq "$(alerts)" "1" "48 hours: a sensor with 1 d 14 h left alerts"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  echo $((T + 3600)) > "$C/snooze"
+  plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
+  assert_eq "$(alerts)" "0" "snoozed: no alert"
+  plug NOW_FIX=$((T + 7200)) FK_SENSOR_AGE_MIN=$((13*D + 600 + 120)) >/dev/null
+  assert_eq "$(alerts)" "1" "and it comes after the snooze, because it was not recorded"
+}
+
+test_sensor_alert_for_an_expired_sensor_and_a_new_sensor() {
+  local D=1440 T; T=$(date +%s)
+  plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((14*D + 120)) >/dev/null
+  assert_contains "$(sleep 0.5; cat "$SB/alerts.log")" "The sensor's wear time ended 2 h 0 min ago. Replace it." "an expired sensor"
+  plug NOW_FIX=$((T + 60)) FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
+  assert_eq "$(alerts)" "2" "a different (newer) sensor that is ending alerts again"
+}
+
+test_sensor_alert_is_retried_when_no_window_can_be_shown() {
+  local D=1440 T; T=$(date +%s)
+  plug NOW_FIX=$T FK_OSA=fail_all FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
+  assert_eq "$(alerts)" "2" "a window and then the notification both fail"
+  assert_no_file "$C/alert.sensor" "so the alert is not remembered"
+}
+
 run_tests
 finish

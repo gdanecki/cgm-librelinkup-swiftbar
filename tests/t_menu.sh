@@ -30,6 +30,80 @@ test_sensor_nonsense_is_ignored() {
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=-100)")" "" "an activation time in the future"
 }
 
+# --- several people on one account -------------------------------------------------------------------------
+test_patients_default_to_the_first_and_say_so() {
+  local out; out=$(plug FK_PATIENTS="Anna Kowalska,Jan Nowak")
+  assert_eq "$(first_line "$out")" "120 →" "the first person's reading"
+  assert_contains "$out" "Patient: Anna Kowalska (1 of 2); set LLU_PATIENT to choose | color=orange" "the menu says whose it is and how to choose"
+  assert_contains "$out" "--1 Anna Kowalska; 2 Jan Nowak" "and lists the people"
+  assert_not_contains "$(plug)" "Patient:" "one person: no extra line"
+}
+
+test_patient_can_be_chosen_by_number_or_by_name() {
+  local out
+  out=$(plug LLU_PATIENT=2 FK_PATIENTS="Anna Kowalska,Jan Nowak")
+  assert_eq "$(first_line "$out")" "170 →" "by number"
+  assert_contains "$out" "Patient: Jan Nowak (2 of 2)" "and the menu says who it is"
+  assert_not_contains "$out" "set LLU_PATIENT" "no hint once chosen"
+  assert_eq "$(first_line "$(plug LLU_PATIENT=nowak FK_PATIENTS="Anna Kowalska,Jan Nowak")")" "170 →" "by part of the name, ignoring case"
+  assert_eq "$(first_line "$(plug LLU_PATIENT="anna k" FK_PATIENTS="Anna Kowalska,Jan Nowak")")" "120 →" "first and last name together"
+  assert_eq "$(first_line "$(plug LLU_PATIENT=1)")" "120 →" "a single person selected by 1 works"
+  assert_not_contains "$(plug LLU_PATIENT=1)" "Patient:" "and needs no extra line"
+}
+
+test_a_wrong_patient_selection_never_shows_someone_else() {
+  local out
+  for sel in 3 0 nobody a; do
+    out=$(plug LLU_PATIENT=$sel FK_PATIENTS="Anna Kowalska,Jan Nowak")
+    assert_eq "$(first_line "$out")" "🩸 ?" "LLU_PATIENT=$sel: no reading at all"
+    assert_contains "$out" "does not name exactly one of the 2 people" "it says why"
+  done
+  assert_contains "$out" "1 Anna Kowalska; 2 Jan Nowak" "and lists the choices"
+  out=$(plug LLU_PATIENT=Kowalski); assert_eq "$(first_line "$out")" "🩸 ?" "a name that matches nobody on a one-person account"
+  out=$(plug LLU_PATIENT=2);        assert_eq "$(first_line "$out")" "🩸 ?" "so does a number that is too big"
+  out=$(plug LLU_PATIENT=3 FK_PATIENTS="Anna Kowalska,Jan Nowak" LANG_CODE=pl)
+  assert_contains "$out" "nie wskazuje dokładnie jednej z 2 osób" "Polish"
+}
+
+test_patient_names_cannot_inject_menu_parameters() {
+  local out; out=$(plug FK_PATIENTS="Ev|il shell=/bin/rm,Jan Nowak")
+  assert_not_contains "$out" "Ev|il" "a pipe in a name is removed"
+  assert_contains "$out" "Patient: Ev il shell=/bin/rm (1 of 2)" "and it is shown as plain text"
+}
+
+test_changing_the_patient_drops_the_other_persons_caches() {
+  plug LLU_PATIENT=2 FK_PATIENTS="Anna Kowalska,Jan Nowak" >/dev/null
+  assert_contains "$(cat "$C/last")" "170" "the last reading is Jan's"
+  local out; out=$(plug LLU_PATIENT=1 FK_PATIENTS="Anna Kowalska,Jan Nowak" FK_MODE=network)
+  assert_not_contains "$out" "170" "offline after choosing Anna: Jan's reading is not shown as hers"
+  assert_eq "$(first_line "$out")" "🩸 ?" "there is simply nothing to show"
+  plug LLU_PATIENT=1 FK_PATIENTS="Anna Kowalska,Jan Nowak" >/dev/null
+  assert_contains "$(cat "$C/last")" "120" "online again: Anna's reading"
+  out=$(plug LLU_PATIENT=1 FK_PATIENTS="Anna Kowalska,Jan Nowak" FK_MODE=network)
+  assert_contains "$out" "120 → ⚠️offline" "and the cache of the same person still serves the offline view"
+  echo "$(( $(date +%s) - 3600 )) 99" > "$C/delta"; plug LLU_PATIENT=2 FK_PATIENTS="Anna Kowalska,Jan Nowak" >/dev/null
+  assert_not_contains "$(cat "$C/delta")" "99" "online with another person: the change line starts afresh"
+}
+
+# --- one-click notes -------------------------------------------------------------------------------------------
+test_note_presets_in_the_tools_menu() {
+  local out; out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" "--Note: Meal | shell=" "default presets"
+  assert_contains "$out" "param1=--note param2=\"Insulin\" terminal=false" "each starts --note with its text"
+  assert_contains "$out" "--Note: Exercise | shell=" "three of them"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Notatka: Posiłek | shell=" "Polish defaults"
+  out=$(plug LOG_ENABLED=1 "NOTE_PRESETS=Coffee; Sport 30 ;bad\"quote;x|y;a=b;back\\slash;$(printf 'L%.0s' $(seq 1 31));Tea")
+  assert_contains "$out" "--Note: Coffee |" "own presets replace the default"
+  assert_contains "$out" "--Note: Sport 30 | shell=" "spaces around an entry are trimmed"
+  assert_contains "$out" "--Note: Tea |" "the last one"
+  assert_not_contains "$out" "Meal" "the defaults are gone"
+  for bad in 'bad"quote' 'x|y' 'a=b' 'back\slash' LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL; do assert_not_contains "$out" "Note: $bad" "unsafe or too long entry '$bad' is left out"; done
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=a\;b\;c\;d\;e\;f\;g\;h)" | grep -c -- '^--Note: ')" "6" "at most six"
+  assert_not_contains "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" "--Note:" "an empty setting switches them off"
+  assert_contains "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" "Add a note…" "the dialog entry stays"
+  assert_not_contains "$(plug LOG_ENABLED=0)" "--Note:" "no logging, no note entries"
+}
+
 # --- menu bar as an image --------------------------------------------------------------------------
 can_render() { /usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSString.stringWithString("x").sizeWithAttributes($())' >/dev/null 2>&1; }
 

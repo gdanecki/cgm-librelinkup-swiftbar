@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.7.0</xbar.version>
+# <xbar.version>v1.8.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.7.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.8.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -53,7 +53,7 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -133,6 +133,8 @@ flag ALERT_LOW_ON 1
 flag ALERT_HIGH_ON 0
 num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
 num ALERT_REPEAT_MIN 15
+num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
+LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
 num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
 thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
 num STALE_MIN 10            # a reading older than this many minutes is stale
@@ -405,6 +407,14 @@ T_REP_PART_NIGHT="Night (00:00-06:00)"
 T_REP_PART_DAY="Day (06:00-24:00)"
 T_REP_COL_HIGH="Above"
 T_NOTE_NOLOG="Logging is off, so notes cannot be saved."
+T_TOOL_NOTE_PRESET="Note: {n}"
+T_NOTE_PRESETS="Meal;Insulin;Exercise"
+T_ALERT_SENSOR_TITLE="Sensor ending"
+T_ALERT_SENSOR_MSG="The sensor has {l} left. Prepare a new one."
+T_ALERT_SENSOR_EXPIRED_MSG="The sensor's wear time ended {l} ago. Replace it."
+T_ERR_PATIENT="LLU_PATIENT '{p}' does not name exactly one of the {n} people this account follows. Use a number or more of the name:"
+T_PATIENT="Patient: {n} ({i} of {c})"
+T_PATIENT_HINT="Patient: {n} (1 of {c}); set LLU_PATIENT to choose"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -447,6 +457,23 @@ NOOP="shell=/usr/bin/true terminal=false"
 # safe characters (no spaces, quotes, "|" etc.); otherwise the item is not shown.
 safe_path() { [[ $1 =~ ^[A-Za-z0-9._/~+@-]+$ ]]; }
 
+# print_note_presets: one-click notes for the Tools submenu. NOTE_PRESETS is ";"-separated (default: the translation's
+# T_NOTE_PRESETS; an empty value switches them off); at most 6 entries of up to 30 characters. The text goes into a
+# quoted SwiftBar parameter, so entries holding anything that could break out of it are left out.
+note_preset_ok() {
+  local p=$1 c
+  for c in '"' "'" '|' '\' '`' '$' '=' '<' '>'; do [[ $p == *"$c"* ]] && return 1; done
+  [[ $p != *[[:cntrl:]]* ]]
+}
+print_note_presets() {
+  local presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p cnt=0 IFS=';'
+  for p in $presets; do
+    p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
+    [ -n "$p" ] && (( ${#p} <= 30 )) && note_preset_ok "$p" || continue
+    echo "--$(tr_ "$T_TOOL_NOTE_PRESET" "n=$p") | shell=$SELF param1=--note param2=\"$p\" terminal=false"
+    (( ++cnt >= 6 )) && break
+  done
+}
 # print_footer: the lower part of the menu. Configuration warnings in one submenu (if any) and the tools submenu.
 # Submenu items carry the "--" prefix. It is also shown on error screens (where the tools are needed most).
 print_footer() {
@@ -487,6 +514,7 @@ print_footer() {
   # Add a note to the log (the plugin script itself is started with --note and asks for the text).
   if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
+    print_note_presets
   fi
   # HTML reports (7 and 14 days) from the log; the plugin script itself is started with --report.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
@@ -1242,13 +1270,33 @@ reason_text() {
 }
 
 # extract_m: takes patientId (pid), the sensor data and the newest reading (m, compact JSON) from /llu/connections.
+# An account may follow several people: LLU_PATIENT (a number, or a part of "first last" name) picks one, otherwise the
+# first connection is used. A selection that matches nothing (or several people) is never replaced by another person's
+# data: patient_err is set and no reading is returned. patient_n / patient_i / patient_name describe the choice.
 extract_m() {
-  pid=""; sens_a=""; sens_w=""; acc_tlow=""; acc_thigh=""; m=""
+  pid=""; sens_a=""; sens_w=""; acc_tlow=""; acc_thigh=""; m=""; patient_n=0; patient_i=0; patient_name=""; patient_list=""; patient_err=""
   { IFS= read -r pid; IFS= read -r sens_a; IFS= read -r sens_w; IFS= read -r acc_tlow; IFS= read -r acc_thigh
-    IFS= read -r m; } < <(jq -r '
-      (.data[0].patientId // ""), (.data[0].sensor.a // ""), (.data[0].sensor.w // ""),
-      (.data[0].targetLow // ""), (.data[0].targetHigh // ""),
-      (.data[0].glucoseMeasurement // empty | tojson)' <<<"$data" 2>/dev/null)
+    IFS= read -r patient_n; IFS= read -r patient_i; IFS= read -r patient_name; IFS= read -r patient_list
+    IFS= read -r m; } < <(sel="$LLU_PATIENT" jq -r '
+      (if (.data | type) == "array" then .data else [] end) as $d | ($d | length) as $n | (env.sel // "") as $sel
+      | (if $sel == "" then (if $n > 0 then [0] else [] end)
+         elif ($sel | test("^[0-9]{1,3}$")) then (($sel | tonumber) - 1) as $i | (if $i >= 0 and $i < $n then [$i] else [] end)
+         else [range(0; $n) | select((($d[.].firstName // "") + " " + ($d[.].lastName // "")) | ascii_downcase | contains($sel | ascii_downcase))]
+         end) as $hit
+      | (if ($hit | length) == 1 then $hit[0] else null end) as $i
+      | ($d[$i // 0] // {}) as $c
+      | (if $i == null then "" else ($c.patientId // "") end), (if $i == null then "" else ($c.sensor.a // "") end),
+        (if $i == null then "" else ($c.sensor.w // "") end), (if $i == null then "" else ($c.targetLow // "") end),
+        (if $i == null then "" else ($c.targetHigh // "") end), $n, (if $i == null then 0 else $i + 1 end),
+        (if $i == null then "" else (($c.firstName // "") + " " + ($c.lastName // "")) end),
+        ([range(0; $n) | "\(. + 1) \(($d[.].firstName // "") + " " + ($d[.].lastName // ""))"] | join("; ")),
+        (if $i == null then empty else ($c.glucoseMeasurement // empty | tojson) end)' <<<"$data" 2>/dev/null)
+  [[ $patient_n =~ ^[0-9]{1,4}$ ]] || patient_n=0
+  [[ $patient_i =~ ^[0-9]{1,4}$ ]] || patient_i=0
+  patient_name=${patient_name//|/ }; patient_name=${patient_name//[[:cntrl:]]/}; patient_name=${patient_name:0:40}   # untrusted text for the menu
+  patient_name=${patient_name#"${patient_name%%[![:space:]]*}"}; patient_name=${patient_name%"${patient_name##*[![:space:]]}"}
+  patient_list=${patient_list//|/ }; patient_list=${patient_list//[[:cntrl:]]/}; patient_list=${patient_list:0:200}
+  if [ -n "$LLU_PATIENT" ] && (( patient_n >= 1 && patient_i == 0 )); then patient_err=1; fi
 }
 # save_targets: remembers the app's target range (mg/dL) for the next runs (see the threshold defaults above).
 save_targets() {
@@ -1274,6 +1322,35 @@ if [ -z "$m" ]; then
       else reason=$LOGIN_ERR; fi
     fi
   fi
+fi
+
+# LLU_PATIENT names nobody (or several people): say so instead of showing someone else's glucose.
+if [ -n "$patient_err" ]; then
+  sel_txt=${LLU_PATIENT//|/ }; sel_txt=${sel_txt//[[:cntrl:]]/}; sel_txt=${sel_txt:0:40}
+  echo "🩸 ?"; echo "---"
+  echo "$(tr_ "$T_ERR_PATIENT" "p=$sel_txt" "n=$patient_n") | color=red"
+  echo "$patient_list"
+  print_footer; exit 0
+fi
+
+# The caches hold one person's data (last reading, change, recent readings, sensor, target range, alert state). When the
+# person changes (the first connection is replaced, or LLU_PATIENT is edited while there is no connection and the reply
+# cannot say who it is), they are dropped, so nothing of the previous person is shown as "last known" or compared with
+# the new readings. cache/patient holds the id of the person and the LLU_PATIENT it was chosen with.
+PATIENT_FILE="$CACHE_DIR/patient"
+prev_pid=""; prev_sel=""
+[ -r "$PATIENT_FILE" ] && { IFS= read -r prev_pid; IFS= read -r prev_sel; } < "$PATIENT_FILE"
+if [ -n "$prev_pid" ]; then
+  reset=""
+  if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]]; then [ "$prev_pid" != "$pid" ] && reset=1
+  elif [ -z "$m" ] && [ "$prev_sel" != "$LLU_PATIENT" ]; then reset=1; fi
+  if [ -n "$reset" ]; then
+    rm -f "$PATIENT_FILE" "$LAST" "$CACHE_DIR/delta" "$CACHE_DIR/recent" "$CACHE_DIR/sensor" "$CACHE_DIR/targets" "$ALERT_STATE".* "$CACHE_DIR"/logged "$CACHE_DIR"/logged.*
+    prev_pid=""; prev_sel=""
+  fi
+fi
+if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]] && [ "$prev_pid $prev_sel" != "$pid $LLU_PATIENT" ]; then
+  ensure_dir "$CACHE_DIR"; printf '%s\n%s\n' "$pid" "$LLU_PATIENT" > "$PATIENT_FILE" 2>/dev/null
 fi
 
 # No reply (network, API, sign-in): show the last known reading marked "offline".
@@ -1595,6 +1672,13 @@ print_sensor() {
   fi
 }
 
+# print_patient: only when the account follows several people, so it is clear whose glucose this is.
+print_patient() {
+  (( patient_n > 1 && patient_i > 0 )) || return 0
+  if [ -n "$LLU_PATIENT" ]; then echo "$(tr_ "$T_PATIENT" "n=$patient_name" "i=$patient_i" "c=$patient_n")"
+  else echo "$(tr_ "$T_PATIENT_HINT" "n=$patient_name" "c=$patient_n") | color=orange"; echo "--$patient_list"; fi
+}
+
 # Log only fresh, validated readings (not the last known one while offline).
 if [ -z "$offline" ] && [ -n "${epoch:-}" ]; then
   backfill_log "$epoch"    # first fill the gap (entries older than the current one), then log the current reading
@@ -1630,6 +1714,27 @@ if [ -n "$age" ]; then
     check_predictive_high_alert
   else check_nodata_alert "$age"; fi
 fi
+
+# Sensor ending: one alert per sensor when ALERT_SENSOR_HOURS or less is left (also when it has run out). cache/alert.sensor
+# holds the activation time of the sensor that was announced; show_alert deletes it when no window could be shown, so a
+# failed alert is retried. A snoozed alert is not recorded and comes after the snooze.
+check_sensor_alert() {
+  local el rem seen=""
+  (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) || return 0
+  sensor_load
+  [[ $s_a =~ ^[0-9]{9,11}$ ]] || return 0
+  el=$(( NOW - s_a ))
+  (( el >= 0 && el < 400 * 86400 )) || return 0
+  rem=$(( SENSOR_DAYS * 86400 - el ))
+  (( rem <= ALERT_SENSOR_HOURS * 3600 )) || return 0
+  snoozed && return 0
+  [ -r "$ALERT_STATE.sensor" ] && read -r seen < "$ALERT_STATE.sensor"
+  [ "$seen" = "$s_a" ] && return 0
+  ensure_dir "${ALERT_STATE%/*}"; echo "$s_a" > "$ALERT_STATE.sensor" 2>/dev/null || return 0
+  if (( rem > 0 )); then show_alert sensor "$T_ALERT_SENSOR_TITLE" "$(tr_ "$T_ALERT_SENSOR_MSG" "l=$(fmt_span "$rem")")"
+  else show_alert sensor "$T_ALERT_SENSOR_TITLE" "$(tr_ "$T_ALERT_SENSOR_EXPIRED_MSG" "l=$(fmt_span $(( -rem )))")"; fi
+}
+(( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert
 
 # --- menu bar as an image --------------------------------------------------------------------
 # The image (PNG, 2x) is drawn by AppKit through JavaScript for Automation (osascript, no dependencies) and
@@ -1705,6 +1810,7 @@ print_menubar_title
 # "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
 echo "$T_MEASURED: $when_txt ($age_txt)"
 [ -n "$delta_txt" ] && echo "$delta_txt"
+print_patient
 print_sensor
 # While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
 if snoozed; then

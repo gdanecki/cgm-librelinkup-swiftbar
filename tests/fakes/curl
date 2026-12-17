@@ -6,6 +6,8 @@
 #   FK_TS_RAW    raw Timestamp text (injection tests)       FK_FTS_RAW   raw FactoryTimestamp
 #   FK_TLOW / FK_THIGH               targetLow / targetHigh of the connection (omitted when empty)
 #   FK_SENSOR_AGE_MIN / FK_SENSOR_W  sensor activation age and warm-up minutes (sensor omitted when no age)
+#   FK_PATIENTS                      "First Last,First Last,...": the account follows several people; person i has patientId
+#                                    "p<i>-2222-3333-4444-555555555555" and the value FK_VAL + 50 * (i - 1)
 #   FK_GRAPH_MINUTES                 minutes ago of the points the /graph endpoint returns (default 135 ... 15)
 # Time comes from NOW_FIX (when set) so that simulations can move the clock. Every request is appended to
 # $SB/curl.log; the contents of a -K config (where the token goes) are saved to $SB/kfile.last.
@@ -35,6 +37,14 @@ raw_ts=${FK_TS_RAW:-x}
 val=${FK_VAL:-120}; [[ $val =~ ^[0-9]+$ ]] || val="\"$val\""      # a non-numeric value goes in as a string
 meas="\"glucoseMeasurement\":{\"ValueInMgPerDl\":$val,\"TrendArrow\":${FK_TREND:-3},\"Timestamp\":\"$raw_ts\",\"FactoryTimestamp\":\"$ts\"}"
 good="{\"data\":[{\"patientId\":\"$pid\",$extra$meas}]}"
+if [ -n "${FK_PATIENTS:-}" ]; then
+  IFS=, read -ra people <<<"$FK_PATIENTS"; good='{"data":['; i=0
+  for who in "${people[@]}"; do
+    i=$(( i + 1 )); pv=$(( val + 50 * (i - 1) ))
+    good="$good{\"patientId\":\"p$i-2222-3333-4444-555555555555\",\"firstName\":\"${who%% *}\",\"lastName\":\"${who#* }\",$extra\"glucoseMeasurement\":{\"ValueInMgPerDl\":$pv,\"TrendArrow\":${FK_TREND:-3},\"Timestamp\":\"$raw_ts\",\"FactoryTimestamp\":\"$ts\"}},"
+  done
+  good="${good%,}]}"
+fi
 tokjson='{"data":{"authTicket":{"token":"NEWTOKEN.abc-1"},"user":{"id":"uid1"}}}'
 graph() {
   local pts="" m

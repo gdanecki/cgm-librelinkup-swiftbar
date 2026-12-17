@@ -19,6 +19,10 @@ GLUCOSE_UNIT=mgdl
 # 1 = follow the app's target range when the two lines above are not set, 0 = always use 70 / 180
 ACCOUNT_TARGETS=1
 
+# Several people on one account (LibreLinkUp follows more than one): which one to show. A number (1, 2, ...) or part of
+# the name ("anna"). Empty = the first one. A value that matches nobody shows an error, never someone else's glucose.
+# LLU_PATIENT=
+
 # Alerts: 1 = on, 0 = off
 ALERT_LOW_ON=1
 ALERT_HIGH_ON=0
@@ -26,6 +30,8 @@ ALERT_HIGH_ON=0
 ALERT_NODATA_MIN=20
 # Predictive low alert: warn when the glucose is on course to reach GLUCOSE_LOW within this many minutes (0 = off)
 ALERT_PREDICT_MIN=20
+# Warn once per sensor when this many hours of its wear time are left (0 = off; needs SENSOR_DAYS above 0)
+ALERT_SENSOR_HOURS=24
 # Repeat interval (minutes) and hysteresis (in the selected unit)
 ALERT_REPEAT_MIN=15
 ALERT_HYST=5
@@ -35,6 +41,9 @@ STALE_MIN=10
 
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
+
+# One-click notes in Tools, separated by ';' (up to 6, 30 characters each). Unset = Meal;Insulin;Exercise (translated), empty = none
+# NOTE_PRESETS=Meal;Insulin;Exercise
 
 # Sensor wear time in days, for the 'Sensor: day N of M' line (0 hides it; Libre 3 Plus = 15)
 SENSOR_DAYS=14

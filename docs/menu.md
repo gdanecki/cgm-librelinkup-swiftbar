@@ -4,7 +4,7 @@
 
 ![The menu bar item and its dropdown](images/menu.png)
 
-Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Reports](#reports) · [Export](#export) · [Notes](#notes) · [Menu bar as an image](#menu-bar-as-an-image)
+Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Reports](#reports) · [Export](#export) · [Notes](#notes) · [Several people](#several-people-on-one-account) · [Menu bar as an image](#menu-bar-as-an-image)
 
 ```
 148 →                                           <- menu bar
@@ -35,11 +35,12 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
   Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
+  Note: Meal                                    <- one click saves "Meal"; also Insulin, Exercise (NOTE_PRESETS)
   Report: last 7 days                           <- HTML report from the log, opens in the browser
   Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
-  About / documentation (v1.7.0)
+  About / documentation (v1.8.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -147,6 +148,20 @@ for what the sensor cannot know: a meal, a dose, exercise, a sick day. Commas ar
 dropped and the text is cut at 200 characters, so the file stays one plain line per note. The entry appears only while logging is on.
 The report lists the notes of its period; the numbers beside each note are readings from the log, so they are shown
 only for readings that have an epoch (everything logged since version 1.6.0). A note is not a medical record and is never sent anywhere.
+
+One-click presets (`NOTE_PRESETS`, default *Meal;Insulin;Exercise* in your language) sit under the dialog entry and save their own text
+without asking; give your own list separated by `;` (at most 6 entries of up to 30 characters; entries containing quotes, `|`, `=`, `\`,
+`<`, `>`, `$` or a backtick are ignored because they go into a quoted menu parameter), or set it empty to hide them.
+
+## Several people on one account
+
+A LibreLinkUp account can follow several people. By default the plugin shows the **first** connection, and when there is more
+than one the dropdown says so (`Patient: Anna K (1 of 2); set LLU_PATIENT to choose`, with the list below it). Set `LLU_PATIENT` to a
+number (`2`) or to part of the name (`jan`, case ignored; first and last name together also work) to choose. If the value matches nobody,
+or several people, the plugin shows an error with the list instead of falling back to another person. When the person changes,
+the cached last reading, change, sensor and alert state are dropped so nothing of the previous person appears. The CSV logs are **not** separated:
+to follow two people at once run two copies of the plugin (two files in the SwiftBar folder, the second one started with its own
+`CGM_HOME`, see [configuration](configuration.md)) or log only one of them.
 
 ## Sensor changes
 
