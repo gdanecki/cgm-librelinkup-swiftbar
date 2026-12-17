@@ -83,7 +83,7 @@ test_documentation_links_resolve() {
   local res; res=$(cd "$ROOT" && python3 - <<'PY'
 import re, os
 bad = []
-for f in ['README.md', 'CHANGELOG.md'] + ['docs/' + x for x in sorted(os.listdir('docs'))]:
+for f in ['README.md', 'CHANGELOG.md'] + ['docs/' + x for x in sorted(os.listdir('docs')) if x.endswith('.md')]:
     s = open(f).read(); base = os.path.dirname(f)
     for m in re.finditer(r'\]\(([^)#\s]*)(#[^)]*)?\)', s):
         t, anc = m.group(1), (m.group(2) or '')[1:]
@@ -99,6 +99,8 @@ for f in ['README.md', 'CHANGELOG.md'] + ['docs/' + x for x in sorted(os.listdir
 print('\n'.join(bad))
 PY
 )
+  local rc=$?
+  assert_eq "$rc" "0" "the link checker itself ran without crashing (a crash used to look like 'no broken links')"
   assert_eq "$res" "" "every relative link and anchor in README, CHANGELOG and docs/ exists"
 }
 
@@ -120,6 +122,16 @@ test_timestamp_parser_matches_date() {
   done
   assert_eq "$bad" "0" "malformed timestamps are rejected"
   assert_no_file /tmp/cgm-pwn9 "and nothing in them is evaluated"
+}
+
+test_documentation_images_exist_and_are_not_huge() {
+  local img n=0
+  for img in "$ROOT"/docs/images/*.png; do
+    n=$(( n + 1 ))
+    [ -s "$img" ] || fail "empty image $img"
+    assert_eq "$(( $(wc -c < "$img") < 600000 ? 1 : 0 ))" "1" "$(basename "$img") is under 600 KB"
+  done
+  assert_eq "$(( n >= 2 ? 1 : 0 ))" "1" "the documentation images are in docs/images ($n found)"
 }
 
 run_tests
