@@ -36,7 +36,7 @@ Tools
   Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
-  About / documentation (v1.5.0)
+  About / documentation (v1.5.1)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30

@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-17
+
+### Fixed
+- **A Mac without `jq`** showed the misleading "Invalid reading from the API". The plugin now checks for `jq` at start and says
+  plainly that it is missing (recent macOS versions include `/usr/bin/jq`, and the README requirement now says so).
+- **A missing `i18n/` folder** (e.g. the script copied without it) left the dropdown with blank labels and empty submenu
+  rows. The English texts are now built into the script, so the menu is always complete; for another language the plugin
+  adds a *Translations folder not found* warning.
+
+### Added
+- `tools/sync-en-lang.sh` keeps the built-in English texts in sync with `i18n/en.lang` (`--check` verifies it, for CI or a
+  pre-commit hook).
+
 ## [1.5.0] - 2026-12-16
 
 ### Added
@@ -145,7 +158,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.2.0...v1.3.0

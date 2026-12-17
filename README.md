@@ -43,7 +43,7 @@ GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
 |---|---|---|
 | macOS | Keychain (`security`), `shasum`, BSD `date` | |
 | [SwiftBar](https://github.com/swiftbar/SwiftBar) | runs the plugin | `brew install --cask swiftbar` |
-| `jq` | JSON parsing | `brew install jq` |
+| `jq` | JSON parsing | built into recent macOS (`/usr/bin/jq`); otherwise `brew install jq` |
 | `curl` | HTTP requests | built into macOS |
 | LibreLinkUp account | data source | see below |
 
@@ -59,7 +59,7 @@ The plugin signs in as a **follower** in LibreLinkUp, not as the sensor owner:
 ## Quick start
 
 ```bash
-brew install --cask swiftbar && brew install jq            # once
+brew install --cask swiftbar                                 # once; also `brew install jq` if `jq --version` fails
 git clone git@github.com:gdanecki/cgm-librelinkup-swiftbar.git
 cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # asks for the e-mail and the password

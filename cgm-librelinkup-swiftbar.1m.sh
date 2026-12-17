@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.5.0</xbar.version>
+# <xbar.version>v1.5.1</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -14,7 +14,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.5.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.5.1"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -247,23 +247,162 @@ if [ -z "$LANG_CODE" ]; then
   fi
 fi
 # The code ends up in a file path: letters only, and the matching file must exist; otherwise English.
-[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -f "$I18N_DIR/$LANG_CODE.lang" ]] || { [ -n "$LANG_USER" ] && cfg_warn invalid LANG_CODE "$LANG_USER" en; LANG_CODE="en"; }
+want_lang=$LANG_CODE
+[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$LANG_CODE.lang" ]] \
+  || { [ -n "$LANG_USER" ] && [ -n "$I18N_DIR" ] && cfg_warn invalid LANG_CODE "$LANG_USER" en; LANG_CODE="en"; }
+# No i18n folder at all (a copied script, a broken install): English is built in, but someone who wants another
+# language should be told why they do not get it.
+[ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
 
-# load_lang FILE: reads T_KEY="value" lines. The file is PARSED, never executed (no source/eval),
+# The English texts are built into the script (generated from i18n/en.lang by tools/sync-en-lang.sh, never edit the
+# block by hand), so the menu is complete even when the i18n/ folder is missing. Other languages come from files.
+# BEGIN EMBEDDED en.lang
+read -r -d '' EN_LANG <<'__EN_LANG__'
+# English strings. Placeholders: {n} number, {h} hours, {m} minutes.
+T_NO_DATA="No data / login error / no connection"
+T_BAD_READING="Invalid reading from the API"
+T_MEASURED="Measured"
+T_AGE_UNKNOWN="age unknown"
+T_JUST_NOW="just now"
+T_AGO_MIN="{n} min ago"
+T_AGO_HM="{h} h {m} min ago"
+T_OFFLINE="offline"
+T_OFFLINE_MSG="⚠️ No fresh reading from LibreLinkUp, showing the last known one"
+T_STALE_MSG="⚠️ Data may be outdated"
+T_ALERT_LOW_TITLE="Low glucose"
+T_ALERT_HIGH_TITLE="High glucose"
+T_ALERT_NODATA_TITLE="No glucose data"
+T_ALERT_NODATA_MSG="No fresh reading for {n} min"
+T_ALERT_MSG="{v} {u} {a}"
+T_NO_EMAIL="Set LLU_EMAIL in ~/.cgm-librelinkup-swiftbar/config"
+T_ERR_NOPASS="Password not found in the macOS Keychain (service: librelinkup)"
+T_ERR_REJECTED="Sign-in rejected by the server (HTTP {c}): check e-mail, password and region"
+T_ERR_TERMS="Accept the new terms of use / privacy policy in the LibreLinkUp app"
+T_ERR_NETWORK="Cannot reach the LibreLinkUp server"
+T_ERR_RATELIMIT="Too many requests (HTTP 429), try again later"
+T_ERR_SERVER="LibreLinkUp server error (HTTP {c})"
+T_ERR_NOCONN="The account follows nobody: accept the invitation in LibreLinkUp"
+T_ERR_UNKNOWN="Unexpected server response (HTTP {c})"
+T_ERR_RETRY="(next attempt in {n} min)"
+T_CFG_UNKNOWN="Config: unknown setting {k} (ignored)"
+T_CFG_LINE="Config: line {n} is not KEY=value (ignored)"
+T_CFG_INVALID="Config: invalid value of {k} ('{v}'), using default {d}"
+T_CFG_ADJUSTED="Config: {k}={v} is below STALE_MIN, raised to {d}"
+T_CFG_RANGE="Config: GLUCOSE_LOW ({l}) should be lower than GLUCOSE_HIGH ({h})"
+T_CFG_TITLE="Configuration warnings ({n})"
+T_TOOLS="Tools"
+T_TOOL_CONFIG="Open configuration"
+T_TOOL_LOGS="Open log folder"
+T_TOOL_RELOGIN="Forget session and sign in again"
+T_TOOL_REFRESH="Refresh now"
+T_TOOL_ABOUT="About / documentation"
+T_DELTA="Change: {d} {u} in {n} min"
+T_STATS_TITLE="Last 24 h"
+T_STATS_COUNT="Readings: {n}"
+T_STATS_MINMAX="Min / max: {a} / {b} {u}"
+T_STATS_AVG="Average: {a} {u}"
+T_STATS_TIR="In range ({lo}–{hi} {u}): {r}%"
+T_STATS_OUT="Below: {b}%   Above: {a}%"
+T_GMI_TITLE="GMI (est. A1C): {g}% ({d} d)"
+T_GMI_NONE="GMI (est. A1C): not enough data"
+T_GMI_ROW="{d} days: {g}% (mean {m} {u}, data {c}%)"
+T_GMI_LOW="{d} days: not enough data ({c}% coverage)"
+T_GMI_NOTE="Estimate, not a lab result. Needs 70%+ data coverage"
+T_SENSOR="Sensor: day {n} of {t}, {l} left"
+T_SENSOR_EXPIRED="Sensor: past its wear time by {l}"
+T_SENSOR_WARMUP="Sensor: warming up, {n} min left"
+T_SPAN_DH="{d} d {h} h"
+T_SPAN_HM="{h} h {m} min"
+T_SPAN_M="{m} min"
+T_STATS_TITLE_PART="Last 24 h ({h} h of data)"
+T_STATS_VAR="Variability: SD {s} {u}, CV {c}%"
+T_STATS_LOWS="Below {lo}: {n}x, {m} min in total, lowest {v} {u}"
+T_REP_TITLE="Glucose report"
+T_REP_PERIOD="Last {n} days"
+T_REP_GENERATED="generated {t} from the local log files; nothing is sent anywhere"
+T_REP_NODATA="No readings in the log for the last {n} days."
+T_REP_NOLOG="Logging is off or the log folder does not exist, so there is nothing to report."
+T_REP_SUMMARY="Summary"
+T_REP_READINGS="Readings"
+T_REP_COVERAGE="Data coverage"
+T_REP_MEAN="Mean glucose"
+T_REP_GMI="GMI (est. A1C)"
+T_REP_NA="n/a (needs 70% coverage)"
+T_REP_SD="Standard deviation"
+T_REP_CV="Variability (CV)"
+T_REP_MINMAX="Lowest / highest"
+T_REP_TIR="Time in ranges"
+T_REP_R_VLOW="Very low (below {x} {u})"
+T_REP_R_LOW="Low ({x}-{lo} {u})"
+T_REP_R_IN="In range ({lo}-{hi} {u})"
+T_REP_R_HIGH="High ({hi}-{x} {u})"
+T_REP_R_VHIGH="Very high (above {x} {u})"
+T_REP_PROFILE="Daily profile"
+T_REP_PROFILE_NOTE="Every reading of the period grouped by hour of the day: median (line), 25-75% (darker band) and 5-95% (lighter band). The green area is your target range. Hours with fewer than 3 readings are left out."
+T_REP_DAYS="Day by day"
+T_REP_COL_DATE="Date"
+T_REP_COL_N="Readings"
+T_REP_COL_MEAN="Mean"
+T_REP_COL_RANGE="Min - max"
+T_REP_COL_TIR="In range"
+T_REP_COL_LOW="Below"
+T_REP_LOWS="Low episodes (below {lo} {u})"
+T_REP_LOWS_NONE="No low episodes in this period."
+T_REP_COL_START="Start"
+T_REP_COL_DUR="Minutes"
+T_REP_COL_LOWEST="Lowest"
+T_REP_RATES="Fastest changes (about 15 minutes)"
+T_REP_RISE="Fastest rise: +{d} {u} ending {t}"
+T_REP_FALL="Fastest fall: -{d} {u} ending {t}"
+T_REP_DISCLAIMER="An overview computed from CGM readings; it is not a medical device or medical advice. Discuss patterns with your diabetes care team."
+T_TOOL_REPORT="Report: last {n} days"
+T_REP_NA_SHORT="n/a"
+T_REP_CMP="Compared with the previous {n} days"
+T_REP_CMP_PREV="Previous {n} days"
+T_REP_CMP_CUR="Last {n} days"
+T_REP_CMP_DELTA="Change"
+T_REP_CMP_TIR="Time in range"
+T_REP_CMP_BELOW="Time below range"
+T_REP_CMP_ABOVE="Time above range"
+T_REP_CMP_LOWS="Low episodes"
+T_REP_CMP_LOWMIN="Minutes below range"
+T_REP_CMP_LOWDATA="The previous period has only {c}% data coverage, so this comparison is rough."
+T_SNOOZE_ACTIVE="Alerts snoozed until {t} (below {x} {u} still alerts)"
+T_TOOL_SNOOZE_30="Snooze alerts for 30 min"
+T_TOOL_SNOOZE_120="Snooze alerts for 2 hours"
+T_TOOL_SNOOZE_MORNING="Snooze alerts until 07:00"
+T_TOOL_UNSNOOZE="Resume alerts"
+T_TOOL_EXPORT_30="Export CSV: last 30 days"
+T_TOOL_EXPORT_ALL="Export CSV: all data"
+T_EXPORT_NOLOG="Logging is off or the log folder does not exist, so there is nothing to export."
+T_ALERT_PREDICT_TITLE="Glucose falling"
+T_ALERT_PREDICT_MSG="{v} {u} {a}: below {lo} {u} in about {m} min"
+T_ERR_NOJQ="jq is not installed: run 'brew install jq' (newer macOS versions include it in /usr/bin)"
+T_CFG_I18N="Translations folder (i18n/) not found, showing English. Run install.sh, or copy i18n/ to ~/.cgm-librelinkup-swiftbar/"
+__EN_LANG__
+# END EMBEDDED en.lang
+
+# load_lang_text TEXT: reads T_KEY="value" lines. The text is PARSED, never executed (no source/eval),
 # so a third-party translation file cannot run code; $(...) and `...` in values stay plain text.
 # The "|" character is removed because in a menu line SwiftBar would treat it as the start of parameters (e.g. shell=).
-load_lang() {
+load_lang_text() {
   local line k v re='^(T_[A-Z0-9_]+)=(.*)$'
-  [ -r "$1" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}
     [[ $line =~ $re ]] || continue
     k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
     case $v in \"*\"|\'*\') v=${v:1:${#v}-2} ;; esac
     printf -v "$k" %s "${v//|/}"
-  done < "$1"
+  done <<<"$1"
 }
-load_lang "$I18N_DIR/en.lang"                    # defaults for missing keys
+# load_lang FILE: the same for a translation file (missing file = nothing to load).
+load_lang() {
+  local txt=""
+  [ -r "$1" ] || return 0
+  IFS= read -r -d '' txt < "$1"
+  load_lang_text "$txt"
+}
+load_lang_text "$EN_LANG"                        # built-in English: defaults for every key
 [ "$LANG_CODE" = "en" ] || load_lang "$I18N_DIR/$LANG_CODE.lang"
 
 # tr TEXT KEY=VALUE...  - substitutes {key} placeholders with values (no eval).
@@ -292,6 +431,7 @@ print_footer() {
     for i in "${!WK[@]}"; do
       case ${WK[$i]} in
         unknown)  t=$(tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}") ;;
+        i18n)     t=$(tr_ "$T_CFG_I18N" "k=${WKEY[$i]}") ;;
         line)     t=$(tr_ "$T_CFG_LINE" "n=${WKEY[$i]}") ;;
         adjusted) t=$(tr_ "$T_CFG_ADJUSTED" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
         range)    t=$(tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}") ;;
@@ -931,6 +1071,11 @@ snooze_cmd() {
   exit 1
 }
 if [ "${1:-}" = --snooze ]; then snooze_cmd "${2:-}"; fi
+
+# jq does all the JSON work; without it nothing else can succeed, so say so plainly.
+if ! command -v jq >/dev/null 2>&1; then
+  echo "🩸 ?"; echo "---"; echo "$T_ERR_NOJQ"; print_footer; exit 0
+fi
 
 if [ -z "$EMAIL" ]; then
   echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
