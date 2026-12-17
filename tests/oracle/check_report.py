@@ -3,22 +3,34 @@
 usage: check_report.py LOGDIR REPORT.html DAYS   -> prints one line per check, 'OK ...' or 'BAD ...'."""
 import sys, glob, csv, re, math, datetime as dt
 
-logdir, html, DAYS = sys.argv[1], sys.argv[2], int(sys.argv[3])
-now = dt.datetime.now()
+logdir, html, DAYS, NOW = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+# Windows are cut like the plugin does: by the UTC epoch when a row has one, otherwise by local date and time
+# (compared at minute precision against the window start).
+now = dt.datetime.fromtimestamp(NOW)
 t0 = (now - dt.timedelta(days=DAYS)).replace(second=0, microsecond=0)
 t1 = (now - dt.timedelta(days=2 * DAYS)).replace(second=0, microsecond=0)
+e0, e1 = NOW - DAYS * 86400, NOW - 2 * DAYS * 86400
 seen, allrows = set(), []
 for f in glob.glob(logdir + "/*.log"):
     for r in csv.DictReader(open(f)):
         t = dt.datetime.strptime(r["date"] + " " + r["time"], "%Y-%m-%d %H:%M")
-        if t in seen:
+        ep = r.get("epoch") or ""
+        ident = ("e", int(ep)) if ep.isdigit() and len(ep) >= 9 else ("k", t)
+        if ident in seen:
             continue
-        seen.add(t)
-        allrows.append((t, int(r["value_mg_dl"])))
-allrows.sort()
+        seen.add(ident)
+        allrows.append((t, int(r["value_mg_dl"]), int(ep) if ident[0] == "e" else None))
+allrows.sort(key=lambda r: (r[0], r[2] or 0))
 LO, HI = 70, 180
 
+def in_period(row, lo_epoch, lo_text, hi_epoch=None, hi_text=None):
+    t, _, ep = row
+    if ep is not None:
+        return ep >= lo_epoch and (hi_epoch is None or ep < hi_epoch)
+    return t >= lo_text and (hi_text is None or t < hi_text)
+
 def stats(rows):
+    rows = [(r[0], r[1]) for r in rows]
     v = [x for _, x in rows]
     n = len(v)
     mean = sum(v) / n
@@ -50,8 +62,8 @@ def stats(rows):
                 lows=len(eps), lowmin=sum(e[1] - e[0] + 1 for e in eps),
                 episodes=[(e[3].strftime("%Y-%m-%d %H:%M"), e[1] - e[0] + 1, e[2]) for e in eps])
 
-cur = stats([r for r in allrows if r[0] >= t0])
-prev = stats([r for r in allrows if t1 <= r[0] < t0])
+cur = stats([r for r in allrows if in_period(r, e0, t0)])
+prev = stats([r for r in allrows if in_period(r, e1, t1, e0, t0)])
 s = open(html).read()
 text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", "", s, flags=re.S)))
 bad = 0
@@ -104,9 +116,9 @@ xx = lambda h: left + pw * (h + 0.5) / 24
 def nearest_rank(l, p):
     l = sorted(l); k = max(1, math.ceil(p * len(l) / 100 - 1e-9)); return l[k - 1]
 hod = {}
-for t, x in allrows:
-    if t >= t0:
-        hod.setdefault(t.hour, []).append(x)
+for row in allrows:
+    if in_period(row, e0, t0):
+        hod.setdefault(row[0].hour, []).append(row[1])
 med = sorted((xx(h), yy(nearest_rank(l, 50))) for h, l in hod.items() if len(l) >= 3)
 pl = re.findall(r'<polyline points="([^"]+)" fill="none" stroke="#1b4f9c"', s)
 got = sorted(tuple(map(float, p.split(","))) for seg in pl for p in seg.split())

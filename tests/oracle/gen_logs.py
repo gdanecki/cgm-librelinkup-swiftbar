@@ -26,9 +26,12 @@ for day in range(0, 34):
 os.makedirs(logdir, exist_ok=True)
 for name, rows in by.items():
     rows.sort()
+    age = (now - rows[0][0]).days
+    legacy = age >= 21                  # the oldest files are in the old format without the epoch column (both must work)
     with open(os.path.join(logdir, name + ".log"), "w") as f:
-        f.write("date,time,value_mg_dl,trend\n")
+        f.write("date,time,value_mg_dl,trend\n" if legacy else "date,time,value_mg_dl,trend,epoch\n")
         for i, (t, v) in enumerate(rows):
-            f.write(f"{t:%Y-%m-%d},{t:%H:%M},{v},3\n")
+            row = f"{t:%Y-%m-%d},{t:%H:%M},{v},3" + ("" if legacy else f",{int(t.timestamp())}")
+            f.write(row + "\n")
             if i % 97 == 0:
-                f.write(f"{t:%Y-%m-%d},{t:%H:%M},{v},3\n")   # duplicate rows, as an old race could leave
+                f.write(row + "\n")   # duplicate rows, as an old race could leave

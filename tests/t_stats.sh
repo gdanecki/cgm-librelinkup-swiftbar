@@ -3,12 +3,19 @@
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 NOW0=$(date +%s)
-# put_row EPOCH VALUE: appends a log row to the daily file of that epoch's local date
+# put_row EPOCH VALUE: appends a log row (with the epoch column) to the daily file of that epoch's local date
 put_row() {
   local f; f="$BASE/log/$(date -r "$1" +%d-%m-%Y).log"
   mkdir -p "$BASE/log"
-  [ -s "$f" ] || echo "date,time,value_mg_dl,trend" > "$f"
-  echo "$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2,3" >> "$f"
+  [ -s "$f" ] || echo "date,time,value_mg_dl,trend,epoch" > "$f"
+  echo "$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2,3,$1" >> "$f"
+}
+# put_legacy EPOCH VALUE: the same row in the old format, without the epoch (files written before version 1.6)
+put_legacy() {
+  local f; f="$BASE/log/$(date -r "$1" +%d-%m-%Y).log"
+  mkdir -p "$BASE/log"
+  [ -s "$f" ] || echo "date,time,value_mg_dl,trend,epoch" > "$f"
+  echo "$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2,3," >> "$f"
 }
 
 test_last_24h_numbers() {
@@ -17,7 +24,7 @@ test_last_24h_numbers() {
   local i v vals=()
   for (( i = 0; i < 17; i++ )); do
     v=$(( 100 + (i * 13) % 90 )); (( i >= 5 && i <= 7 )) && v=60
-    vals+=("$v"); put_row $(( NOW0 - (17 - i) * 600 )) "$v"
+    vals+=("$v"); if (( i % 2 )); then put_row $(( NOW0 - (17 - i) * 600 )) "$v"; else put_legacy $(( NOW0 - (17 - i) * 600 )) "$v"; fi
   done
   vals+=(140)
   local exp; exp=$(printf '%s\n' "${vals[@]}" | awk '{ n++; s += $1; q += $1 * $1; if (min == "" || $1 < min) min = $1; if ($1 > max) max = $1
@@ -65,35 +72,86 @@ fill_days() {   # fill_days DAYS VALUE: one reading per hour for the last DAYS d
   local h
   for (( h = 1; h <= $1 * 24; h++ )); do put_row $(( NOW0 - h * 3600 )) "$2"; done
 }
+# gmi_show: the first run starts the background computation; wait for it, then show the result
+gmi_show() {
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0 >/dev/null
+  wait_for "$C/gmi" || return 1
+  sleep 0.2
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0
+}
 
 test_gmi_with_enough_data() {
   fill_days 15 150
-  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0)
+  local out; out=$(gmi_show)
   # 3.31 + 0.02392 * 150 = 6.898
   assert_contains "$out" "GMI (est. A1C): 6.9% (14 d)" "header shows the first reliable window"
-  assert_match "$out" '--14 days: 6\.9% \(mean 150 mg/dL, data 9[0-9]%|100%\)' "14 day row with the mean and coverage"
+  assert_match "$out" '--14 days: 6\.9% \(mean 150 mg/dL, data (9[0-9]|100)%\)' "14 day row with the mean and coverage"
   assert_contains "$out" "--30 days: not enough data (" "30 days: only half the window has data"
   assert_contains "$out" "href=https://diabetes.org/about-diabetes/a1c" "the note opens the ADA page"
-  assert_file "$C/gmi" "cached"
+}
+
+test_gmi_is_computed_in_the_background() {
+  fill_days 15 150
+  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0)
+  assert_contains "$out" "GMI (est. A1C): calculating…" "the first refresh does not wait for the result"
+  assert_file "$C/gmi.lock" "…it starts a job (a lock marks it)"
+  wait_for "$C/gmi"; sleep 0.3
+  assert_no_file "$C/gmi.lock" "the lock is released when the job is done"
+}
+
+test_gmi_lock_prevents_a_second_job_and_stale_locks_expire() {
+  fill_days 15 150
+  : > "$C/gmi.lock"
+  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0)
+  sleep 1.5
+  assert_no_file "$C/gmi" "with a fresh lock no second job is started"
+  assert_contains "$out" "calculating" "…and the menu says it is calculating"
+  touch -t 202001010000 "$C/gmi.lock"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0 >/dev/null
+  assert_no_file "$C/gmi.lock" "a lock older than 5 minutes (a dead job) is removed"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0 >/dev/null
+  wait_for "$C/gmi" || true
+  assert_file "$C/gmi" "and the next refresh starts the job again"
 }
 
 test_gmi_needs_70_percent_coverage() {
   fill_days 7 150
-  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0)
+  local out; out=$(gmi_show)
   assert_contains "$out" "GMI (est. A1C): not enough data" "a week is not enough"
   assert_match "$out" '--14 days: not enough data \(5[0-9]% coverage\)' "coverage is reported"
 }
 
-test_gmi_is_cached_for_an_hour() {
+test_gmi_is_cached_for_an_hour_and_refreshed_in_the_background() {
   fill_days 15 150
-  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0 >/dev/null
+  gmi_show >/dev/null
   local m1; m1=$(stat -f %m "$C/gmi")
   sleep 1
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$((NOW0 + 600)) >/dev/null
+  sleep 0.5
   assert_eq "$(stat -f %m "$C/gmi")" "$m1" "not recomputed after 10 minutes"
-  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$((NOW0 + 3700)) >/dev/null
-  assert_match "$(cat "$C/gmi" | head -1)" "^$((NOW0 + 3700))$" "recomputed after an hour"
+  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$((NOW0 + 3700)))
+  assert_contains "$out" "GMI (est. A1C): 6.9% (14 d)" "after an hour the old result is still shown while the new one is computed"
+  sleep 2
+  assert_eq "$(head -1 "$C/gmi")" "$((NOW0 + 3700))" "…and the cache is refreshed by the background job"
   assert_not_contains "$(plug LOG_ENABLED=1 GMI_ENABLED=0 NOW_FIX=$NOW0)" "GMI (est" "GMI_ENABLED=0"
+}
+
+test_gmi_uses_the_epoch_and_legacy_rows_together() {
+  local h
+  for (( h = 1; h <= 15 * 24; h++ )); do
+    if (( h % 2 )); then put_row $(( NOW0 - h * 3600 )) 150; else put_legacy $(( NOW0 - h * 3600 )) 150; fi
+  done
+  assert_contains "$(gmi_show)" "GMI (est. A1C): 6.9% (14 d)" "a log with old and new rows mixed gives the same answer"
+}
+
+# The epoch of a row beats its local date and time (they can be ambiguous when the clocks go back).
+test_epoch_beats_local_time_in_the_window() {
+  put_row $(( NOW0 - 600 )) 100
+  # local text says "just now", but the epoch says 30 hours ago: outside the 24 h window
+  echo "$(date -r $((NOW0 - 60)) '+%Y-%m-%d,%H:%M'),300,3,$((NOW0 - 30 * 3600))" >> "$BASE/log/$(date -r $((NOW0 - 600)) +%d-%m-%Y).log"
+  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 NOW_FIX=$NOW0)
+  assert_contains "$out" "--Readings: 2" "the row whose epoch is 30 hours old is not counted"
+  assert_contains "$out" "--Min / max: 100 / 120" "so its 300 is not in the maximum"
 }
 
 run_tests

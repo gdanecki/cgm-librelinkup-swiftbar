@@ -38,7 +38,7 @@ Tools
   Report: last 14 days
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Refresh now
-  About / documentation (v1.5.1)
+  About / documentation (v1.6.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -81,7 +81,9 @@ It is computed from the CSV log for the last **14, 30 and 90 days**:
 - **Coverage** is the share of hours in the window that have any data. A value is shown only at **70% coverage or
   more** (the international consensus asks for at least 14 days with 70% of the time covered); otherwise the row says
   *not enough data* with the coverage. The header of the submenu shows the first reliable window.
-- The result is cached in `cache/gmi` and recomputed at most once an hour, so it costs nothing on most refreshes.
+- The result is cached in `cache/gmi` and recomputed at most once an hour **in a background job** (a lock keeps it to one),
+  so even a year of logs never delays a refresh: the menu keeps showing the previous result while the new one is computed.
+  Right after installing, the header says *calculating…* for a moment.
   It needs logging (`LOG_ENABLED=1`) and a long enough log history; right after installing it will say "not enough
   data" for two weeks.
 
@@ -116,6 +118,7 @@ anywhere; it is computed locally in a fraction of a second. It contains:
   the previous period has data; with less than 70% coverage there, a note says the comparison is rough.
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Low episodes** (the last 25): start, minutes and lowest value.
+- **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day.
 - **Fastest rise and fall** over about 15 minutes.
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
@@ -128,8 +131,14 @@ the patterns through with your diabetes care team.
 
 *Tools → Export CSV: last 30 days / all data* (or `--export [DAYS|all]`) writes the log as one tidy CSV to
 `~/.cgm-librelinkup-swiftbar/export/glucose-30d.csv` / `glucose-all.csv` (mode `600`) and reveals it in Finder. Rows are sorted,
-duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the trend code, and an extra
-`glucose_mmol_l` column when mmol/L is your display unit. Handy for a spreadsheet or for sharing with your doctor.
+duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the trend code and the UTC `epoch`, and an extra
+`glucose_mmol_l` column (after the epoch) when mmol/L is your display unit. Handy for a spreadsheet or for sharing with your doctor.
+
+## Sensor changes
+
+When the API reports a new sensor (a new activation time) and logging is on, the plugin adds a line to `events.csv` in the log
+folder (`epoch,date,time,event`, event `sensor_start`, the time being the sensor's own activation time). Only changes the plugin has
+seen are recorded, starting with the sensor that is active when you install it. The report lists the sensors started in its period.
 
 ## Menu bar as an image
 

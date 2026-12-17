@@ -40,7 +40,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
-| `ALERT_PREDICT_MIN` | `20` | predictive low alert: warn when the glucose is on course to reach the low threshold within this many minutes (0 = off) |
+| `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
@@ -119,15 +119,21 @@ script (`tools/sync-en-lang.sh --check` verifies it, handy for CI or a pre-commi
 Every fresh reading is appended to a daily CSV file `dd-mm-yyyy.log`, e.g. `16-12-2026.log` (created automatically **outside** the SwiftBar plugin folder, so writes do not disturb SwiftBar):
 
 ```csv
-date,time,value_mg_dl,trend
-2026-12-16,08:52,142,4
-2026-12-16,09:07,138,
+date,time,value_mg_dl,trend,epoch
+2026-12-16,08:52,142,4,1797407520
+2026-12-16,09:07,138,,1797408420
 ```
 
 `trend` is the sensor's trend code (the API's `TrendArrow`): `1` falling fast (`↓`), `2` falling (`↘`), `3` steady (`→`),
 `4` rising (`↗`), `5` rising fast (`↑`). It is empty when unknown, e.g. for points filled in from the server history.
-Files written by versions before 1.4 have no `trend` column; they are upgraded in place the first time a new reading
-is appended (old rows get an empty trend). Statistics, GMI and reports only read the first three columns.
+`epoch` is the UTC time of the measurement in seconds. The local `date` and `time` are for humans, but they are ambiguous
+once a year (when the clocks go back, 02:30 happens twice) and change meaning when you travel; the epoch identifies every
+reading unambiguously. Statistics, GMI, reports and the export use it to drop duplicates and to cut time windows, and fall
+back to date and time only for old rows that have no epoch.
+
+Older files are upgraded in place the first time a new reading is appended: a file from before version 1.4 (no `trend`
+and no `epoch`) and one from 1.4-1.5 (no `epoch`) get the missing columns, with empty fields in the old rows. Old and
+new files can sit side by side in the log folder; nothing is lost and nothing has to be converted by hand.
 
 `date` and `time` are the local time of the measurement (not of the refresh), so the same reading is never
 written twice. The "last known" reading shown while offline is not logged. The files are mode `600`; it is health data.
@@ -154,6 +160,7 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 | Low | fresh reading `< GLUCOSE_LOW` | reading `>= GLUCOSE_LOW + ALERT_HYST` |
 | High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
 | Falling (predictive) | the glucose is above `GLUCOSE_LOW` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
+| Rising (predictive) | `ALERT_HIGH_ON` is on, the glucose is below `GLUCOSE_HIGH` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 
 **Predictive low alert ("Glucose falling").** The plain low alert fires only after the threshold is crossed; this one warns
@@ -165,6 +172,11 @@ Libre arrow boundary) and a clearly linear trend (r² ≥ 0.5). It uses the same
 snooze (it is not urgent: a reading below 54 mg/dL is handled by the normal low alert) and is skipped when low alerts
 are off or the value is already below the threshold. `ALERT_PREDICT_MIN=0` turns it off. It extrapolates a trend; it
 cannot know about food, insulin or exercise, so treat it as a heads-up, not a forecast.
+
+**Predictive high alert ("Glucose rising").** The mirror image, e.g. *142 mg/dL ↑: above 180 mg/dL in about 19 min*: the sensor
+says rising (`↗` or `↑`) and the same straight-line fit (at least 1 mg/dL per minute, r² ≥ 0.5) reaches `GLUCOSE_HIGH` within
+`ALERT_PREDICT_MIN` minutes. It exists only while the high alert is on (`ALERT_HIGH_ON=1`, off by default), follows the
+snooze and the repeat interval, has its own cooldown, and is skipped when the value is already above the threshold.
 
 **Thresholds from the Libre app.** Unless `GLUCOSE_LOW` / `GLUCOSE_HIGH` are set in your config, the plugin uses the target
 range you set in the Libre app. The API reports it (`targetLow` / `targetHigh`), the plugin remembers it in `cache/targets`

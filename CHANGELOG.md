@@ -7,7 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-17
+
 ### Added
+- **Predictive high alert** ("Glucose rising"): the mirror image of the falling warning, e.g. *142 mg/dL ↑: above 180 mg/dL in about
+  19 min*. It needs the sensor's rising arrow and the same straight-line fit, exists only while `ALERT_HIGH_ON` is on, follows the
+  snooze, and shares `ALERT_PREDICT_MIN` (`0` switches both predictive alerts off).
+- **Sensor changes in the report**: when the API reports a new sensor and logging is on, the plugin records it in `events.csv`
+  next to the logs, and the report lists the sensors started in its period.
+- **UTC epoch column in the logs** (`date,time,value_mg_dl,trend,epoch`, and in the export). Statistics, GMI, reports and the
+  export identify readings and cut time windows by the epoch, so an hour that happens twice when the clocks go back is no longer
+  lost as a "duplicate", and a change of time zone does not confuse the windows. Files from before (3 or 4 columns) are upgraded in
+  place; rows without an epoch still work through date and time. The export has an `epoch` column (before the mmol/L one).
+- **Parallel test runner**: `tests/run.sh` runs four files at a time (`-j N` / `CGM_TEST_JOBS`), about 65 seconds instead of two
+  minutes; the predictive-alert tests moved to their own file `tests/t_predict.sh`. About 450 checks now.
 - **ShellCheck** in CI (`-S warning`, a separate job) and `.shellcheckrc`; all scripts are clean at that level. Along the way a few unused
   variables were removed and one `echo "$(...)"` simplified (no behaviour change).
 - **Screenshots** in the README and `docs/menu.md` (the dropdown and the top of the HTML report), generated from synthetic data by
@@ -17,6 +30,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   alerts (snooze, predictive, parallel runs), the log, statistics, reports and export (cross-checked with an independent
   Python calculation), the installer, and repository consistency (versions, translations, docs links). GitHub Actions runs it
   on every push and pull request.
+
+### Changed
+- **GMI is computed in a background job** (with a lock) instead of during a refresh. With a year of logs the hourly recomputation
+  took about 1.8 s and delayed the menu bar once an hour; now the menu keeps showing the previous result, and the first run shows
+  *calculating…* for a moment.
+
+### Fixed
+- The report rounded the mean and the standard deviation twice (to one decimal, then to an integer), so 32.52 was shown as 32; found
+  by the independent Python check. They are now rounded once.
 
 ## [1.5.1] - 2026-12-17
 
@@ -169,7 +191,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.3.0...v1.4.0

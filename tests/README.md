@@ -4,7 +4,8 @@ A black-box test-suite for the plugin, written in plain bash (no frameworks), ru
 exactly like SwiftBar runs the plugin.
 
 ```bash
-tests/run.sh                      # everything (about two minutes)
+tests/run.sh                      # everything, four files at a time (about a minute)
+tests/run.sh -j 1                 # one file at a time (about two minutes; or CGM_TEST_JOBS=N)
 tests/run.sh alerts login         # only tests/t_alerts.sh and tests/t_login.sh
 CGM_TEST_ONLY=snooze tests/run.sh alerts     # only tests whose name contains "snooze"
 CGM_PLUGIN=/path/to/other.sh tests/run.sh    # test another copy of the script (handy for mutation checks)
@@ -35,8 +36,9 @@ Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for
 | `t_basic.sh` | menu bar line, colours, stale / offline / error screens, languages, units, injection through API text, missing `jq` / `i18n` |
 | `t_config.sh` | config file, environment overrides, validation and warnings, thresholds from the Libre app |
 | `t_login.sh` | token renewal, back-off, region redirect, client version, secrets kept out of arguments |
-| `t_alerts.sh` | low / high / no-data alerts, cooldown, hysteresis, fallbacks, snooze, the predictive alert, parallel runs |
-| `t_log.sh` | CSV rows, the trend column, upgrading old files, de-duplication, gap filling |
+| `t_alerts.sh` | low / high / no-data alerts, cooldown, hysteresis, fallbacks, snooze, parallel runs |
+| `t_predict.sh` | the predictive alerts (falling before the low threshold, rising before the high one) with simulated minute-by-minute readings |
+| `t_log.sh` | CSV rows, the trend and epoch columns, upgrading old files, de-duplication, gap filling, sensor-change events |
 | `t_stats.sh` | "Last 24 h" and GMI against independently computed numbers |
 | `t_menu.sh` | the sensor line, the image mode, safety of menu actions |
 | `t_report.sh` | the HTML report and the CSV export |

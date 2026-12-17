@@ -12,15 +12,15 @@ test_a_row_is_logged_with_the_trend() {
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_VAL=133 FK_TREND=2 NOW_FIX=$T0 >/dev/null
   local f; f=$(ls "$BASE"/log/*.log)
   assert_match "$(basename "$f")" '^[0-9]{2}-[0-9]{2}-[0-9]{4}\.log$' "file name is dd-mm-yyyy.log"
-  assert_eq "$(head -1 "$f")" "date,time,value_mg_dl,trend" "header with the trend column"
-  assert_eq "$(sed -n 2p "$f")" "$(date -r $((T0 - 5)) '+%Y-%m-%d,%H:%M'),133,2" "date, local time, value and trend code"
+  assert_eq "$(head -1 "$f")" "date,time,value_mg_dl,trend,epoch" "header with the trend and epoch columns"
+  assert_eq "$(sed -n 2p "$f")" "$(date -r $((T0 - 5)) '+%Y-%m-%d,%H:%M'),133,2,$((T0 - 5))" "date, local time, value, trend code and UTC epoch"
   assert_eq "$(stat -f %Lp "$f")" "600" "the file is private"
   assert_eq "$(stat -f %Lp "$BASE/log")" "700" "and so is the folder"
 }
 
 test_unknown_trend_leaves_the_field_empty() {
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_TREND=9 NOW_FIX=$T0 >/dev/null
-  assert_match "$(allrows)" ',120,$' "trend column empty"
+  assert_match "$(allrows)" ',120,,[0-9]{10}$' "trend column empty, epoch present"
 }
 
 test_the_same_reading_is_logged_once() {
@@ -44,10 +44,20 @@ test_old_files_are_upgraded() {
   local f d; f="$BASE/log/$(date -r $((T0 - 5)) +%d-%m-%Y).log"; d=$(date -r $((T0 - 5)) +%Y-%m-%d)
   printf 'date,time,value_mg_dl\n%s,01:00,111\n%s,01:01,112\n' "$d" "$d" > "$f"
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_VAL=130 FK_TREND=2 NOW_FIX=$T0 >/dev/null
-  assert_eq "$(head -1 "$f")" "date,time,value_mg_dl,trend" "the header gets the trend column"
-  assert_eq "$(sed -n 2,3p "$f" | tr '\n' ' ')" "$d,01:00,111, $d,01:01,112, " "old rows get an empty trend"
-  assert_match "$(tail -1 "$f")" ',130,2$' "the new row has it"
+  assert_eq "$(head -1 "$f")" "date,time,value_mg_dl,trend,epoch" "a 3-column file gets the trend and epoch columns"
+  assert_eq "$(sed -n 2,3p "$f" | tr '\n' ' ')" "$d,01:00,111,, $d,01:01,112,, " "old rows get empty trend and epoch"
+  assert_match "$(tail -1 "$f")" ',130,2,[0-9]{10}$' "the new row has both"
   assert_eq "$(headers)" "1" "still one header"
+}
+
+test_four_column_files_are_upgraded_too() {
+  mkdir -p "$BASE/log"
+  local f d; f="$BASE/log/$(date -r $((T0 - 5)) +%d-%m-%Y).log"; d=$(date -r $((T0 - 5)) +%Y-%m-%d)
+  printf 'date,time,value_mg_dl,trend\n%s,01:00,111,3\n' "$d" > "$f"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_VAL=130 FK_TREND=2 NOW_FIX=$T0 >/dev/null
+  assert_eq "$(head -1 "$f")" "date,time,value_mg_dl,trend,epoch" "a 4-column file gets the epoch column"
+  assert_eq "$(sed -n 2p "$f")" "$d,01:00,111,3," "its row gets an empty epoch"
+  assert_match "$(tail -1 "$f")" ',130,2,[0-9]{10}$' "the new row has the epoch"
 }
 
 test_logging_off_creates_nothing() {
@@ -68,8 +78,8 @@ test_gap_filling_on_the_first_run() {
   assert_eq "$(headers)" "1" "one header"
   local times; times=$(allrows | cut -d, -f1,2)
   assert_eq "$times" "$(printf '%s\n' "$times" | sort)" "rows are in time order"
-  assert_match "$(allrows | head -1)" ',[0-9]+,$' "points from the history have an empty trend"
-  assert_match "$(allrows | tail -1)" ',120,3$' "the current reading comes last, with its trend"
+  assert_match "$(allrows | head -1)" ',[0-9]+,,[0-9]{10}$' "points from the history have an empty trend and an epoch"
+  assert_match "$(allrows | tail -1)" ',120,3,[0-9]{10}$' "the current reading comes last, with its trend"
   assert_eq "$(allrows | head -1 | cut -d, -f1,2)" "$(date -r $((T0 - 135 * 60 + 5)) '+%Y-%m-%d,%H:%M')" "the first point is 135 minutes back, in local time"
 }
 
@@ -96,6 +106,26 @@ test_gap_filling_can_be_switched_off() {
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$T0 >/dev/null
   assert_eq "$(graph_calls)" "0" "LOG_BACKFILL_MIN=0"
   assert_eq "$(rows)" "1" "only the reading itself"
+}
+
+# --- sensor changes are remembered next to the logs --------------------------------------------------
+test_sensor_changes_are_recorded() {
+  local f="$BASE/log/events.csv"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$T0 FK_SENSOR_AGE_MIN=100 >/dev/null
+  assert_eq "$(head -1 "$f")" "epoch,date,time,event" "events.csv has a header"
+  assert_eq "$(sed -n 2p "$f")" "$((T0 - 6000)),$(date -r $((T0 - 6000)) '+%Y-%m-%d,%H:%M'),sensor_start" "the first sensor, at its own activation time"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$((T0 + 60)) FK_SENSOR_AGE_MIN=101 >/dev/null
+  assert_eq "$(grep -c sensor_start "$f")" "1" "the same sensor is not recorded twice"
+  plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 NOW_FIX=$((T0 + 3600)) FK_SENSOR_AGE_MIN=30 >/dev/null
+  assert_eq "$(grep -c sensor_start "$f")" "2" "a new sensor adds a line"
+  assert_eq "$(tail -1 "$f" | cut -d, -f1)" "$((T0 + 3600 - 1800))" "…with its activation time"
+  assert_not_contains "$(ls "$BASE/log")" "events.csv.tmp" "no leftovers"
+  assert_eq "$(find "$BASE/log" -name '*.log' | wc -l | tr -d ' ')" "1" "the events file is not mistaken for a day log"
+}
+
+test_no_sensor_events_when_logging_is_off() {
+  plug LOG_ENABLED=0 NOW_FIX=$T0 FK_SENSOR_AGE_MIN=100 >/dev/null
+  assert_no_file "$BASE/log" "nothing is written"
 }
 
 run_tests

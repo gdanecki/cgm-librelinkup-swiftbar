@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.5.1</xbar.version>
+# <xbar.version>v1.6.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -12,12 +12,15 @@
 # shellcheck disable=SC2154
 # (SC2154: many variables are assigned indirectly, through `printf -v` and `${!name}`, which shellcheck cannot follow)
 
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Grzegorz Danecki
+
 # SwiftBar often runs plugins with a minimal PATH (so Homebrew's jq would not be found).
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.5.1"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.6.0"           # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -384,6 +387,10 @@ T_ALERT_PREDICT_TITLE="Glucose falling"
 T_ALERT_PREDICT_MSG="{v} {u} {a}: below {lo} {u} in about {m} min"
 T_ERR_NOJQ="jq is not installed: run 'brew install jq' (newer macOS versions include it in /usr/bin)"
 T_CFG_I18N="Translations folder (i18n/) not found, showing English. Run install.sh, or copy i18n/ to ~/.cgm-librelinkup-swiftbar/"
+T_GMI_CALC="GMI (est. A1C): calculating…"
+T_ALERT_PREDICT_HIGH_TITLE="Glucose rising"
+T_ALERT_PREDICT_HIGH_MSG="{v} {u} {a}: above {hi} {u} in about {m} min"
+T_REP_SENSORS="Sensors started in this period"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -483,20 +490,27 @@ print_footer() {
 [ -z "$LOG_DIR" ] && (( LOG_ENABLED )) && LOG_DIR="$BASE/log"
 
 # Appends a reading to dd-mm-yyyy.log (CSV, one file per day): date, time (local time of the measurement),
-# value in mg/dL and the trend code (the API's TrendArrow: 1 = falling fast ... 3 = steady ... 5 = rising fast;
-# empty when unknown, e.g. for points filled in from the server history). The same reading is never written
+# value in mg/dL, the trend code (the API's TrendArrow: 1 = falling fast ... 3 = steady ... 5 = rising fast;
+# empty when unknown, e.g. for points filled in from the server history) and the UTC epoch of the measurement.
+# The local date and time are for humans; the epoch identifies the reading unambiguously, which matters when the
+# clocks go back (the same local hour happens twice) or the time zone changes. The same reading is never written
 # twice (the epoch of the last write is remembered). The time fields (d_iso, t_hm, d_file) are set by the main
 # flow with a single `date` call.
 LOG_STATE="$CACHE_DIR/logged"
-LOG_HEADER="date,time,value_mg_dl,trend"
-# log_prepare FILE: makes sure FILE starts with the current header; a file from before the trend column
-# (header "date,time,value_mg_dl") is upgraded once, its rows get an empty trend.
+LOG_HEADER="date,time,value_mg_dl,trend,epoch"
+# log_prepare FILE: makes sure FILE starts with the current header. A file from before the trend column (header
+# "date,time,value_mg_dl") or from before the epoch column (".../trend") is upgraded once; the old rows get empty
+# fields, and every consumer falls back to date and time for rows without an epoch.
 log_prepare() {
-  local first=""
+  local first="" pad=""
   if [ -s "$1" ]; then
     read -r first < "$1"
-    if [ "$first" = "date,time,value_mg_dl" ]; then
-      awk -v h="$LOG_HEADER" 'NR == 1 { print h; next } { print $0 "," }' "$1" > "$1.tmp.$$" 2>/dev/null \
+    case $first in
+      "date,time,value_mg_dl")       pad=",," ;;
+      "date,time,value_mg_dl,trend") pad="," ;;
+    esac
+    if [ -n "$pad" ]; then
+      awk -v h="$LOG_HEADER" -v pad="$pad" 'NR == 1 { print h; next } { print $0 pad }' "$1" > "$1.tmp.$$" 2>/dev/null \
         && mv "$1.tmp.$$" "$1" 2>/dev/null || rm -f "$1.tmp.$$"
     fi
   else
@@ -517,7 +531,7 @@ log_reading() {
   (( trend >= 1 && trend <= 5 )) && tcode=$trend
   {
     log_prepare "$file"
-    echo "$d_iso,$t_hm,$value,$tcode" >> "$file" && echo "$epoch" > "$LOG_STATE"
+    echo "$d_iso,$t_hm,$value,$tcode,$epoch" >> "$file" && echo "$epoch" > "$LOG_STATE"
   } 2>/dev/null
   return 0
 }
@@ -596,10 +610,11 @@ update_recent() {
   ensure_dir "${RECENT_FILE%/*}"
   { for (( i = start; i < ${#keep[@]}; i++ )); do echo "${keep[i]}"; done; } > "$RECENT_FILE" 2>/dev/null
 }
-# predict_eta: prints the minutes until GLUCOSE_LOW is reached when the trend qualifies (see above); nothing otherwise.
+# predict_eta TARGET DIR: prints the minutes until TARGET (mg/dL) is reached when the trend qualifies (see above), DIR is
+# -1 for a fall towards a lower target and +1 for a rise towards a higher one; prints nothing otherwise.
 predict_eta() {
   [ -r "$RECENT_FILE" ] || return 1
-  LC_ALL=C awk -v now="$epoch" -v val="$val" -v low="$GLUCOSE_LOW" -v horizon="$ALERT_PREDICT_MIN" '
+  LC_ALL=C awk -v now="$epoch" -v val="$val" -v target="$1" -v dir="$2" -v horizon="$ALERT_PREDICT_MIN" '
     { if ($1 + 0 >= now - 600) { n++; x[n] = ($1 - now) / 60; y[n] = $2 + 0 } }
     END {
       if (n < 4 || x[n] - x[1] < 4) exit
@@ -607,8 +622,9 @@ predict_eta() {
       dx = n * sxx - sx * sx; dy = n * syy - sy * sy
       if (dx <= 0 || dy <= 0) exit
       slope = (n * sxy - sx * sy) / dx; r2 = (n * sxy - sx * sy) ^ 2 / (dx * dy)
-      if (slope > -1.0 || r2 < 0.5) exit
-      eta = (val - low) / (-slope)
+      speed = dir * slope                                   # mg/dL per minute towards the target
+      if (speed < 1.0 || r2 < 0.5) exit
+      eta = (dir < 0 ? val - target : target - val) / speed
       if (eta >= horizon) exit
       printf "%d\n", (eta < 1 ? 1 : int(eta + 0.5))
     }' "$RECENT_FILE" 2>/dev/null
@@ -620,10 +636,23 @@ check_predictive_alert() {
   (( trend == 1 || trend == 2 )) || return 0                           # the sensor says: falling
   (( val - GLUCOSE_LOW <= 5 * ALERT_PREDICT_MIN )) || return 0         # too far away even for a 5 mg/dL/min fall
   snoozed && return 0
-  eta=$(predict_eta) && [ -n "$eta" ] || return 0
+  eta=$(predict_eta "$GLUCOSE_LOW" -1) && [ -n "$eta" ] || return 0
   alert_due predict || return 0
   fmt_into lo "$GLUCOSE_LOW"
   show_alert predict "$T_ALERT_PREDICT_TITLE" "$(tr_ "$T_ALERT_PREDICT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "lo=$lo" "m=$eta")"
+}
+# check_predictive_high_alert: the mirror image, for a reading still below the high threshold that is rising towards it.
+# Off unless the high alert is on (ALERT_HIGH_ON), like the plain high alert.
+check_predictive_high_alert() {
+  local eta hi
+  (( ALERT_HIGH_ON && ALERT_PREDICT_MIN > 0 && val <= GLUCOSE_HIGH )) || return 0
+  (( trend == 4 || trend == 5 )) || return 0                           # the sensor says: rising
+  (( GLUCOSE_HIGH - val <= 5 * ALERT_PREDICT_MIN )) || return 0
+  snoozed && return 0
+  eta=$(predict_eta "$GLUCOSE_HIGH" 1) && [ -n "$eta" ] || return 0
+  alert_due predicthigh || return 0
+  fmt_into hi "$GLUCOSE_HIGH"
+  show_alert predicthigh "$T_ALERT_PREDICT_HIGH_TITLE" "$(tr_ "$T_ALERT_PREDICT_HIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "m=$eta")"
 }
 
 # Threshold alerts; called only for a fresh reading.
@@ -759,7 +788,7 @@ backfill_log() {
     f="$LOG_DIR/${BASH_REMATCH[4]}.log"
     {
       log_prepare "$f"
-      echo "${BASH_REMATCH[2]},${BASH_REMATCH[3]},${BASH_REMATCH[5]}," >> "$f"
+      echo "${BASH_REMATCH[2]},${BASH_REMATCH[3]},${BASH_REMATCH[5]},,${BASH_REMATCH[1]}" >> "$f"
     } 2>/dev/null
   done < <(LC_ALL=C jq -r --argjson prev "$prev" --argjson cur "$cur" '
       [ .data.graphData[]? | select(.ValueInMgPerDl | type == "number")
@@ -801,9 +830,10 @@ function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (30
 function xx(h) { return left + pw * (h + 0.5) / 24 }
 function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
 $1 == "date" { next }
-{ key = $1 " " $2; if (key == lastkey) next; lastkey = key       # input is sorted: drop duplicate rows
-  if (key < thr) {                                                  # the previous period of the same length
-    if (key < thr2) next
+{ key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0         # epoch when the row has one
+  id = (ep ? "e" ep : "k" key); if (id == lastkey) next; lastkey = id           # input is sorted: drop duplicate rows
+  if (ep ? ep < thre : key < thr) {                                 # the previous period of the same length
+    if (ep ? ep < thre2 : key < thr2) next
     v = $3 + 0; if (v <= 0) next
     split($1, D, "-"); split($2, T, ":")
     day = dn(D[1] + 0, D[2] + 0, D[3] + 0); tm = day * 1440 + T[1] * 60 + T[2]; h = day * 24 + T[1]
@@ -846,7 +876,7 @@ END {
     pmean = psum / pn; pv = psq / pn - pmean * pmean; if (pv < 0) pv = 0; psd = sqrt(pv)
     for (k in phc) { ptot += phs[k] / phc[k]; pnh++ }
     pgm = ptot / pnh; pcov = 100 * pnh / (days * 24); if (pcov > 100) pcov = 100
-    printf "P|%d|%.1f|%.1f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
+    printf "P|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
            pvl * 100 / pn + 0.5, plw * 100 / pn + 0.5, pir * 100 / pn + 0.5, phg * 100 / pn + 0.5, pvh * 100 / pn + 0.5, \
            3.31 + 0.02392 * pgm, pcov + 0.5, pepn + 0, pepm + 0
   }
@@ -855,7 +885,7 @@ END {
   mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
   for (k in hc) { tot += hs[k] / hc[k]; nh++ }
   gm = tot / nh; cov = 100 * nh / (days * 24); if (cov > 100) cov = 100
-  printf "S|%d|%.1f|%.1f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
+  printf "S|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
          vl * 100 / n + 0.5, lw * 100 / n + 0.5, ir * 100 / n + 0.5, hg * 100 / n + 0.5, vh * 100 / n + 0.5, \
          3.31 + 0.02392 * gm, cov + 0.5, gm
   for (hh = 0; hh < 24; hh++) if (hn[hh] >= 3) {
@@ -863,7 +893,7 @@ END {
     printf "H|%d|%d|%d|%d|%d|%d|%d\n", hh, hn[hh], P5[hh], P25[hh], P50[hh], P75[hh], P95[hh]
   }
   for (i = 1; i <= nd; i++) { k = dord[i]
-    printf "D|%s|%d|%.1f|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5 }
+    printf "D|%s|%d|%.3f|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5 }
   for (i = 1; i <= epn; i++) printf "E|%s|%d|%d\n", epwhen[i], epm[i], eplo[i]
   printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
   # --- daily-profile chart (SVG), y axis fixed to 40-300 mg/dL
@@ -911,8 +941,9 @@ generate_report() {
   while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
   if (( ${#files[@]} )); then
-    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 | LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v days="$days" -v thr2="$t1" "$REPORT_AWK" 2>/dev/null)
+    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
+          -v mmol="$mm" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
+          "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
   # --- parse the summary and the rates records
@@ -1016,6 +1047,13 @@ svg{width:100%;height:auto}
       else
         echo "<p>$(html_esc "$T_REP_LOWS_NONE")</p>"
       fi
+      local evf="$LOG_DIR/events.csv" evrows=""
+      [ -r "$evf" ] && evrows=$(awk -F, -v t="$(( NOW - days * 86400 ))" '$4 == "sensor_start" && $1 + 0 >= t { print $2 " " $3 }' "$evf" 2>/dev/null)
+      if [ -n "$evrows" ]; then
+        echo "<h2>$(html_esc "$T_REP_SENSORS")</h2><ul>"
+        while IFS= read -r line; do echo "<li>$(html_esc "$line")</li>"; done <<<"$evrows"
+        echo "</ul>"
+      fi
       if [ -n "$risew" ]; then
         local rr ff; fmt_into rr "${rise:-0}"; fmt_into ff "${fall#-}"
         echo "<h2>$(html_esc "$T_REP_RATES")</h2><p>$(html_esc "$(tr_ "$T_REP_RISE" "d=$rr" "u=$u" "t=$risew")")<br>$(html_esc "$(tr_ "$T_REP_FALL" "d=$ff" "u=$u" "t=$fallw")")</p>"
@@ -1049,12 +1087,13 @@ generate_export() {
   (( ${#files[@]} )) || { echo "no log files" >&2; exit 1; }
   ensure_dir "$BASE/export" || exit 1
   dest="$BASE/export/glucose-$([ "$days" -gt 0 ] && echo "${days}d" || echo all).csv"
-  cat "${files[@]}" | sort -t, -k1,1 -k2,2 | awk -F, -v thr="$t0" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" '
-    BEGIN { print "date,time,glucose_mg_dl,trend" (mmol ? ",glucose_mmol_l" : "") }
+  cat "${files[@]}" | sort -t, -k1,1 -k2,2 -k5,5n | awk -F, -v thr="$t0" -v thre="$(( days > 0 ? NOW - days * 86400 : 0 ))" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" '
+    BEGIN { print "date,time,glucose_mg_dl,trend,epoch" (mmol ? ",glucose_mmol_l" : "") }
     $1 == "date" { next }
-    { key = $1 " " $2; if (key == lastkey || key < thr) next; lastkey = key
+    { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0
+      id = (ep ? "e" ep : "k" key); if (id == lastkey || (ep ? ep < thre : key < thr)) next; lastkey = id
       v = $3 + 0; if (v <= 0) next
-      printf "%s,%s,%d,%s%s\n", $1, $2, v, $4, (mmol ? sprintf(",%.1f", v / 18.0182) : "") }' > "$dest.tmp.$$" 2>/dev/null \
+      printf "%s,%s,%d,%s,%s%s\n", $1, $2, v, $4, (ep ? ep : ""), (mmol ? sprintf(",%.1f", v / 18.0182) : "") }' > "$dest.tmp.$$" 2>/dev/null \
     && mv "$dest.tmp.$$" "$dest" 2>/dev/null || { rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; }
   echo "$dest"
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open -R "$dest" 2>/dev/null
@@ -1252,7 +1291,7 @@ compute_stats() {
   f1="$LOG_DIR/$y.log"; f2="$LOG_DIR/$d_file.log"
   [ -r "$f1" ] || f1=/dev/null
   [ -r "$f2" ] && [ "$y" != "$d_file" ] || f2=/dev/null
-  out=$(LC_ALL=C awk -F, -v thr="$t24" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
+  out=$(LC_ALL=C awk -F, -v thr="$t24" -v thre="$(( NOW - 86400 ))" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
     function dn(y, m, d,   era, yoe, doy) {
       if (m <= 2) y--
       era = int(y / 400); yoe = y - era * 400
@@ -1261,8 +1300,9 @@ compute_stats() {
     }
     BEGIN { c[0]="▁"; c[1]="▂"; c[2]="▃"; c[3]="▄"; c[4]="▅"; c[5]="▆"; c[6]="▇"; c[7]="█" }
     $1 == "date" { next }
-    { key = $1 " " $2; if (key == lastkey) next; lastkey = key       # drop duplicate rows
-      if (key < thr) next
+    { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0       # epoch when the row has one
+      id = (ep ? "e" ep : "k" key); if (id == lastkey) next; lastkey = id           # drop duplicate rows
+      if (ep ? ep < thre : key < thr) next
       v = $3 + 0; if (v <= 0) next
       n++; sum += v; sumsq += v * v; if (min == "" || v < min) min = v; if (v > max) max = v
       if (v < lo) b++; else if (v > hi) a++
@@ -1319,34 +1359,32 @@ print_stats() {
 # 14/30/90-day windows as the mean of hourly means (each hour counts once, so the density of entries, e.g.
 # the 15-minute points from gap filling, does not distort the result). Coverage = hours with data / all hours of the window.
 # A value is shown as reliable at coverage >= 70% (the CGM consensus recommendation). It is an estimate, not a
-# lab result. The result is cached in cache/gmi and computed at most once an hour (three date calls, find and awk).
+# lab result. The result is cached in cache/gmi and recomputed at most once an hour, in a background job so that it
+# never delays a refresh (see gmi_refresh).
 GMI_FILE="$CACHE_DIR/gmi"
 GMI_MIN_COVERAGE=70
-gmi_refresh() {
-  local last=0 d t files=() f ts=""
-  [ -r "$GMI_FILE" ] && read -r last < "$GMI_FILE"
-  [[ $last =~ ^[0-9]+$ ]] && (( NOW - last < 3600 )) && return 0
+gmi_compute() {
+  local d t files=() f ts="" tes=""
   for d in 14 30 90; do
-    t=$(date -r $(( NOW - d * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || return 0
-    ts="$ts${ts:+,}$t"
+    t=$(date -r $(( NOW - d * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1
+    ts="$ts${ts:+,}$t"; tes="$tes${tes:+,}$(( NOW - d * 86400 ))"
   done
   while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -92 2>/dev/null)
-  ensure_dir "${GMI_FILE%/*}"
   {
     echo "$NOW"
-    (( ${#files[@]} )) && LC_ALL=C awk -F, -v thr="$ts" '
+    (( ${#files[@]} )) && LC_ALL=C awk -F, -v thr="$ts" -v thre="$tes" '
       function dn(y, m, d,   era, yoe, doy) {
         if (m <= 2) y--
         era = int(y / 400); yoe = y - era * 400
         doy = int((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
         return era * 146097 + yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
       }
-      BEGIN { split(thr, TT, ","); DD[1] = 14; DD[2] = 30; DD[3] = 90 }
+      BEGIN { split(thr, TT, ","); split(thre, TE, ","); DD[1] = 14; DD[2] = 30; DD[3] = 90 }
       $1 == "date" { next }
-      { key = $1 " " $2; v = $3 + 0; if (v <= 0) next
+      { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0; v = $3 + 0; if (v <= 0) next
         split($1, D, "-"); split($2, T, ":")
         h = dn(D[1] + 0, D[2] + 0, D[3] + 0) * 24 + T[1]
-        for (w = 1; w <= 3; w++) if (key >= TT[w]) {
+        for (w = 1; w <= 3; w++) if (ep ? ep >= TE[w] : key >= TT[w]) {
           s[w, h] += v; c[w, h]++
           if (!((w, h) in seen)) { seen[w, h] = 1; hrs[w]++ } } }
       END {
@@ -1357,7 +1395,21 @@ gmi_refresh() {
           printf "%d|%d|%.1f|%d\n", DD[w], mean + 0.5, 3.31 + 0.02392 * mean, cov + 0.5
         }
       }' "${files[@]}" 2>/dev/null
-  } > "$GMI_FILE.tmp.$$" 2>/dev/null && mv "$GMI_FILE.tmp.$$" "$GMI_FILE" 2>/dev/null
+  } > "$GMI_FILE.tmp.$$" 2>/dev/null && mv "$GMI_FILE.tmp.$$" "$GMI_FILE" 2>/dev/null || rm -f "$GMI_FILE.tmp.$$"
+}
+# gmi_refresh: when the cached result is older than an hour, recompute it in a BACKGROUND job (with a lock, so only one
+# runs), and keep showing the previous result meanwhile. With a long log history the computation takes a couple of
+# seconds, which must never delay the menu bar. The very first run has nothing to show yet ("calculating...").
+gmi_refresh() {
+  local last=0 lock="$GMI_FILE.lock"
+  [ -r "$GMI_FILE" ] && read -r last < "$GMI_FILE"
+  [[ $last =~ ^[0-9]+$ ]] && (( NOW - last < 3600 )) && return 0
+  ensure_dir "${GMI_FILE%/*}"
+  if ! ( set -C; : > "$lock" ) 2>/dev/null; then
+    [ -n "$(find "$lock" -mmin +5 2>/dev/null)" ] && rm -f "$lock"       # a job that died: forget its lock
+    return 0
+  fi
+  ( gmi_compute; rm -f "$lock" ) </dev/null >/dev/null 2>&1 &
   return 0
 }
 
@@ -1366,7 +1418,7 @@ print_gmi() {
   local d n line mean g cov best_g="" best_d="" rows="" disp
   (( GMI_ENABLED )) && [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] || return 0
   gmi_refresh
-  [ -r "$GMI_FILE" ] || return 0
+  [ -r "$GMI_FILE" ] || { echo "$T_GMI_CALC | $NOOP"; return 0; }
   for d in 14 30 90; do printf -v "gm_$d" %s ""; printf -v "gg_$d" %s ""; printf -v "gc_$d" %s 0; done
   { read -r line   # first line: computation time
     while IFS='|' read -r d mean g cov; do
@@ -1395,13 +1447,28 @@ print_gmi() {
 # (sensor.w). The wear time is not reported, so it comes from SENSOR_DAYS (14 by default). The values are
 # cached in cache/sensor so that the line is also shown while offline.
 SENSOR_FILE="$CACHE_DIR/sensor"
+# record_sensor_event ACTIVATION_EPOCH: a new sensor was noticed; remembers it in events.csv next to the logs
+# (epoch,date,time,event), so reports can show where sensor changes (and their warm-up gaps) fall. The time is the
+# sensor's own activation time reported by the API, not the moment we noticed it. Only when logging is on.
+record_sensor_event() {
+  local f="$LOG_DIR/events.csv" d
+  [ -n "$LOG_DIR" ] || return 0
+  ensure_dir "$LOG_DIR" || return 0
+  [ -f "$f" ] && grep -q "^$1," "$f" 2>/dev/null && return 0              # already recorded
+  d=$(date -r "$1" '+%Y-%m-%d,%H:%M' 2>/dev/null) || return 0
+  { [ -s "$f" ] || echo "epoch,date,time,event" > "$f"; echo "$1,$d,sensor_start" >> "$f"; } 2>/dev/null
+  return 0
+}
 sensor_load() {
   local fa="" fw=""
   [ -r "$SENSOR_FILE" ] && read -r fa fw < "$SENSOR_FILE"
   if [ -z "$offline" ] && [[ $sens_a =~ ^[0-9]{9,11}$ ]]; then
     s_a=$sens_a; s_w=$sens_w
     [[ $s_w =~ ^[0-9]{1,3}$ ]] || s_w=0
-    if [ "$fa $fw" != "$s_a $s_w" ]; then ensure_dir "${SENSOR_FILE%/*}"; echo "$s_a $s_w" > "$SENSOR_FILE" 2>/dev/null; fi
+    if [ "$fa $fw" != "$s_a $s_w" ]; then
+      ensure_dir "${SENSOR_FILE%/*}"; echo "$s_a $s_w" > "$SENSOR_FILE" 2>/dev/null
+      [ "$fa" != "$s_a" ] && record_sensor_event "$s_a"
+    fi
   else s_a=$fa; s_w=$fw; fi
 }
 
@@ -1464,9 +1531,10 @@ fi
 # is silent) the no-data alert, computed from the age of the last known reading.
 if [ -n "$age" ]; then
   if [ -z "$offline" ] && (( age < STALE_MIN )); then
-    (( ALERT_LOW_ON && ALERT_PREDICT_MIN > 0 )) && [ -n "${epoch:-}" ] && update_recent
+    (( (ALERT_LOW_ON || ALERT_HIGH_ON) && ALERT_PREDICT_MIN > 0 )) && [ -n "${epoch:-}" ] && update_recent
     check_alert "$val" "$arrow"
     check_predictive_alert
+    check_predictive_high_alert
   else check_nodata_alert "$age"; fi
 fi
 
