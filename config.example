@@ -46,6 +46,9 @@ STALE_MIN=10
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
 
+# Save a report of the week (Sunday evening) and of the month that has just ended to report/archive, with a notification (1 = on)
+REPORT_AUTO=0
+
 # The narrow range of the report ("time in narrow range"), in the selected unit
 # NARROW_LOW=80
 # NARROW_HIGH=140

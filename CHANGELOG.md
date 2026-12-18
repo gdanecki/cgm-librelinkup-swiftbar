@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-18 - "Jonathan Archer"
+
 ## [1.14.0] - 2026-12-18
 
 ## [1.13.0] - 2026-12-18
@@ -14,6 +16,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.12.0] - 2026-12-18
 
 ### Added
+- **Report: nine more things.** *Against the consensus targets* (met / not met, with fixed international limits); *How fast the glucose changes* (shares of
+  falling fast ... rising fast); **MAGE** and **MODD** cards; *Sensor by sensor* (readings, mean, CV, time in range, mean in the first 24 h); *Week by week*
+  bars for periods of three weeks or more; *Data quality* (the longest gaps); low episodes with the fall in the 30 minutes before and your notes from the 3 hours
+  before, and how many were at night; and a choice of period: **this month, last month, any month (`--report 2026-11`) or a range of dates
+  (`--report 2026-12-01..2026-12-15`, also from a dialog)**, compared with the period before it.
+- **Saved reports** (`REPORT_AUTO=1`, off by default): a report of the week on Sunday evening and of the month that has just ended in `report/archive/`,
+  with a notification; *Reports → Open saved reports*.
 - **A sample report** in `docs/examples/` (`report-14d.html` as the plugin writes it, and a PDF of it that GitHub shows), made from synthetic data by
   `tools/make-docs-images.sh`, whose demo data now has the epoch column and some notes.
 - **Report: three new charts.** A **heat map** of every hour of every day (average glucose per hour; weekday × hour for periods over 31 days) with the
@@ -299,7 +308,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.11.0...v1.12.0

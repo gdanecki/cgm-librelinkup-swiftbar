@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.14.0</xbar.version>
+# <xbar.version>v1.15.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.14.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.15.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -55,7 +55,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -142,7 +142,8 @@ apply_settings() {
   num ALERT_REPEAT_MIN 15
   num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
   LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
-  flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
+  flag REPORT_AUTO 0        # save a weekly (Sunday evening) and a monthly report to report/archive and say so in a notification
+flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
   thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
   num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
   thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
@@ -535,6 +536,53 @@ T_REP_SENSOR_START="new sensor"
 T_REP_ALLMEALS="All meals"
 T_REP_MEALS_CURVE="Change after a meal ({u}), by minutes from the note"
 T_REP_MEALS_CURVE_NOTE="Each line is the average change from the glucose at the meal, for notes with the same meal word (at least two) and for all meals (black). Hover a line for its numbers."
+T_REP_RANGE="{a} to {b}"
+T_REP_NODATA_R="No readings in the log from {a} to {b}."
+T_REP_CMP_R="Compared with the previous period"
+T_REP_CMP_PREV_R="Before ({a} to {b})"
+T_REP_CMP_CUR_R="This period ({a} to {b})"
+T_REP_MAGE="MAGE (mean swing)"
+T_REP_MODD="MODD (day to day)"
+T_REP_VAR_NOTE="MAGE is the average size of the swings that are larger than one standard deviation (of the 15-minute means), so it shows how big the real ups and downs are. MODD is the average difference between the same time of day on consecutive days, so it shows how repeatable the days are. Smaller is steadier for both."
+T_REP_TG="Against the consensus targets"
+T_REP_TG_YOURS="Yours"
+T_REP_TG_TARGET="Target"
+T_REP_TG_MET="met"
+T_REP_TG_NOT="not met"
+T_REP_TG_TIR="Time in range ({lo}-{hi} {u})"
+T_REP_TG_BELOW="Time below {x} {u}"
+T_REP_TG_ABOVE="Time above {x} {u}"
+T_REP_TG_NOTE="International consensus targets for adults with type 1 or type 2 diabetes (Battelino et al., 2019), with the fixed limits 3.0 / 3.9 / 10.0 / 13.9 mmol/L (54 / 70 / 180 / 250 mg/dL), not your own range. Older or higher-risk people and pregnancy have different targets: ask your care team."
+T_REP_RC="How fast the glucose changes"
+T_REP_RC_FF="Falling fast (over {t} per minute)"
+T_REP_RC_F="Falling (over {t} per minute)"
+T_REP_RC_S="Steady (under {t} per minute)"
+T_REP_RC_R="Rising (over {t} per minute)"
+T_REP_RC_RF="Rising fast (over {t} per minute)"
+T_REP_RC_NOTE="The share of readings by how fast the glucose was changing over the previous 15 minutes. A steadier, more linear curve spends more of its time in the grey middle."
+T_REP_LOWS_SPLIT="{k} of {c} low episodes started at night ({a}-{b}) and {d} by day."
+T_REP_COL_FALL30="Change in the 30 min before"
+T_REP_COL_NOTES3="Notes in the 3 h before"
+T_REP_LOWS_NOTE="The change is from 30 minutes before the first reading below the range; a minus sign is a fall. The notes are the ones you wrote in the three hours before."
+T_REP_SENSOR_TABLE="Sensor by sensor"
+T_REP_COL_FIRST24="Mean, first 24 h"
+T_REP_SENSOR_NOTE="Each sensor from its start until the next one (or until now), within this period. Sensors often read a little differently in their first day."
+T_REP_WEEKS="Week by week"
+T_REP_WEEKS_NOTE="Each bar is a week, Monday to Sunday (labelled with its first date with data): the share of time below (red), in (green) and above (orange) the range. The first and the last week may be partial. Hover for the numbers."
+T_REP_QUALITY="Data quality"
+T_REP_GAPS="{c} gaps of more than 30 minutes in the readings, {t} in all ({p}% of the period). The longest:"
+T_REP_GAPS_NONE="No gaps of more than 30 minutes in the readings."
+T_REP_COL_LEN="Length"
+T_TOOL_REPORT_MONTH="This month"
+T_TOOL_REPORT_LAST="Last month"
+T_TOOL_REPORT_RANGE="Custom range…"
+T_TOOL_REPORT_ARCHIVE="Open saved reports"
+T_REP_ASK_TITLE="Report for a range of dates"
+T_REP_ASK_PROMPT="From and to (both included), as YYYY-MM-DD..YYYY-MM-DD, or a month as YYYY-MM:"
+T_REP_ASK_BAD="That is not a valid period. Use YYYY-MM-DD..YYYY-MM-DD (at most a year) or YYYY-MM."
+T_REP_AUTO_TITLE="Glucose report"
+T_REP_AUTO_WEEK="The report of week {w} is ready (Reports -> Open saved reports)."
+T_REP_AUTO_MONTH="The report of {m} is ready (Reports -> Open saved reports)."
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -661,6 +709,10 @@ print_footer() {
     echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=30") | shell=$SELF param1=--report param2=30 terminal=false"
+    echo "--$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
+    echo "--$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
+    echo "--$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
+    if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "--$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
   # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
   if [ -n "${INFO_ROWS:-}" ]; then
@@ -1102,6 +1154,7 @@ html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf
 #                                     2 hours with the minutes until the highest, and the reading 2 hours after the note)
 REPORT_AWK='
 BEGIN { nn = split(ENVIRON["CGM_NOTES"], nep, "\n"); for (i = 1; i <= nn; i++) nep[i] += 0; ns = 1
+  nsn = split(ENVIRON["CGM_SENSORS"], sen, "\n"); for (i = 1; i <= nsn; i++) sen[i] += 0; snp = 0     # sensor start epochs, ascending
   split("#a0151b #e5322d #8fd19e #4fb76a #2e9b4a #f0a020 #c76a00", hcol, " ")
   nwd = split(wdnames, wdn, ";")                                   # Mon;Tue;... (the rows of the weekday heat map)
   hr3 = (hi - lo) / 3
@@ -1133,6 +1186,7 @@ function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
 $1 == "date" { next }
 { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0         # epoch when the row has one
   id = (ep ? "e" ep : "k" key); if (id == lastkey) next; lastkey = id           # input is sorted: drop duplicate rows
+  if (thend > 0 && (ep ? ep >= thend : key >= thrend)) next                      # after the period (a range of dates, a month)
   if (ep ? ep < thre : key < thr) {                                 # the previous period of the same length
     if (ep ? ep < thre2 : key < thr2) next
     v = $3 + 0; if (v <= 0) next
@@ -1166,9 +1220,24 @@ $1 == "date" { next }
     xn[pt]++; xs[pt] += v; xq[pt] += v * v; if (v >= narlo && v <= narhi) xr[pt]++
     if (v < lo) xl[pt]++; else if (v <= hi) xi[pt]++; else xh[pt]++
   }
+  if (gtm != "" && tm - gtm > 30) { gapn++; gst[gapn] = gw; glen[gapn] = tm - gtm; gaptot += tm - gtm }   # data quality: gaps in the readings
+  gtm = tm; gw = $1 " " $2
+  mqb = int(tm / 15); if (mqb != mqlast) { mql[++nmq] = mqb; mqlast = mqb }; mqs[mqb] += v; mqc[mqb]++        # 15-minute means: MAGE and MODD
+  wid = day - ((dow + 6) % 7)                                        # weeks, Monday to Sunday
+  if (!(wid in wkn)) { wkl[++nwk] = wid; wkfirst[wid] = $1 }
+  wkn[wid]++; wksum[wid] += v; wksq[wid] += v * v
+  if (v < lo) wklo[wid]++; else if (v <= hi) wkin[wid]++; else wkhi[wid]++
+  if (!($1 in wkseen)) { wkseen[$1] = 1; wkd[wid]++ }
   mhk = $1 SUBSEP hh; mhs[mhk] += v; mhc[mhk]++; wks[dow, hh] += v; wkc[dow, hh]++     # heat maps: date x hour, weekday x hour
   hb[hh, (v < 54 ? 0 : (v < lo ? 1 : (v <= hi ? 2 : (v <= 250 ? 3 : 4))))]++                  # time in ranges by hour of the day
   if (!(mhk in dhseen)) { dhseen[mhk] = 1; dhrs[$1]++ }                                       # hours of the day with any reading, per date
+  if (ep && nsn > 0) {                                              # sensor by sensor: the sensor that was active at this reading
+    while (snp < nsn && sen[snp + 1] <= ep) snp++
+    if (snp >= 1) {
+      szn[snp]++; szs[snp] += v; szq[snp] += v * v; if (v >= lo && v <= hi) szi[snp]++; else if (v < lo) szl[snp]++
+      if (ep < sen[snp] + 86400) { szfn[snp]++; szfs[snp] += v }     # its first 24 hours
+    }
+  }
   if (ep) {                                                         # notes: the readings around each of them
     while (ns <= nn && nep[ns] + 11400 < ep) ns++
     for (i = ns; i <= nn && nep[i] - 2250 <= ep; i++) {
@@ -1192,7 +1261,10 @@ $1 == "date" { next }
   if (v < lo) dlow[$1]++; else if (v <= hi) dir[$1]++
   if (v < lo) {
     if (inep && tm - eplast > 20) closeep()
-    if (!inep) { epn++; epstart = tm; epwhen[epn] = $1 " " $2; eplo[epn] = v; inep = 1 }
+    if (!inep) {
+      epn++; epstart = tm; epwhen[epn] = $1 " " $2; eplo[epn] = v; inep = 1; epse[epn] = ep; epf[epn] = ""
+      for (q2 = np; q2 >= 1; q2--) if (Ptm[q2] <= tm - 30) { if (tm - Ptm[q2] <= 40) epf[epn] = Pv[q2] - v; break }   # the fall in the 30 minutes before
+    }
     eplast = tm; if (v < eplo[epn]) eplo[epn] = v
   } else if (inep) closeep()
   np++; Ptm[np] = tm; Pv[np] = v; Pw[np] = $1 " " $2
@@ -1201,6 +1273,8 @@ $1 == "date" { next }
     d = v - Pv[j]
     if (d > rise) { rise = d; risew = Pw[np] }
     if (d < fall) { fall = d; fallw = Pw[np] }
+    rt = d / (tm - Ptm[j]); rcn++                                   # rate of change over the ~15 minutes: falling fast / falling / steady / rising / rising fast
+    rcb[(rt < -2 ? 0 : (rt < -1 ? 1 : (rt <= 1 ? 2 : (rt <= 2 ? 3 : 4))))]++
   }
 }
 END {
@@ -1208,7 +1282,7 @@ END {
   if (pn > 0) {                                                   # P|n|mean|sd|cv|%<54|%low|%in|%high|%>250|gmi|coverage|episodes|minutes
     pmean = psum / pn; pv = psq / pn - pmean * pmean; if (pv < 0) pv = 0; psd = sqrt(pv)
     for (k in phc) { ptot += phs[k] / phc[k]; pnh++ }
-    pgm = ptot / pnh; pcov = 100 * pnh / (days * 24); if (pcov > 100) pcov = 100
+    pgm = ptot / pnh; pcov = 100 * pnh / phrs; if (pcov > 100) pcov = 100
     pgri = (3 * pg1 + 2.4 * pg2 + 1.6 * pg5 + 0.8 * pg4) * 100 / pn; if (pgri > 100) pgri = 100
     printf "P|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d|%d|%.1f\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
            pvl * 100 / pn + 0.5, plw * 100 / pn + 0.5, pir * 100 / pn + 0.5, phg * 100 / pn + 0.5, pvh * 100 / pn + 0.5, \
@@ -1218,7 +1292,7 @@ END {
   if (inep) closeep()
   mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
   for (k in hc) { tot += hs[k] / hc[k]; nh++ }
-  gm = tot / nh; cov = 100 * nh / (days * 24); if (cov > 100) cov = 100
+  gm = tot / nh; cov = 100 * nh / hrs; if (cov > 100) cov = 100
   gri = (3 * g1 + 2.4 * g2 + 1.6 * g5 + 0.8 * g4) * 100 / n; if (gri > 100) gri = 100
   printf "S|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
          vl * 100 / n + 0.5, lw * 100 / n + 0.5, ir * 100 / n + 0.5, hg * 100 / n + 0.5, vh * 100 / n + 0.5, \
@@ -1229,7 +1303,42 @@ END {
   }
   for (i = 1; i <= nd; i++) { k = dord[i]
     printf "D|%s|%d|%.3f|%d|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5, dhrs[k] }
-  for (i = 1; i <= epn; i++) printf "E|%s|%d|%d\n", epwhen[i], epm[i], eplo[i]
+  for (i = 1; i <= epn; i++) printf "E|%s|%d|%d|%s|%s\n", epwhen[i], epm[i], eplo[i], epf[i], epse[i] + 0
+  # time in ranges against the consensus targets (fixed limits 54 / 70 / 180 / 250), how fast the glucose changes, the excursions
+  printf "TG|%.1f|%.1f|%.1f|%.1f|%.1f\n", 100 - (g1 + g2 + g4 + g5) * 100 / n, (g1 + g2) * 100 / n, g1 * 100 / n, (g4 + g5) * 100 / n, g5 * 100 / n
+  if (rcn > 0) printf "RC|%d|%.1f|%.1f|%.1f|%.1f|%.1f\n", rcn, rcb[0] * 100 / rcn, rcb[1] * 100 / rcn, rcb[2] * 100 / rcn, rcb[3] * 100 / rcn, rcb[4] * 100 / rcn
+  # MAGE: the mean of the swings (peak to nadir) that exceed the SD of the 15-minute means, found with a zigzag filter; MODD: the mean
+  # absolute difference between the 15-minute means of consecutive days (the same time of day)
+  qsum = 0; qsq = 0
+  for (i = 1; i <= nmq; i++) { b = mql[i]; qm[i] = mqs[b] / mqc[b]; qsum += qm[i]; qsq += qm[i] * qm[i] }
+  if (nmq >= 4) {
+    qmean = qsum / nmq; qsd = qsq / nmq - qmean * qmean; if (qsd < 0) qsd = 0; qsd = sqrt(qsd)
+    stt = 0; nex = 0; exsum = 0; prevtp = ""; hiv = loval = qm[1]
+    for (i = 1; i <= nmq; i++) {
+      x = qm[i]
+      if (stt == 0) { if (x > hiv) hiv = x; if (x < loval) loval = x
+        if (x >= loval + qsd && qsd > 0) { stt = 1; tp = loval; hiv = x }
+        else if (x <= hiv - qsd && qsd > 0) { stt = -1; tp = hiv; loval = x }
+        else continue
+        prevtp = tp }
+      else if (stt == 1) { if (x > hiv) hiv = x; else if (x <= hiv - qsd) { stt = -1; nex++; exsum += hiv - prevtp; prevtp = hiv; loval = x } }
+      else { if (x < loval) loval = x; else if (x >= loval + qsd) { stt = 1; nex++; exsum += prevtp - loval; prevtp = loval; hiv = x } }
+    }
+    mdsum = 0; mdn = 0
+    for (i = 1; i <= nmq; i++) if (mqc[mql[i] - 96] > 0) { dd = qm[i] - mqs[mql[i] - 96] / mqc[mql[i] - 96]; mdsum += (dd < 0 ? -dd : dd); mdn++ }
+    printf "V|%.3f|%d|%.3f|%d\n", (nex > 0 ? exsum / nex : -1), nex, (mdn > 0 ? mdsum / mdn : -1), mdn
+  }
+  for (i = 1; i <= nsn; i++) if (szn[i] > 0) {
+    sm = szs[i] / szn[i]; sv = szq[i] / szn[i] - sm * sm; if (sv < 0) sv = 0; sdd = sqrt(sv)
+    printf "Z|%d|%d|%d|%.3f|%d|%d|%d|%d|%s\n", i, sen[i], szn[i], sm, (sm > 0 ? 100 * sdd / sm + 0.5 : 0), szi[i] * 100 / szn[i] + 0.5, szl[i] * 100 / szn[i] + 0.5, szfn[i] + 0, (szfn[i] > 0 ? sprintf("%.3f", szfs[i] / szfn[i]) : "")
+  }
+  for (i = 1; i <= nwk; i++) { w = wkl[i]; wm = wksum[w] / wkn[w]; wv = wksq[w] / wkn[w] - wm * wm; if (wv < 0) wv = 0
+    printf "K|%s|%d|%d|%.3f|%d|%d|%d|%d\n", wkfirst[w], wkd[w], wkn[w], wm, wkin[w] * 100 / wkn[w] + 0.5, wklo[w] * 100 / wkn[w] + 0.5, wkhi[w] * 100 / wkn[w] + 0.5, (wm > 0 ? 100 * sqrt(wv) / wm + 0.5 : 0) }
+  printf "YS|%d|%d\n", gapn + 0, gaptot + 0
+  for (t5 = 1; t5 <= 5 && t5 <= gapn; t5++) {                              # the five longest gaps
+    bi = 0; for (i = 1; i <= gapn; i++) if (!(i in gused) && (bi == 0 || glen[i] > glen[bi])) bi = i
+    gused[bi] = 1; printf "Y|%s|%d\n", gst[bi], glen[bi]
+  }
   for (pt = 1; pt <= 4; pt++) if (xn[pt] > 0) {
     xm = xs[pt] / xn[pt]; xv = xq[pt] / xn[pt] - xm * xm; if (xv < 0) xv = 0; xd = sqrt(xv)
     printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
@@ -1310,6 +1419,31 @@ END {
     for (k = s0; k <= e0; k++) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(P50[k]))
     if (e0 == s0) printf "G|<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.5\" fill=\"#1b4f9c\"/>\n", xx(s0), yy(P50[s0])
     else printf "G|<polyline points=\"%s\" fill=\"none\" stroke=\"#1b4f9c\" stroke-width=\"2\"/>\n", pts
+  }
+}'
+
+# WEEK_AWK: the weekly trend of the report (SVG elements, prefixed WK|): one stacked bar per week (Monday to Sunday) with the share of
+# time below, in and above the range. Input: the K records "K|first date|days|readings|mean|%in|%below|%above|cv", -F'|'; -v mmol.
+WEEK_AWK='
+function fv(v) { return mmol ? sprintf("%.1f", v / 18.0182) : sprintf("%d", v + 0.5) }
+BEGIN { W = 720; H = 190; left = 40; top = 8; ph = 130 }
+$1 == "K" { n++; fd[n] = $2; dd[n] = $3; nn[n] = $4; mean[n] = $5; pin[n] = $6; plo[n] = $7; phi[n] = $8; cv[n] = $9 }
+END {
+  if (n < 1) exit
+  bw = (W - left - 8) / n
+  for (g = 0; g <= 100; g += 25) {
+    y = top + ph * (100 - g) / 100
+    printf "WK|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"#ddd\"/>\n", left, y, W - 8, y
+    printf "WK|<text x=\"%d\" y=\"%.1f\" font-size=\"10\" text-anchor=\"end\" fill=\"#666\">%d%%</text>\n", left - 4, y + 3, g
+  }
+  for (i = 1; i <= n; i++) {
+    x = left + (i - 1) * bw; y = top
+    tot = plo[i] + pin[i] + phi[i]; if (tot <= 0) tot = 1
+    hh = ph * phi[i] / tot; if (hh > 0) printf "WK|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"#f0a020\"/>\n", x, y, bw - 2, hh; y += hh
+    hh = ph * pin[i] / tot; if (hh > 0) printf "WK|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"#2e9b4a\"/>\n", x, y, bw - 2, hh; y += hh
+    hh = ph * plo[i] / tot; if (hh > 0) printf "WK|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"#e5322d\"/>\n", x, y, bw - 2, hh
+    printf "WK|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#000\" fill-opacity=\"0\"><title>%s (%d): %d%% %s, %d%% %s, %d%% %s; %s %s; CV %d%%; %d</title></rect>\n", x, top, bw - 2, ph, fd[i], dd[i], plo[i], tbelow, pin[i], tin, phi[i], tabove, fv(mean[i]), unit, cv[i], nn[i]
+    printf "WK|<text x=\"%.1f\" y=\"%d\" font-size=\"10\" text-anchor=\"middle\" fill=\"#666\">%s-%s</text>\n", x + (bw - 2) / 2, top + ph + 14, substr(fd[i], 9, 2), substr(fd[i], 6, 2)
   }
 }'
 
@@ -1425,6 +1559,36 @@ END {
   printf "MC|<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"#444\">%s (%d)</text>\n", lx + 22, top + ph + 40, allname, an
 }'
 
+# auto_reports: with REPORT_AUTO on, saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the
+# month that has just ended, into report/archive (named after the week or the month), and says so in a notification. It checks at
+# most once an hour (cache/report.check) and writes a marker before it starts, so nothing is made twice; the report is built by a
+# background job, so the refresh is not slowed down.
+auto_reports() {
+  (( REPORT_AUTO )) && [ -n "$LOG_DIR" ] || return 0
+  local f="$CACHE_DIR/report.check" last=0 dow hr week month pm py pmm
+  [ -r "$f" ] && read -r last < "$f"; [[ $last =~ ^[0-9]+$ ]] || last=0
+  (( NOW - last >= 3600 )) || return 0
+  ensure_dir "$CACHE_DIR"; echo "$NOW" > "$f" 2>/dev/null
+  read -r dow hr week month < <(date -r "$NOW" '+%u %H %G-W%V %Y-%m')
+  if (( dow == 7 && 10#$hr >= 18 )) && [ "$(cat "$CACHE_DIR/report.week" 2>/dev/null)" != "$week" ]; then
+    echo "$week" > "$CACHE_DIR/report.week" 2>/dev/null
+    ( ( CGM_REPORT_OUT="$BASE/report/archive/report-$week.html" CGM_REPORT_NO_OPEN=1 generate_report 7 ) >/dev/null 2>&1
+      [ -s "$BASE/report/archive/report-$week.html" ] && show_note "$T_REP_AUTO_TITLE" "$(tr_ "$T_REP_AUTO_WEEK" "w=$week")" ) </dev/null >/dev/null 2>&1 &
+  fi
+  py=${month%-*}; pmm=$(( 10#${month#*-} - 1 )); (( pmm == 0 )) && { pmm=12; py=$(( py - 1 )); }
+  pm=$(printf '%04d-%02d' "$py" "$pmm")
+  if [ "$(cat "$CACHE_DIR/report.month" 2>/dev/null)" != "$pm" ] && compgen -G "$LOG_DIR/??-${pm#*-}-${pm%-*}.log" >/dev/null; then
+    echo "$pm" > "$CACHE_DIR/report.month" 2>/dev/null
+    ( ( CGM_REPORT_OUT="$BASE/report/archive/report-$pm.html" CGM_REPORT_NO_OPEN=1 generate_report "$pm" ) >/dev/null 2>&1
+      [ -s "$BASE/report/archive/report-$pm.html" ] && show_note "$T_REP_AUTO_TITLE" "$(tr_ "$T_REP_AUTO_MONTH" "m=$pm")" ) </dev/null >/dev/null 2>&1 &
+  fi
+  return 0
+}
+# show_note TITLE MESSAGE: a system notification (the text goes in as an argument, never into the AppleScript code).
+show_note() {
+  osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' "$1" "$2" >/dev/null 2>&1
+}
+
 # is_meal_note TEXT: succeeds when the note contains one of the MEAL_WORDS (";"-separated, default from the translation),
 # ignoring case (letters outside ASCII only where the system locale knows their case, so list both spellings if in doubt).
 is_meal_note() {
@@ -1510,23 +1674,91 @@ report_analysis() {
 }
 
 # generate_report DAYS: writes and opens the HTML report; exit status 0 on success.
+# report_period ARG: sets the period of a report from its argument (globals, read by generate_report):
+#   N                         the last N days (1-365); the previous period is the N days before them
+#   YYYY-MM-DD..YYYY-MM-DD    from the first date to the last one, both included
+#   YYYY-MM, month, last-month   a calendar month (month = this one so far); compared with the month before it
+# P_S, P_E: the period as [start, end) epochs (P_E = 0: open ended); P_PS: start of the previous period (it ends at P_S);
+# P_DAYS: its length in days; P_HRS / P_PHRS: hours a full coverage would have (the current period only up to now);
+# P_TAG: the file name part; P_A / P_B: the dates to show (empty for "the last N days"). Fails for an invalid argument.
+report_period() {
+  local arg=$1 a b y m
+  P_A=""; P_B=""; P_E=0
+  if [[ $arg =~ ^[0-9]{1,3}$ ]] && (( 10#$arg >= 1 && 10#$arg <= 365 )); then
+    P_DAYS=$(( 10#$arg )); P_S=$(( NOW - P_DAYS * 86400 )); P_PS=$(( NOW - 2 * P_DAYS * 86400 )); P_TAG="${P_DAYS}d"
+    P_HRS=$(( P_DAYS * 24 )); P_PHRS=$P_HRS; return 0
+  fi
+  case $arg in
+    month) arg=$(date -r "$NOW" +%Y-%m) ;;
+    last-month) y=$(date -r "$NOW" +%Y); m=$(date -r "$NOW" +%m); m=$(( 10#$m - 1 )); (( m == 0 )) && { m=12; y=$(( y - 1 )); }; arg=$(printf '%04d-%02d' "$y" "$m") ;;
+  esac
+  if [[ $arg =~ ^([0-9]{4})-(0[1-9]|1[0-2])$ ]]; then
+    y=${BASH_REMATCH[1]}; m=${BASH_REMATCH[2]}
+    a="$y-$m-01"; P_TAG="$y-$m"
+    if (( 10#$m == 12 )); then b="$(( y + 1 ))-01-01"; else b=$(printf '%04d-%02d-01' "$y" $(( 10#$m + 1 ))); fi
+    P_S=$(date -j -f '%Y-%m-%d %H:%M:%S' "$a 00:00:00" +%s 2>/dev/null) || return 1
+    P_E=$(date -j -f '%Y-%m-%d %H:%M:%S' "$b 00:00:00" +%s 2>/dev/null) || return 1
+    if (( 10#$m == 1 )); then y=$(( y - 1 )); m=12; else m=$(printf '%02d' $(( 10#$m - 1 ))); fi
+    P_PS=$(date -j -f '%Y-%m-%d %H:%M:%S' "$y-$m-01 00:00:00" +%s 2>/dev/null) || return 1
+    P_A=$a; P_B=$(date -r $(( P_E - 86400 )) +%Y-%m-%d)
+  elif [[ $arg =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\.\.([0-9]{4}-[0-9]{2}-[0-9]{2})$ ]]; then
+    P_A=${BASH_REMATCH[1]}; P_B=${BASH_REMATCH[2]}; P_TAG="${P_A}_${P_B}"
+    P_S=$(date -j -f '%Y-%m-%d %H:%M:%S' "$P_A 00:00:00" +%s 2>/dev/null) || return 1
+    P_E=$(date -j -f '%Y-%m-%d %H:%M:%S' "$P_B 00:00:00" +%s 2>/dev/null) || return 1
+    [ "$(date -r "$P_S" +%Y-%m-%d 2>/dev/null)" = "$P_A" ] && [ "$(date -r "$P_E" +%Y-%m-%d 2>/dev/null)" = "$P_B" ] || return 1   # no 2026-02-31
+    P_E=$(( P_E + 86400 ))                                                  # the last date is included
+    (( P_E > P_S && P_E - P_S <= 366 * 86400 )) || return 1
+    P_PS=$(( P_S - (P_E - P_S) ))
+  else return 1; fi
+  P_DAYS=$(( (P_E - P_S + 43200) / 86400 )); (( P_DAYS >= 1 )) || P_DAYS=1
+  local eff=$P_E; (( eff > NOW )) && eff=$NOW; (( eff > P_S )) || eff=$(( P_S + 3600 ))
+  P_HRS=$(( (eff - P_S) / 3600 )); (( P_HRS >= 1 )) || P_HRS=1
+  P_PHRS=$(( (P_S - P_PS) / 3600 ))
+  return 0
+}
+
 generate_report() {
-  local days=$1 t0 t1 f out k a b c d e f2 g mm meal_rise_mg=0 meal_n=""
+  if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
+    local first; first=$(date -r "$NOW" +%Y-%m-01)
+    set -- "$(note_dialog "$T_REP_ASK_PROMPT" "$T_REP_ASK_TITLE" "$first..$(date -r "$NOW" +%Y-%m-%d)" | tr -d '[:space:]')" || exit 0
+    [ -n "$1" ] || exit 0
+    report_period "$1" || { echo "$T_REP_ASK_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_REP_ASK_BAD" >/dev/null 2>&1; exit 1; }
+  fi
+  local days t0 t1 f out k a b c d e f2 g mm meal_rise_mg=0 meal_n="" custom=0
+  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B
   local -a files=()
-  [[ $days =~ ^[0-9]{1,3}$ ]] && (( days >= 1 && days <= 365 )) || days=14
+  if ! report_period "$1"; then
+    [ -n "$1" ] && echo "unknown period '$1' (use DAYS, YYYY-MM-DD..YYYY-MM-DD, YYYY-MM, month or last-month): using 14 days" >&2
+    report_period 14
+  fi
+  days=$P_DAYS; [ -n "$P_A" ] && custom=1
   if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; exit 1; fi
-  t0=$(date -r $(( NOW - days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1
-  t1=$(date -r $(( NOW - 2 * days * 86400 )) '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1     # start of the previous period
-  while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
+  t0=$(date -r "$P_S" '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1
+  t1=$(date -r "$P_PS" '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1     # start of the previous period
+  local tend=""; (( P_E > 0 )) && tend=$(date -r "$P_E" '+%Y-%m-%d %H:%M' 2>/dev/null)
+  if (( custom )); then
+    # the log files are named dd-mm-yyyy.log: take those of the two periods (and a day on each side for the time zone)
+    local lo_key hi_key key
+    lo_key=$(date -r $(( P_PS - 86400 )) +%Y%m%d); hi_key=$(date -r $(( P_E + 86400 )) +%Y%m%d)
+    for f in "$LOG_DIR"/*.log; do
+      [ -e "$f" ] || continue; key=${f##*/}; key="${key:6:4}${key:3:2}${key:0:2}"
+      [[ $key =~ ^[0-9]{8}$ ]] && [[ $key > $lo_key || $key == "$lo_key" ]] && [[ $key < $hi_key || $key == "$hi_key" ]] && files+=("$f")
+    done
+  else
+    while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
+  fi
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
   # notes of the period (notes.csv: epoch,date,time,text), oldest first, at most the last 100; awk gets their epochs
-  local nf="$LOG_DIR/notes.csv" nrows="" nepochs=""
-  [ -r "$nf" ] && nrows=$(awk -F, -v t="$(( NOW - days * 86400 ))" -v n="$NOW" \
+  local nf="$LOG_DIR/notes.csv" nrows="" nepochs="" nend_ep=$NOW; (( P_E > 0 && P_E < NOW )) && nend_ep=$(( P_E - 1 ))
+  [ -r "$nf" ] && nrows=$(awk -F, -v t="$P_S" -v n="$nend_ep" \
     'length($1) >= 9 && $1 ~ /^[0-9]+$/ && $1 + 0 >= t && $1 + 0 <= n { print }' "$nf" 2>/dev/null | sort -t, -k1,1n | tail -n 100)
   [ -n "$nrows" ] && nepochs=$(cut -d, -f1 <<<"$nrows")
+  # sensor starts (events.csv), oldest first, for the "sensor by sensor" table
+  local sensors=""
+  [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
   if (( ${#files[@]} )); then
-    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" -v wdnames="$T_REP_WD_SHORT" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
+    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" -v wdnames="$T_REP_WD_SHORT" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -1538,7 +1770,8 @@ generate_report() {
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
   ensure_dir "$BASE/report" || exit 1
-  local dest="$BASE/report/report-${days}d.html" lo hi vlo vhi u=$UNIT_TXT
+  local dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" lo hi vlo vhi u=$UNIT_TXT
+  ensure_dir "${dest%/*}" || exit 1
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
   {
@@ -1555,9 +1788,11 @@ svg{width:100%;height:auto}
 @media print{body{margin:0;max-width:none;font-size:12px}h2{break-after:avoid}table,svg,.cards,.bar{break-inside:avoid}.card{border-color:#999}}</style></head><body>'
     echo "<h1>$(html_esc "$T_REP_TITLE")</h1>"
     if (( ! have )); then
-      echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA" "n=$days")")</p></body></html>"
+      if (( custom )); then echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA_R" "a=$P_A" "b=$P_B")")</p></body></html>"
+      else echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA" "n=$days")")</p></body></html>"; fi
     else
-      echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_PERIOD" "n=$days")") &middot; $(html_esc "$(tr_ "$T_REP_GENERATED" "t=$today_s")")</p>"
+      local ptxt; if (( custom )); then ptxt=$(tr_ "$T_REP_RANGE" "a=$P_A" "b=$P_B"); else ptxt=$(tr_ "$T_REP_PERIOD" "n=$days"); fi
+      echo "<p class=\"muted\">$(html_esc "$ptxt") &middot; $(html_esc "$(tr_ "$T_REP_GENERATED" "t=$today_s")")</p>"
       echo "<h2>$(html_esc "$T_REP_SUMMARY")</h2><div class=\"cards\">"
       local v1 v2 v3 v4
       printf -v v1 '%.0f' "$mean"; fmt_into v1 "$v1"; printf -v v2 '%.0f' "$sd"; fmt_into v2 "$v2"
@@ -1575,12 +1810,45 @@ svg{width:100%;height:auto}
       if (( gi < 20 )); then gzone=A; elif (( gi < 40 )); then gzone=B; elif (( gi < 60 )); then gzone=C; elif (( gi < 80 )); then gzone=D; else gzone=E; fi
       card "$(tr_ "$T_REP_NARROW" "lo=$nlo_t" "hi=$nhi_t" "u=$u")" "${nar}%"
       card "$T_REP_GRI" "$gri <small>($gzone)</small>"
+      local vline vmage vmodd vtxt2; vline=$(grep -m1 '^V|' <<<"$out"); IFS='|' read -r _ vmage _ vmodd _ <<<"$vline"
+      if [ -n "$vmage" ] && [ "${vmage%%.*}" != -1 ] && [ "${vmage:0:1}" != - ]; then printf -v vtxt2 '%.0f' "$vmage"; fmt_into vtxt2 "$vtxt2"; card "$T_REP_MAGE" "$vtxt2 <small>$u</small>"; fi
+      if [ -n "$vmodd" ] && [ "${vmodd:0:1}" != - ]; then printf -v vtxt2 '%.0f' "$vmodd"; fmt_into vtxt2 "$vtxt2"; card "$T_REP_MODD" "$vtxt2 <small>$u</small>"; fi
       echo "</div><p class=\"muted\">$(html_esc "$T_REP_GRI_NOTE")</p>"
+      [ -n "$vline" ] && echo "<p class=\"muted\">$(html_esc "$T_REP_VAR_NOTE")</p>"
       echo "<h2>$(html_esc "$T_REP_TIR")</h2>"
       # one coloured segment per range; labels only on segments wide enough to hold them
       seg() { local lab=""; (( $1 >= 5 )) && lab="$1%"; echo -n "<div style=\"flex:$1;background:$2\">$lab</div>"; }
       echo "<div class=\"bar\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
       echo "<div class=\"legend\"><span><i style=\"background:#a0151b\"></i>$(html_esc "$(tr_ "$T_REP_R_VLOW" "x=$vlo" "u=$u")")</span><span><i style=\"background:#e5322d\"></i>$(html_esc "$(tr_ "$T_REP_R_LOW" "x=$vlo" "lo=$lo" "u=$u")")</span><span><i style=\"background:#2e9b4a\"></i>$(html_esc "$(tr_ "$T_REP_R_IN" "lo=$lo" "hi=$hi" "u=$u")")</span><span><i style=\"background:#f0a020\"></i>$(html_esc "$(tr_ "$T_REP_R_HIGH" "hi=$hi" "x=$vhi" "u=$u")")</span><span><i style=\"background:#c76a00\"></i>$(html_esc "$(tr_ "$T_REP_R_VHIGH" "x=$vhi" "u=$u")")</span></div>"
+      # --- the time in ranges against the consensus targets (fixed limits 54 / 70 / 180 / 250 mg/dL)
+      local tgl tg_tir tg_b70 tg_b54 tg_a180 tg_a250 l70 l180 l54 l250
+      tgl=$(grep -m1 '^TG|' <<<"$out"); IFS='|' read -r _ tg_tir tg_b70 tg_b54 tg_a180 tg_a250 <<<"$tgl"
+      if [ -n "$tg_tir" ]; then
+        fmt_into l70 70; fmt_into l180 180; fmt_into l54 54; fmt_into l250 250
+        tg_row() {   # tg_row LABEL VALUE(one decimal) TARGET_TEXT MET(0|1)
+          local st="$T_REP_TG_NOT" col='#c0392b'; (( $4 )) && { st=$T_REP_TG_MET; col='#2e9b4a'; }
+          echo "<tr><td>$(html_esc "$1")</td><td>$2%</td><td>$(html_esc "$3")</td><td style=\"color:$col;font-weight:bold\">$(html_esc "$st")</td></tr>"
+        }
+        echo "<h2>$(html_esc "$T_REP_TG")</h2><table><tr><th></th><th>$(html_esc "$T_REP_TG_YOURS")</th><th>$(html_esc "$T_REP_TG_TARGET")</th><th></th></tr>"
+        tg_row "$(tr_ "$T_REP_TG_TIR" "lo=$l70" "hi=$l180" "u=$u")" "$tg_tir" ">= 70%" $(( 10#${tg_tir/./} >= 700 ))
+        tg_row "$(tr_ "$T_REP_TG_BELOW" "x=$l70" "u=$u")" "$tg_b70" "< 4%" $(( 10#${tg_b70/./} < 40 ))
+        tg_row "$(tr_ "$T_REP_TG_BELOW" "x=$l54" "u=$u")" "$tg_b54" "< 1%" $(( 10#${tg_b54/./} < 10 ))
+        tg_row "$(tr_ "$T_REP_TG_ABOVE" "x=$l180" "u=$u")" "$tg_a180" "< 25%" $(( 10#${tg_a180/./} < 250 ))
+        tg_row "$(tr_ "$T_REP_TG_ABOVE" "x=$l250" "u=$u")" "$tg_a250" "< 5%" $(( 10#${tg_a250/./} < 50 ))
+        echo "<tr><td>$(html_esc "$T_REP_CV")</td><td>${cv}%</td><td>&lt;= 36%</td><td style=\"color:$( (( cv <= 36 )) && echo '#2e9b4a' || echo '#c0392b' );font-weight:bold\">$(html_esc "$( (( cv <= 36 )) && echo "$T_REP_TG_MET" || echo "$T_REP_TG_NOT" )")</td></tr></table>"
+        echo "<p class=\"muted\">$(html_esc "$T_REP_TG_NOTE")</p>"
+      fi
+      # --- how fast the glucose changes (the share of readings by the rate over the previous ~15 minutes)
+      local rcl rc_n rc0 rc1 rc2 rc3 rc4 r1t r2t
+      rcl=$(grep -m1 '^RC|' <<<"$out"); IFS='|' read -r _ rc_n rc0 rc1 rc2 rc3 rc4 <<<"$rcl"
+      if [ -n "$rc_n" ]; then
+        if [ "$GLUCOSE_UNIT" = mmol ]; then r1t="0.06 mmol/L"; r2t="0.11 mmol/L"; else r1t="1 mg/dL"; r2t="2 mg/dL"; fi
+        rcseg() { local lab=""; (( ${1%.*} >= 6 )) && lab="${1%.*}%"; echo -n "<div style=\"flex:$1;background:$2\" title=\"$(html_esc "$3"): $1%\">$lab</div>"; }
+        echo "<h2>$(html_esc "$T_REP_RC")</h2>"
+        echo "<div class=\"bar\">$(rcseg "$rc0" '#3b6fb6' "$(tr_ "$T_REP_RC_FF" "t=$r2t")")$(rcseg "$rc1" '#9db9e0' "$(tr_ "$T_REP_RC_F" "t=$r1t")")$(rcseg "$rc2" '#cfcfcf' "$(tr_ "$T_REP_RC_S" "t=$r1t")")$(rcseg "$rc3" '#f2c28b' "$(tr_ "$T_REP_RC_R" "t=$r1t")")$(rcseg "$rc4" '#d9822b' "$(tr_ "$T_REP_RC_RF" "t=$r2t")")</div>"
+        echo "<div class=\"legend\"><span><i style=\"background:#3b6fb6\"></i>$(html_esc "$(tr_ "$T_REP_RC_FF" "t=$r2t")") ${rc0}%</span><span><i style=\"background:#9db9e0\"></i>$(html_esc "$(tr_ "$T_REP_RC_F" "t=$r1t")") ${rc1}%</span><span><i style=\"background:#cfcfcf\"></i>$(html_esc "$(tr_ "$T_REP_RC_S" "t=$r1t")") ${rc2}%</span><span><i style=\"background:#f2c28b\"></i>$(html_esc "$(tr_ "$T_REP_RC_R" "t=$r1t")") ${rc3}%</span><span><i style=\"background:#d9822b\"></i>$(html_esc "$(tr_ "$T_REP_RC_RF" "t=$r2t")") ${rc4}%</span></div>"
+        echo "<p class=\"muted\">$(html_esc "$T_REP_RC_NOTE")</p>"
+      fi
       # --- comparison with the previous period of the same length (only when it has data)
       local pline qn qmean qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm
       pline=$(grep -m1 '^P|' <<<"$out")
@@ -1592,8 +1860,13 @@ svg{width:100%;height:auto}
           echo "<tr><td>$(html_esc "$1")</td><td>$2</td><td>$3</td><td>$4</td></tr>"
         }
         sgn() { local d=$1; if (( d > 0 )); then printf '+%d' "$d"; else printf '%d' "$d"; fi; }   # 0 and negatives as they are
-        echo "<h2>$(html_esc "$(tr_ "$T_REP_CMP" "n=$days")")</h2>"
-        echo "<table><tr><th></th><th>$(html_esc "$(tr_ "$T_REP_CMP_PREV" "n=$days")")</th><th>$(html_esc "$(tr_ "$T_REP_CMP_CUR" "n=$days")")</th><th>$(html_esc "$T_REP_CMP_DELTA")</th></tr>"
+        local cmp_h cmp_p cmp_c pa pb
+        if (( custom )); then
+          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( P_S - 86400 )) +%Y-%m-%d)
+          cmp_h=$T_REP_CMP_R; cmp_p=$(tr_ "$T_REP_CMP_PREV_R" "a=$pa" "b=$pb"); cmp_c=$(tr_ "$T_REP_CMP_CUR_R" "a=$P_A" "b=$P_B")
+        else cmp_h=$(tr_ "$T_REP_CMP" "n=$days"); cmp_p=$(tr_ "$T_REP_CMP_PREV" "n=$days"); cmp_c=$(tr_ "$T_REP_CMP_CUR" "n=$days"); fi
+        echo "<h2>$(html_esc "$cmp_h")</h2>"
+        echo "<table><tr><th></th><th>$(html_esc "$cmp_p")</th><th>$(html_esc "$cmp_c")</th><th>$(html_esc "$T_REP_CMP_DELTA")</th></tr>"
         cmp_row "$T_REP_READINGS" "$qn" "$n" "$(sgn $(( n - qn )))"
         cmp_row "$T_REP_COVERAGE" "${qcov}%" "${cov}%" "$(sgn $(( cov - qcov )))"
         printf -v m_p '%.0f' "$qmean"; printf -v m_c '%.0f' "$mean"
@@ -1654,6 +1927,12 @@ svg{width:100%;height:auto}
         grep '^HQ|<' <<<"$out" | sed 's/^HQ|//'
         echo "</svg>"
       fi
+      # --- week by week, for a period of three weeks or more
+      if (( days >= 21 )) && [ "$(grep -c '^K|' <<<"$out")" -ge 3 ]; then
+        echo "<h2>$(html_esc "$T_REP_WEEKS")</h2><svg viewBox=\"0 0 720 170\" xmlns=\"http://www.w3.org/2000/svg\">"
+        grep '^K|' <<<"$out" | LC_ALL=C awk -F'|' -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" "$WEEK_AWK" | sed 's/^WK|//'
+        echo "</svg><p class=\"muted\">$(html_esc "$T_REP_WEEKS_NOTE")</p>"
+      fi
       echo "<h2>$(html_esc "$T_REP_DAYS")</h2><table><tr><th>$(html_esc "$T_REP_COL_DATE")</th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_COL_RANGE") ($u)</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th></tr>"
       grep '^D|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g _; do
         local m1 a1 b1; printf -v m1 '%.0f' "$c"; fmt_into m1 "$m1"; fmt_into a1 "$d"; fmt_into b1 "$e"
@@ -1679,15 +1958,46 @@ svg{width:100%;height:auto}
       fi
       echo "<h2>$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")</h2>"
       if grep -q '^E|' <<<"$out"; then
-        echo "<table><tr><th>$(html_esc "$T_REP_COL_START")</th><th>$(html_esc "$T_REP_COL_DUR")</th><th>$(html_esc "$T_REP_COL_LOWEST") ($u)</th></tr>"
-        grep '^E|' <<<"$out" | tail -n 25 | while IFS='|' read -r k a b c; do local lv; fmt_into lv "$c"; echo "<tr><td>$a</td><td>$b</td><td>$lv</td></tr>"; done
-        echo "</table>"
+        # at night or by day, by the hour of the start
+        local en=0 ec=0 eh es_a es_b
+        while IFS='|' read -r k a b c; do
+          ec=$(( ec + 1 )); eh=$(( 10#${a:11:2} ))
+          if (( NIGHT_START < NIGHT_END )); then (( eh >= NIGHT_START && eh < NIGHT_END )) && en=$(( en + 1 ))
+          else (( eh >= NIGHT_START || eh < NIGHT_END )) && en=$(( en + 1 )); fi
+        done < <(grep '^E|' <<<"$out")
+        printf -v es_a '%02d:00' "$NIGHT_START"; printf -v es_b '%02d:00' "$NIGHT_END"
+        echo "<p>$(html_esc "$(tr_ "$T_REP_LOWS_SPLIT" "k=$en" "c=$ec" "a=$es_a" "b=$es_b" "d=$(( ec - en ))")")</p>"
+        echo "<table><tr><th>$(html_esc "$T_REP_COL_START")</th><th>$(html_esc "$T_REP_COL_DUR")</th><th>$(html_esc "$T_REP_COL_LOWEST") ($u)</th><th>$(html_esc "$T_REP_COL_FALL30") ($u)</th><th style=\"text-align:left\">$(html_esc "$T_REP_COL_NOTES3")</th></tr>"
+        grep '^E|' <<<"$out" | tail -n 25 | while IFS='|' read -r k a b c f2 g; do
+          local lv fl fs=- nb="" nep2 nt2 nx2
+          fmt_into lv "$c"
+          if [[ $f2 =~ ^-?[0-9]+$ ]]; then
+            (( f2 > 0 )) && fs=- || fs=+; fl=${f2#-}; fmt_into fl "$fl"; fl="$fs$fl"; [ "$f2" = 0 ] && fl=0
+          else fl="&ndash;"; fi
+          if [[ $g =~ ^[0-9]{9,11}$ ]] && (( g > 0 )); then
+            while IFS=, read -r nep2 _ nt2 nx2; do
+              [[ $nep2 =~ ^[0-9]+$ ]] || continue
+              (( nep2 >= g - 10800 && nep2 <= g )) && nb="${nb:+$nb; }$nt2 ${nx2:0:25}"
+            done <<<"$nrows"
+          fi
+          echo "<tr><td>$a</td><td>$b</td><td>$lv</td><td>$fl</td><td style=\"text-align:left\">$(html_esc "${nb:-}")</td></tr>"
+        done
+        echo "</table><p class=\"muted\">$(html_esc "$T_REP_LOWS_NOTE")</p>"
       else
         echo "<p>$(html_esc "$T_REP_LOWS_NONE")</p>"
       fi
       local evf="$LOG_DIR/events.csv" evrows=""
-      [ -r "$evf" ] && evrows=$(awk -F, -v t="$(( NOW - days * 86400 ))" '$4 == "sensor_start" && $1 + 0 >= t { print $2 " " $3 }' "$evf" 2>/dev/null)
-      if [ -n "$evrows" ]; then
+      [ -r "$evf" ] && evrows=$(awk -F, -v t="$P_S" -v e="$P_E" '$4 == "sensor_start" && $1 + 0 >= t && (e == 0 || $1 + 0 < e) { print $2 " " $3 }' "$evf" 2>/dev/null)
+      if [ "$(grep '^Z|' <<<"$out" | awk -F'|' '$4 + 0 >= 12' | wc -l | tr -d ' ')" -ge 2 ]; then
+        echo "<h2>$(html_esc "$T_REP_SENSOR_TABLE")</h2><table><tr><th>$(html_esc "$T_REP_COL_START")</th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_CV")</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th><th>$(html_esc "$T_REP_COL_FIRST24") ($u)</th></tr>"
+        grep '^Z|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g mm nr; do
+          (( c >= 12 )) || continue                                          # a sensor with a handful of readings says nothing
+          local zm zf=-; printf -v zm '%.0f' "$d"; fmt_into zm "$zm"
+          if [ -n "$nr" ]; then printf -v zf '%.0f' "$nr"; fmt_into zf "$zf"; else zf="&ndash;"; fi
+          echo "<tr><td>$(html_esc "$(date -r "$b" '+%Y-%m-%d %H:%M' 2>/dev/null)")</td><td>$c</td><td>$zm</td><td>${e}%</td><td>${f2}%</td><td>${g}%</td><td>$zf</td></tr>"
+        done
+        echo "</table><p class=\"muted\">$(html_esc "$T_REP_SENSOR_NOTE")</p>"
+      elif [ -n "$evrows" ]; then
         echo "<h2>$(html_esc "$T_REP_SENSORS")</h2><ul>"
         while IFS= read -r line; do echo "<li>$(html_esc "$line")</li>"; done <<<"$evrows"
         echo "</ul>"
@@ -1733,6 +2043,15 @@ svg{width:100%;height:auto}
         local rr ff; fmt_into rr "${rise:-0}"; fmt_into ff "${fall#-}"
         echo "<h2>$(html_esc "$T_REP_RATES")</h2><p>$(html_esc "$(tr_ "$T_REP_RISE" "d=$rr" "u=$u" "t=$risew")")<br>$(html_esc "$(tr_ "$T_REP_FALL" "d=$ff" "u=$u" "t=$fallw")")</p>"
       fi
+      # --- data quality: the longest gaps in the readings
+      local ysl yn ytot; ysl=$(grep -m1 '^YS|' <<<"$out"); IFS='|' read -r _ yn ytot <<<"$ysl"
+      echo "<h2>$(html_esc "$T_REP_QUALITY")</h2>"
+      if [ "${yn:-0}" -gt 0 ]; then
+        echo "<p>$(html_esc "$(tr_ "$T_REP_GAPS" "c=$yn" "t=$(fmt_span $(( ytot * 60 )))" "p=$(( ytot * 100 / (P_HRS * 60) ))")")</p>"
+        echo "<table><tr><th>$(html_esc "$T_REP_COL_START")</th><th>$(html_esc "$T_REP_COL_LEN")</th></tr>"
+        grep '^Y|' <<<"$out" | while IFS='|' read -r k a b; do echo "<tr><td>$a</td><td>$(html_esc "$(fmt_span $(( b * 60 )))")</td></tr>"; done
+        echo "</table>"
+      else echo "<p>$(html_esc "$T_REP_GAPS_NONE")</p>"; fi
       report_analysis
       echo "<p class=\"muted\">$(html_esc "$T_REP_DISCLAIMER")</p></body></html>"
     fi
@@ -2570,6 +2889,7 @@ main() {
   if [ -z "$offline" ] && [ -n "${epoch:-}" ]; then
     backfill_log "$epoch"    # first fill the gap (entries older than the current one), then log the current reading
     log_reading "$epoch" "$val"
+    auto_reports
   fi
 
   age_short=""

@@ -13,7 +13,7 @@ for day in range(0, 34):
     meals = [(7.5 + random.uniform(-.5, .5), random.uniform(35, 60)), (12.8 + random.uniform(-.7, .7), random.uniform(30, 55)),
              (19.0 + random.uniform(-.8, .8), random.uniform(35, 65))]
     low = None
-    if random.random() < (0.22 if day < 14 else 0.08):           # now and then a night low
+    if day in (2, 6, 10) or random.random() < (0.22 if day < 14 else 0.08):   # now and then a night low (always on three of the last days)
         low = (random.uniform(2.0, 4.5), random.uniform(60, 75))  # (hour, depth below baseline)
     noise, rows = 0.0, []
     for minute in range(0, 1440):

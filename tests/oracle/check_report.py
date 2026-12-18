@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
 """Independent check of the HTML report: recomputes everything from the CSV logs and compares it with the page.
-usage: check_report.py LOGDIR REPORT.html DAYS NOW [NIGHT_START NIGHT_END]   -> prints one line per check, 'OK ...' or 'BAD ...'."""
+usage: check_report.py LOGDIR REPORT.html DAYS|A..B NOW [NIGHT_START NIGHT_END]   -> prints one line per check, 'OK ...' or 'BAD ...'."""
 import sys, glob, csv, re, math, datetime as dt
 
-logdir, html, DAYS, NOW = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+logdir, html, PERIOD, NOW = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 # Windows are cut like the plugin does: by the UTC epoch when a row has one, otherwise by local date and time
-# (compared at minute precision against the window start).
+# (compared at minute precision against the window start). PERIOD is a number of days or a range of dates "A..B" (both included).
 now = dt.datetime.fromtimestamp(NOW)
-t0 = (now - dt.timedelta(days=DAYS)).replace(second=0, microsecond=0)
-t1 = (now - dt.timedelta(days=2 * DAYS)).replace(second=0, microsecond=0)
-e0, e1 = NOW - DAYS * 86400, NOW - 2 * DAYS * 86400
+if ".." in PERIOD:
+    A, B = PERIOD.split("..")
+    tA = dt.datetime.strptime(A, "%Y-%m-%d"); tB = dt.datetime.strptime(B, "%Y-%m-%d") + dt.timedelta(days=1)
+    e0, EEND = int(tA.timestamp()), int(tB.timestamp()); elen = EEND - e0
+    e1 = e0 - elen; t0 = tA; t1 = tA - dt.timedelta(seconds=elen); TEND = tB
+    DAYS = round(elen / 86400); HRS = (min(EEND, NOW) - e0) / 3600; PHRS = elen / 3600; NEND = min(EEND - 1, NOW)
+else:
+    DAYS = int(PERIOD)
+    t0 = (now - dt.timedelta(days=DAYS)).replace(second=0, microsecond=0)
+    t1 = (now - dt.timedelta(days=2 * DAYS)).replace(second=0, microsecond=0)
+    e0, e1 = NOW - DAYS * 86400, NOW - 2 * DAYS * 86400
+    EEND, TEND, HRS, PHRS, NEND = None, None, DAYS * 24, DAYS * 24, NOW
 seen, allrows = set(), []
 for f in glob.glob(logdir + "/*.log"):
     for r in csv.DictReader(open(f)):
@@ -30,7 +39,7 @@ def in_period(row, lo_epoch, lo_text, hi_epoch=None, hi_text=None):
         return ep >= lo_epoch and (hi_epoch is None or ep < hi_epoch)
     return t >= lo_text and (hi_text is None or t < hi_text)
 
-def stats(rows):
+def stats(rows, hrs):
     rows = [(r[0], r[1]) for r in rows]
     v = [x for _, x in rows]
     n = len(v)
@@ -40,7 +49,7 @@ def stats(rows):
     for t, x in rows:
         hb.setdefault(t.replace(minute=0), []).append(x)
     gm = sum(sum(l) / len(l) for l in hb.values()) / len(hb)
-    cov = min(100, 100 * len(hb) / (DAYS * 24))
+    cov = min(100, 100 * len(hb) / hrs)
     eps, cur = [], None
     tmin = lambda t: int(t.timestamp() // 60)
     for t, x in rows:
@@ -63,8 +72,8 @@ def stats(rows):
                 lows=len(eps), lowmin=sum(e[1] - e[0] + 1 for e in eps),
                 episodes=[(e[3].strftime("%Y-%m-%d %H:%M"), e[1] - e[0] + 1, e[2]) for e in eps])
 
-cur = stats([r for r in allrows if in_period(r, e0, t0)])
-prev = stats([r for r in allrows if in_period(r, e1, t1, e0, t0)])
+cur = stats([r for r in allrows if in_period(r, e0, t0, EEND, TEND)], HRS)
+prev = stats([r for r in allrows if in_period(r, e1, t1, e0, t0)], PHRS)
 s = open(html).read()
 text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<style>.*?</style>", "", s, flags=re.S)))
 bad = 0
@@ -88,7 +97,7 @@ gm = re.search(r"GMI \(est\. A1C\) ([\d.]+)%", text)
 check("GMI (shown only with >= 70% coverage)", (gm and float(gm.group(1)) == cur["gmi"]) if cur["cov"] >= 70 else gm is None)
 bar = [int(x) for x in re.findall(r"flex:(\d+);background", s)[:5]]
 check("time in ranges", bar == [cur["vl"], cur["lw"], cur["ir"], cur["hg"], cur["vh"]], f"{bar} vs {[cur[k] for k in ('vl','lw','ir','hg','vh')]}")
-eps = re.findall(r"<tr><td>(\d{4}-\d\d-\d\d \d\d:\d\d)</td><td>(\d+)</td><td>(\d+)</td></tr>", s)
+eps = re.findall(r"<tr><td>(\d{4}-\d\d-\d\d \d\d:\d\d)</td><td>(\d+)</td><td>(\d+)</td><td>[^<]*</td><td[^>]*>[^<]*</td></tr>", s)
 check("low episodes (the last 25)", [(a, int(b), int(c)) for a, b, c in eps] == cur["episodes"][-25:])
 
 def row(label):
@@ -106,6 +115,9 @@ for label, key in cmp_rows.items():
     else:
         e = (prev[key], cur[key])
     pct = "%" if key in ("cov", "gmi", "cv", "ir", None) else ""
+    if key == "gmi" and (cur["cov"] < 70 or prev["cov"] < 70):      # the plugin shows n/a unless both periods have 70% coverage
+        if (r[0], r[1]) != ("n/a", "n/a"): cmpbad += 1; print("   comparison row", label, "got", r[:2], "expected n/a")
+        continue
     if (r[0], r[1]) != (f"{e[0]}{pct}", f"{e[1]}{pct}"):
         cmpbad += 1; print("   comparison row", label, "got", r[:2], "expected", e)
 check("comparison with the previous period (10 rows)", cmpbad == 0)
@@ -118,7 +130,7 @@ def nearest_rank(l, p):
     l = sorted(l); k = max(1, math.ceil(p * len(l) / 100 - 1e-9)); return l[k - 1]
 hod = {}
 for row in allrows:
-    if in_period(row, e0, t0):
+    if in_period(row, e0, t0, EEND, TEND):
         hod.setdefault(row[0].hour, []).append(row[1])
 med = sorted((xx(h), yy(nearest_rank(l, 50))) for h, l in hod.items() if len(l) >= 3)
 pl = re.findall(r'<polyline points="([^"]+)" fill="none" stroke="#1b4f9c"', s)
@@ -127,7 +139,7 @@ check("median line of the daily profile", len(got) == len(med) and all(abs(a[0]-
 # --- night and day (default 00:00-06:00 and the rest; the night may span midnight)
 NS, NE = (int(sys.argv[5]), int(sys.argv[6])) if len(sys.argv) > 6 else (0, 6)
 is_night = lambda t: (NS <= t.hour < NE) if NS < NE else (t.hour >= NS or t.hour < NE)
-currows = [r for r in allrows if in_period(r, e0, t0)]
+currows = [r for r in allrows if in_period(r, e0, t0, EEND, TEND)]
 for name, label, sel in (("night", "Night \\(%02d:00-%02d:00\\)" % (NS, NE), is_night), ("day", "Day \\(%02d:00-%02d:00\\)" % (NE, NS), lambda t: not is_night(t))):
     v = [r[1] for r in currows if sel(r[0])]
     n = len(v); m = sum(v) / n; sd = math.sqrt(sum(x * x for x in v) / n - m * m)
@@ -173,7 +185,7 @@ check("narrow range and GRI in the comparison", gotc == want, f"{gotc} vs {want}
 exp_notes = []
 for r in csv.DictReader(open(logdir + "/notes.csv")):
     ep = int(r["epoch"])
-    if not (e0 <= ep <= NOW):
+    if not (e0 <= ep <= NEND):
         continue
     near = sorted((abs(x[2] - ep), x[2], x[1]) for x in allrows if x[2] is not None and abs(x[2] - ep) <= 600)
     nxt = [x[1] for x in allrows if x[2] is not None and 0 <= x[2] - ep <= 7200]
@@ -187,7 +199,7 @@ rowsep = sorted((x for x in allrows if x[2] is not None), key=lambda x: (x[0], x
 meals = []
 for r in csv.DictReader(open(logdir + "/notes.csv")):
     ep = int(r["epoch"])
-    if not (e0 <= ep <= NOW) or not any(w in r["note"].lower() for w in MEAL_WORDS):
+    if not (e0 <= ep <= NEND) or not any(w in r["note"].lower() for w in MEAL_WORDS):
         continue
     near = sorted((abs(x[2] - ep), x[2], x[1]) for x in rowsep if abs(x[2] - ep) <= 600)
     nxt = [(x[2] - ep, x[1]) for x in rowsep if 0 <= x[2] - ep <= 7200]
@@ -248,7 +260,7 @@ else:
 def marks_on(date):
     n = 0
     for r in csv.DictReader(open(logdir + "/notes.csv")):
-        if r["date"] == date and e0 <= int(r["epoch"]) <= NOW: n += 1
+        if r["date"] == date and e0 <= int(r["epoch"]) <= NEND: n += 1
     return n
 svgs = re.findall(r"<h3>(Best|Hardest) day: (\d{4}-\d\d-\d\d).*?(<svg.*?</svg>)", s, flags=re.S)
 okm = all(sv.count('r="7"') == marks_on(d) and "<polyline" in sv for _, d, sv in svgs)
@@ -258,7 +270,7 @@ check("day charts: a line and one marker per note of that day", bool(svgs) and o
 curves = {}
 for r in csv.DictReader(open(logdir + "/notes.csv")):
     ep = int(r["epoch"]); txt = r["note"].lower()
-    if not (e0 <= ep <= NOW): continue
+    if not (e0 <= ep <= NEND): continue
     word = next((w for w in MEAL_WORDS if w in txt), None)
     if word is None: continue
     near = sorted((abs(x[2] - ep), x[2], x[1]) for x in rowsep if abs(x[2] - ep) <= 600)
@@ -284,5 +296,96 @@ for w, sers in words_seen.items():
 if len(curves) >= 3: exp_curves["All meals (%d)" % len(curves)] = curve_of(list(curves.values()))
 got_curves = {a: b for a, b in re.findall(r"<title>([A-Za-z ]+ \(\d+\)): ([^<]*)</title></polyline>", s)}
 check("change after a meal: the mean curve of every meal word and of all meals", got_curves == exp_curves, f"{got_curves} vs {exp_curves}")
+# --- the consensus targets (fixed limits), how fast the glucose changes, MAGE and MODD, weeks, gaps, the fall before low episodes
+vals = [r[1] for r in currows]; N_ = len(vals)
+cnt = lambda f: sum(1 for x in vals if f(x))
+f1 = lambda x: "%.1f" % x
+exp_tg = [f1(100 - (cnt(lambda x: x < 54) + cnt(lambda x: 54 <= x < 70) + cnt(lambda x: 180 < x <= 250) + cnt(lambda x: x > 250)) * 100 / N_),
+          f1((cnt(lambda x: x < 54) + cnt(lambda x: 54 <= x < 70)) * 100 / N_), f1(cnt(lambda x: x < 54) * 100 / N_),
+          f1((cnt(lambda x: 180 < x <= 250) + cnt(lambda x: x > 250)) * 100 / N_), f1(cnt(lambda x: x > 250) * 100 / N_)]
+got_tg = re.findall(r"<tr><td>(?:Time in range \(70-180 mg/dL\)|Time below 70 mg/dL|Time below 54 mg/dL|Time above 180 mg/dL|Time above 250 mg/dL)</td><td>([\d.]+)%</td>", s)
+check("consensus targets: time in range, below 70, below 54, above 180, above 250", got_tg == exp_tg, f"{got_tg} vs {exp_tg}")
+tmn = lambda t: int((t - dt.datetime(2000, 1, 1)).total_seconds() // 60)     # local clock minutes, like the plugin
+seq = [(tmn(r[0]), r[1]) for r in currows]
+bins = [0] * 5; rcn = 0
+for i_, (tm_, v_) in enumerate(seq):
+    k_ = None
+    for q_ in range(i_ - 1, -1, -1):
+        if seq[q_][0] <= tm_ - 15: k_ = q_; break
+    if k_ is None or tm_ - seq[k_][0] > 20: continue
+    rt = (v_ - seq[k_][1]) / (tm_ - seq[k_][0]); rcn += 1
+    bins[0 if rt < -2 else 1 if rt < -1 else 2 if rt <= 1 else 3 if rt <= 2 else 4] += 1
+exp_rc = [f1(b * 100 / rcn) for b in bins]
+got_rc = [re.search(lab + r" \(\w+ [\d.]+ mg/dL per minute\) ([\d.]+)%", text) for lab in ("Falling fast", "Falling", "Steady", "Rising", "Rising fast")]
+check("how fast the glucose changes: five shares of the readings", [m.group(1) if m else None for m in got_rc] == exp_rc, f"{[m and m.group(1) for m in got_rc]} vs {exp_rc}")
+# MAGE (zigzag over the 15-minute means, threshold = their SD) and MODD (consecutive days, same quarter of an hour)
+qs = {}
+for tm_, v_ in seq: qs.setdefault(tm_ // 15, []).append(v_)
+qk = sorted(qs); qm = [sum(qs[b]) / len(qs[b]) for b in qk]
+mean_q = sum(qm) / len(qm); sd_q = math.sqrt(max(0, sum(x * x for x in qm) / len(qm) - mean_q ** 2))
+state, hi_, lo_, prev, amps = 0, qm[0], qm[0], None, []
+for x in qm:
+    if state == 0:
+        hi_ = max(hi_, x); lo_ = min(lo_, x)
+        if sd_q > 0 and x >= lo_ + sd_q: state, prev, hi_ = 1, lo_, x
+        elif sd_q > 0 and x <= hi_ - sd_q: state, prev, lo_ = -1, hi_, x
+    elif state == 1:
+        if x > hi_: hi_ = x
+        elif x <= hi_ - sd_q: amps.append(hi_ - prev); prev = hi_; state = -1; lo_ = x
+    else:
+        if x < lo_: lo_ = x
+        elif x >= lo_ + sd_q: amps.append(prev - lo_); prev = lo_; state = 1; hi_ = x
+mage = sum(amps) / len(amps) if amps else None
+diffs = [abs(qs_m - sum(qs[b - 96]) / len(qs[b - 96])) for b, qs_m in zip(qk, qm) if (b - 96) in qs]
+modd = sum(diffs) / len(diffs) if diffs else None
+mm_ = re.search(r"MAGE \(mean swing\) (\d+) mg/dL", text); md_ = re.search(r"MODD \(day to day\) (\d+) mg/dL", text)
+check("MAGE (mean of the swings over one SD of the 15-minute means)", (mage is None and mm_ is None) or (mm_ and int(mm_.group(1)) == int("%.0f" % mage)), f"{mm_ and mm_.group(1)} vs {mage}")
+check("MODD (mean difference between consecutive days)", (modd is None and md_ is None) or (md_ and int(md_.group(1)) == int("%.0f" % modd)), f"{md_ and md_.group(1)} vs {modd}")
+# gaps of more than 30 minutes between readings
+gaps = [(seq[i_ - 1][0], seq[i_][0] - seq[i_ - 1][0], currows[i_ - 1][0]) for i_ in range(1, len(seq)) if seq[i_][0] - seq[i_ - 1][0] > 30]
+def span(m):
+    d_, h_, mi = m // 1440, (m % 1440) // 60, m % 60
+    return f"{d_} d {h_} h" if d_ else f"{h_} h {mi} min" if h_ else f"{mi} min"
+mg = re.search(r"(\d+) gaps of more than 30 minutes in the readings, ([^(]*) in all \((\d+)% of the period\)", text)
+exp_g = (len(gaps), span(sum(g[1] for g in gaps)), sum(g[1] for g in gaps) * 100 // (HRS * 60))
+check("data quality: the number of gaps, their total and share", (len(gaps) == 0 and mg is None) or (bool(mg) and (int(mg.group(1)), mg.group(2).strip(), int(mg.group(3))) == exp_g), f"{mg and mg.groups()} vs {exp_g}")
+top = []
+rest = list(gaps)
+for _ in range(5):
+    if not rest: break
+    b_ = max(range(len(rest)), key=lambda i2: (rest[i2][1], -i2)); top.append(rest.pop(b_))
+exp_top = [(g[2].strftime("%Y-%m-%d %H:%M"), span(g[1])) for g in top]
+got_top = re.findall(r"<tr><td>(\d{4}-\d\d-\d\d \d\d:\d\d)</td><td>([^<]*)</td></tr>", s[s.find("Data quality"):s.find("Analysis and gentle")])
+check("data quality: the five longest gaps", got_top == exp_top, f"{got_top} vs {exp_top}")
+# the fall in the 30 minutes before a low episode
+exp_fall = []
+epis = cur["episodes"][-25:]
+for when, mins, low in epis:
+    t_ = dt.datetime.strptime(when, "%Y-%m-%d %H:%M"); tm0 = tmn(t_)
+    idx = next(i_ for i_, r_ in enumerate(currows) if r_[0] == t_ and r_[1] < LO)
+    prevv = None
+    for q_ in range(idx - 1, -1, -1):
+        if seq[q_][0] <= tm0 - 30:
+            if tm0 - seq[q_][0] <= 40: prevv = seq[q_][1] - currows[idx][1]
+            break
+    exp_fall.append(prevv)
+got_fall = re.findall(r"<tr><td>\d{4}-\d\d-\d\d \d\d:\d\d</td><td>\d+</td><td>\d+</td><td>([^<]*)</td>", s[s.find("<h2>Low episodes ("):])
+def shown(f): return "&ndash;" if f is None else "0" if f == 0 else ("-" if f > 0 else "+") + str(abs(f))
+check("low episodes: the change in the 30 minutes before", got_fall[:len(epis)] == [shown(f) for f in exp_fall], f"{got_fall[:len(epis)]} vs {[shown(f) for f in exp_fall]}")
+
+# --- week by week (Monday to Sunday) for periods of three weeks or more
+if DAYS >= 21:
+    wk = {}
+    for r_ in currows:
+        wk.setdefault((r_[0] - dt.timedelta(days=r_[0].weekday())).date(), []).append(r_)
+    exp_w = []
+    for mon in sorted(wk):
+        rows_ = wk[mon]; v_ = [x[1] for x in rows_]; n_ = len(v_); m_ = sum(v_) / n_; sd_ = math.sqrt(max(0, sum(x * x for x in v_) / n_ - m_ * m_))
+        exp_w.append((min(x[0] for x in rows_).strftime("%Y-%m-%d"), len({x[0].date() for x in rows_}), int(100 * sum(x < LO for x in v_) / n_ + 0.5),
+                      int(100 * sum(LO <= x <= HI for x in v_) / n_ + 0.5), int(100 * sum(x > HI for x in v_) / n_ + 0.5), int(m_ + 0.5), int(100 * sd_ / m_ + 0.5), n_))
+    got_w = [(a, int(b), int(c), int(d), int(e), int(f), int(g), int(h)) for a, b, c, d, e, f, g, h in
+             re.findall(r"<title>(\d{4}-\d\d-\d\d) \((\d+)\): (\d+)% below, (\d+)% in range, (\d+)% above; (\d+) mg/dL; CV (\d+)%; (\d+)</title>", s)]
+    check("week by week: days, shares, mean, CV and readings of every week (%d weeks)" % len(exp_w), got_w == exp_w, f"{got_w} vs {exp_w}")
+
 check("print stylesheet", "@media print" in s)
 sys.exit(1 if bad else 0)

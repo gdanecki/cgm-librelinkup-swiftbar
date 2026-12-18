@@ -37,6 +37,7 @@ Reports                                         <- only while logging is on
   Last 7 days                                   <- HTML report from the log, opens in the browser
   Last 14 days
   Last 30 days
+  This month                                    <- also: Last month, Custom range… (a dialog asks for the dates), Open saved reports
 Info                                            <- submenu with the facts about the reading
   Measured: 15-12-2026 13:07:05 (just now)
   Change: +4 mg/dL in 1 min                     <- vs the previous reading (1-30 min apart)
@@ -47,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.14.0)
+  About / documentation (v1.15.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -123,6 +124,12 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
 - **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
   very high `>250` mg/dL; shown in your unit).
+- **Against the consensus targets**: the time in range, below 70 and 54, above 180 and 250 mg/dL, and the CV, each with the international target
+  (Battelino et al., 2019, for adults with type 1 or 2 diabetes) and whether it is met. It uses the consensus's fixed limits, not your own range.
+- **MAGE and MODD** (two more cards): the average size of the real swings (those larger than one standard deviation of the 15-minute means; a zigzag
+  filter finds them) and the average difference between the same time of day on consecutive days. Smaller is steadier for both.
+- **How fast the glucose changes**: the share of readings falling fast, falling, steady, rising and rising fast over the previous 15 minutes (limits 1 and
+  2 mg/dL per minute, as the Libre arrows). A steadier, more linear curve has a bigger grey middle.
 - **GRI** (glycemia risk index): the time very low, low, high and very high condensed into one number from 0 (best) to 100 (worst),
   with its zone A-E, using the consensus limits 54 / 70 / 180 / 250 mg/dL (not your own range), also in the comparison.
 - **Time in narrow range** (80-140 mg/dL by default; `NARROW_LOW` / `NARROW_HIGH`), as a card and in the comparison.
@@ -144,8 +151,12 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Best and hardest day**: a 24-hour chart of the day with the most and the day with the least time in range (days with readings in at least 12
   hours), with your notes (numbered under the chart), new sensors and the readings below the range marked.
-- **Low episodes** (the last 25): start, minutes and lowest value.
-- **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day.
+- **Low episodes** (the last 25): start, minutes, lowest value, the change in the 30 minutes before (a fall is a minus) and your notes from the three hours
+  before, with how many started at night (`NIGHT_START` to `NIGHT_END`) and how many by day.
+- **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day. When two or more sensors
+  had readings, a **Sensor by sensor** table gives each one's readings, mean, CV, time in and below range and its mean in the first 24 hours.
+- **Week by week** (periods of three weeks or more): a stacked bar of time below, in and above the range for every week, Monday to Sunday.
+- **Data quality**: the gaps of more than 30 minutes (how many, their total and share of the period) and the five longest.
 - **Notes** you added (the last 100 of the period), each with the reading nearest to it (within 10 minutes) and the highest and
   lowest reading of the next two hours, so a meal or a dose can be read against what followed (see [Notes](#notes)).
 - **After meals**, when at least three notes of the period contain a meal word (`MEAL_WORDS`: *meal, lunch, dinner, breakfast, supper,
@@ -160,6 +171,14 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   the hours where the curve is highest, lowest and least predictable, nights against days, weekends against weekdays, low episodes that
   cluster at one time of day, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
   medication doses, only points to your care team, and needs at least 30% data coverage. These are not medical advice.
+
+Besides the last 7, 14 or 30 days, a report can cover **this month** (so far), **last month**, any calendar month (`--report 2026-11`) or a range of dates,
+both included (`--report 2026-12-01..2026-12-15`, at most a year; *Reports → Custom range…* asks for it in a dialog). The comparison is then with the
+period before it: the month before a month, or as many days as the range had. The file is named after the period, e.g. `report-2026-11.html`.
+
+**Saved reports.** With `REPORT_AUTO=1` the plugin saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report
+of the month that has just ended, into `report/archive/` (`report-2026-W51.html`, `report-2026-11.html`), and shows a notification. It checks once an
+hour, builds the report in the background and never makes the same one twice; *Reports → Open saved reports* opens the folder. It is off by default.
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
 name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in

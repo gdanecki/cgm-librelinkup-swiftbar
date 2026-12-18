@@ -28,7 +28,7 @@ Informacje                             <- podmenu: czas pomiaru, zmiana, sensor
 - Linia **sensora**: wiek bieżącego sensora i czas, który mu został, z jednorazowym alarmem przed jego końcem.
 - **Wiele osób**: konto obserwujące kilka osób może wybrać, kogo pokazywać (`LLU_PATIENT`).
 - Podmenu **Ostatnie 24 h**: wykres godzinowy, min / maks / średnia, czas w zakresie, zmienność (SD, CV) i epizody niskiej glikemii.
-- **Raporty HTML** (7, 14 lub 30 dni): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
+- **Raporty HTML** (7, 14 lub 30 dni, miesiąc albo dowolny zakres dat; opcjonalnie zapisywane co tydzień i co miesiąc): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
   i dzień oraz tabela dzień po dniu; **eksport CSV** logu.
 - **Diagnostyka** (`--doctor` albo *Tools → Diagnostics*): sprawdza narzędzia, ustawienia, Pęk kluczy, połączenie, logi i SwiftBar i drukuje raport, który można bezpiecznie udostępnić.
 - **Notatki** (posiłek, insulina, wysiłek) z menu (także jednym kliknięciem); raport pokazuje je razem z glikemią wokół nich.

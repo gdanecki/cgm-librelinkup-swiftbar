@@ -5,9 +5,9 @@
 
 T0=$(( $(date +%s) - 7200 ))
 # (the alert window is shown from a background job, hence the short wait)
-count() { local n; sleep 0.4; n=$(grep -c " alert $1" "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
-total() { local n; sleep 0.4; n=$(grep -c ' alert ' "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
-log()   { sleep 0.4; cat "$SB/alerts.log" 2>/dev/null; }
+count() { local n; sleep 0.7; n=$(grep -c " alert $1" "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
+total() { local n; sleep 0.7; n=$(grep -c ' alert ' "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
+log()   { sleep 0.7; cat "$SB/alerts.log" 2>/dev/null; }
 reset() { rm -f "$SB/alerts.log" "$C"/alert.* "$C/recent"; }
 
 # sim N 'bash arithmetic of i' TREND [VAR=VALUE...]: one reading per minute for N minutes.

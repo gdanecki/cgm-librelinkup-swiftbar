@@ -73,7 +73,7 @@ plug_script() {
 }
 first_line() { printf '%s\n' "$1" | sed -n 1p; }
 nlines() { [ -f "$1" ] && grep -c . "$1" | tr -d ' ' || echo 0; }
-alerts() { sleep "${ALERT_WAIT:-0.5}"; nlines "$SB/alerts.log"; }       # alerts are shown from a background job
+alerts() { sleep "${ALERT_WAIT:-0.8}"; nlines "$SB/alerts.log"; }       # alerts are shown from a background job
 
 # wait_for FILE [SECONDS]: waits for a file written by a background job of the plugin (default 20 s).
 wait_for() { local i; for (( i = 0; i < ${2:-20} * 10; i++ )); do [ -e "$1" ] && return 0; sleep 0.1; done; return 1; }

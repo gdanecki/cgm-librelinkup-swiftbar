@@ -10,43 +10,58 @@ th{background:#f5f5f5}td:first-child,th:first-child{text-align:left}.cards{displ
 svg{width:100%;height:auto}
 @media print{body{margin:0;max-width:none;font-size:12px}h2{break-after:avoid}table,svg,.cards,.bar{break-inside:avoid}.card{border-color:#999}}</style></head><body>
 <h1>Glucose report</h1>
-<p class="muted">Last 14 days &middot; generated 18-12-2026 12:42 from the local log files; nothing is sent anywhere</p>
+<p class="muted">Last 14 days &middot; generated 18-12-2026 13:21 from the local log files; nothing is sent anywhere</p>
 <h2>Summary</h2><div class="cards">
-<div class="card"><span class="muted">Readings</span><b>19761</b></div>
+<div class="card"><span class="muted">Readings</span><b>19764</b></div>
 <div class="card"><span class="muted">Data coverage</span><b>100%</b></div>
 <div class="card"><span class="muted">Mean glucose</span><b>125 <small>mg/dL</small></b></div>
 <div class="card"><span class="muted">GMI (est. A1C)</span><b>6.3%</b></div>
-<div class="card"><span class="muted">Standard deviation</span><b>21 <small>mg/dL</small></b></div>
-<div class="card"><span class="muted">Variability (CV)</span><b>17%</b></div>
-<div class="card"><span class="muted">Lowest / highest</span><b>45 / 202 <small>mg/dL</small></b></div>
-<div class="card"><span class="muted">Time in narrow range (80-140 mg/dL)</span><b>75%</b></div>
-<div class="card"><span class="muted">GRI (glycemia risk index)</span><b>2.9 <small>(A)</small></b></div>
+<div class="card"><span class="muted">Standard deviation</span><b>22 <small>mg/dL</small></b></div>
+<div class="card"><span class="muted">Variability (CV)</span><b>18%</b></div>
+<div class="card"><span class="muted">Lowest / highest</span><b>45 / 207 <small>mg/dL</small></b></div>
+<div class="card"><span class="muted">Time in narrow range (80-140 mg/dL)</span><b>74%</b></div>
+<div class="card"><span class="muted">GRI (glycemia risk index)</span><b>4.3 <small>(A)</small></b></div>
+<div class="card"><span class="muted">MAGE (mean swing)</span><b>59 <small>mg/dL</small></b></div>
+<div class="card"><span class="muted">MODD (day to day)</span><b>9 <small>mg/dL</small></b></div>
 </div><p class="muted">GRI condenses the time very low, low, high and very high into one number, 0 (best) to 100 (worst), with the consensus limits 54, 70, 180 and 250 mg/dL. Zone A: below 20, B: 20-40, C: 40-60, D: 60-80, E: 80 and more.</p>
+<p class="muted">MAGE is the average size of the swings that are larger than one standard deviation (of the 15-minute means), so it shows how big the real ups and downs are. MODD is the average difference between the same time of day on consecutive days, so it shows how repeatable the days are. Smaller is steadier for both.</p>
 <h2>Time in ranges</h2>
 <div class="bar"><div style="flex:1;background:#a0151b"></div><div style="flex:0;background:#e5322d"></div><div style="flex:98;background:#2e9b4a">98%</div><div style="flex:1;background:#f0a020"></div><div style="flex:0;background:#c76a00"></div></div>
 <div class="legend"><span><i style="background:#a0151b"></i>Very low (below 54 mg/dL)</span><span><i style="background:#e5322d"></i>Low (54-70 mg/dL)</span><span><i style="background:#2e9b4a"></i>In range (70-180 mg/dL)</span><span><i style="background:#f0a020"></i>High (180-250 mg/dL)</span><span><i style="background:#c76a00"></i>Very high (above 250 mg/dL)</span></div>
+<h2>Against the consensus targets</h2><table><tr><th></th><th>Yours</th><th>Target</th><th></th></tr>
+<tr><td>Time in range (70-180 mg/dL)</td><td>97.8%</td><td>&gt;= 70%</td><td style="color:#2e9b4a;font-weight:bold">met</td></tr>
+<tr><td>Time below 70 mg/dL</td><td>1.3%</td><td>&lt; 4%</td><td style="color:#2e9b4a;font-weight:bold">met</td></tr>
+<tr><td>Time below 54 mg/dL</td><td>0.9%</td><td>&lt; 1%</td><td style="color:#2e9b4a;font-weight:bold">met</td></tr>
+<tr><td>Time above 180 mg/dL</td><td>1.0%</td><td>&lt; 25%</td><td style="color:#2e9b4a;font-weight:bold">met</td></tr>
+<tr><td>Time above 250 mg/dL</td><td>0.0%</td><td>&lt; 5%</td><td style="color:#2e9b4a;font-weight:bold">met</td></tr>
+<tr><td>Variability (CV)</td><td>18%</td><td>&lt;= 36%</td><td style="color:#2e9b4a;font-weight:bold">met</td></tr></table>
+<p class="muted">International consensus targets for adults with type 1 or type 2 diabetes (Battelino et al., 2019), with the fixed limits 3.0 / 3.9 / 10.0 / 13.9 mmol/L (54 / 70 / 180 / 250 mg/dL), not your own range. Older or higher-risk people and pregnancy have different targets: ask your care team.</p>
+<h2>How fast the glucose changes</h2>
+<div class="bar"><div style="flex:0.1;background:#3b6fb6" title="Falling fast (over 2 mg/dL per minute): 0.1%"></div><div style="flex:1.0;background:#9db9e0" title="Falling (over 1 mg/dL per minute): 1.0%"></div><div style="flex:97.8;background:#cfcfcf" title="Steady (under 1 mg/dL per minute): 97.8%">97%</div><div style="flex:1.0;background:#f2c28b" title="Rising (over 1 mg/dL per minute): 1.0%"></div><div style="flex:0.1;background:#d9822b" title="Rising fast (over 2 mg/dL per minute): 0.1%"></div></div>
+<div class="legend"><span><i style="background:#3b6fb6"></i>Falling fast (over 2 mg/dL per minute) 0.1%</span><span><i style="background:#9db9e0"></i>Falling (over 1 mg/dL per minute) 1.0%</span><span><i style="background:#cfcfcf"></i>Steady (under 1 mg/dL per minute) 97.8%</span><span><i style="background:#f2c28b"></i>Rising (over 1 mg/dL per minute) 1.0%</span><span><i style="background:#d9822b"></i>Rising fast (over 2 mg/dL per minute) 0.1%</span></div>
+<p class="muted">The share of readings by how fast the glucose was changing over the previous 15 minutes. A steadier, more linear curve spends more of its time in the grey middle.</p>
 <h2>Compared with the previous 14 days</h2>
 <table><tr><th></th><th>Previous 14 days</th><th>Last 14 days</th><th>Change</th></tr>
-<tr><td>Readings</td><td>19758</td><td>19761</td><td>+3</td></tr>
+<tr><td>Readings</td><td>19746</td><td>19764</td><td>+18</td></tr>
 <tr><td>Data coverage</td><td>100%</td><td>100%</td><td>0</td></tr>
-<tr><td>Mean glucose (mg/dL)</td><td>146</td><td>125</td><td>-21</td></tr>
+<tr><td>Mean glucose (mg/dL)</td><td>147</td><td>125</td><td>-22</td></tr>
 <tr><td>GMI (est. A1C)</td><td>6.8%</td><td>6.3%</td><td>-0.5</td></tr>
-<tr><td>Variability (CV)</td><td>14%</td><td>17%</td><td>+3</td></tr>
-<tr><td>Time in range</td><td>93%</td><td>98%</td><td>+5</td></tr>
+<tr><td>Variability (CV)</td><td>14%</td><td>18%</td><td>+4</td></tr>
+<tr><td>Time in range</td><td>92%</td><td>98%</td><td>+6</td></tr>
 <tr><td>Time below range</td><td>0%</td><td>1%</td><td>+1</td></tr>
-<tr><td>Time above range</td><td>7%</td><td>1%</td><td>-6</td></tr>
-<tr><td>Time in narrow range (80-140 mg/dL)</td><td>47%</td><td>75%</td><td>+28</td></tr>
-<tr><td>GRI (glycemia risk index)</td><td>6.0</td><td>2.9</td><td>-3.1</td></tr>
-<tr><td>Low episodes</td><td>2</td><td>3</td><td>+1</td></tr>
-<tr><td>Minutes below range</td><td>56</td><td>153</td><td>+97</td></tr>
+<tr><td>Time above range</td><td>8%</td><td>1%</td><td>-7</td></tr>
+<tr><td>Time in narrow range (80-140 mg/dL)</td><td>47%</td><td>74%</td><td>+27</td></tr>
+<tr><td>GRI (glycemia risk index)</td><td>6.4</td><td>4.3</td><td>-2.1</td></tr>
+<tr><td>Low episodes</td><td>1</td><td>5</td><td>+4</td></tr>
+<tr><td>Minutes below range</td><td>17</td><td>254</td><td>+237</td></tr>
 </table>
 <h2>Night and day</h2><table><tr><th></th><th>Readings</th><th>Mean (mg/dL)</th><th>Variability (CV)</th><th>In range</th><th>Below</th><th>Above</th><th>Narrow 80-140</th></tr>
-<tr><td>Night (00:00-06:00)</td><td>4942</td><td>103</td><td>11%</td><td>97%</td><td>3%</td><td>0%</td><td>96%</td></tr>
-<tr><td>Day (06:00-00:00)</td><td>14819</td><td>132</td><td>14%</td><td>99%</td><td>0%</td><td>1%</td><td>68%</td></tr>
+<tr><td>Night (00:00-06:00)</td><td>4937</td><td>102</td><td>13%</td><td>95%</td><td>5%</td><td>0%</td><td>94%</td></tr>
+<tr><td>Day (06:00-00:00)</td><td>14827</td><td>133</td><td>15%</td><td>99%</td><td>0%</td><td>1%</td><td>68%</td></tr>
 </table>
 <h2>Weekdays and weekends</h2><table><tr><th></th><th>Readings</th><th>Mean (mg/dL)</th><th>Variability (CV)</th><th>In range</th><th>Below</th><th>Above</th><th>Narrow 80-140</th></tr>
-<tr><td>Weekdays (Mon-Fri)</td><td>14102</td><td>125</td><td>18%</td><td>98%</td><td>1%</td><td>1%</td><td>74%</td></tr>
-<tr><td>Weekends (Sat-Sun)</td><td>5659</td><td>125</td><td>16%</td><td>100%</td><td>0%</td><td>0%</td><td>77%</td></tr>
+<tr><td>Weekdays (Mon-Fri)</td><td>14103</td><td>125</td><td>18%</td><td>97%</td><td>1%</td><td>1%</td><td>74%</td></tr>
+<tr><td>Weekends (Sat-Sun)</td><td>5661</td><td>124</td><td>17%</td><td>99%</td><td>1%</td><td>0%</td><td>76%</td></tr>
 </table>
 <h2>Daily profile</h2>
 <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg">
@@ -72,9 +87,9 @@ svg{width:100%;height:auto}
 <text x="473.5" y="290" font-size="11" text-anchor="middle" fill="#666">15:00</text>
 <text x="556.3" y="290" font-size="11" text-anchor="middle" fill="#666">18:00</text>
 <text x="639.0" y="290" font-size="11" text-anchor="middle" fill="#666">21:00</text>
-<polygon points="59.8,199.0 87.4,200.0 115.0,200.0 142.5,202.0 170.1,201.0 197.7,189.0 225.3,157.0 252.9,150.0 280.5,158.0 308.0,180.0 335.6,186.0 363.2,157.0 390.8,141.0 418.4,130.0 446.0,153.0 473.5,169.0 501.1,163.0 528.7,144.0 556.3,125.0 583.9,123.0 611.5,147.0 639.0,175.0 666.6,179.0 694.2,183.0 694.2,206.0 666.6,206.0 639.0,200.0 611.5,193.0 583.9,172.0 556.3,179.0 528.7,193.0 501.1,195.0 473.5,194.0 446.0,191.0 418.4,182.0 390.8,181.0 363.2,196.0 335.6,201.0 308.0,201.0 280.5,194.0 252.9,177.0 225.3,200.0 197.7,211.0 170.1,265.0 142.5,254.0 115.0,212.0 87.4,210.0 59.8,209.0 " fill="#bcd3f2"/>
-<polygon points="59.8,202.0 87.4,203.0 115.0,203.0 142.5,205.0 170.1,204.0 197.7,197.0 225.3,170.0 252.9,157.0 280.5,170.0 308.0,190.0 335.6,192.0 363.2,176.0 390.8,153.0 418.4,149.0 446.0,168.0 473.5,184.0 501.1,186.0 528.7,173.0 556.3,144.0 583.9,138.0 611.5,161.0 639.0,188.0 666.6,197.0 694.2,199.0 694.2,203.0 666.6,201.0 639.0,197.0 611.5,183.0 583.9,153.0 556.3,168.0 528.7,187.0 501.1,192.0 473.5,191.0 446.0,185.0 418.4,164.0 390.8,169.0 363.2,191.0 335.6,198.0 308.0,197.0 280.5,187.0 252.9,170.0 225.3,190.0 197.7,205.0 170.1,211.0 142.5,210.0 115.0,208.0 87.4,207.0 59.8,206.0 " fill="#7fa9e6"/>
-<polyline points="59.8,204.0 87.4,205.0 115.0,205.0 142.5,207.0 170.1,207.0 197.7,202.0 225.3,182.0 252.9,163.0 280.5,178.0 308.0,194.0 335.6,195.0 363.2,185.0 390.8,162.0 418.4,157.0 446.0,177.0 473.5,188.0 501.1,189.0 528.7,183.0 556.3,155.0 583.9,145.0 611.5,172.0 639.0,193.0 666.6,199.0 694.2,201.0 " fill="none" stroke="#1b4f9c" stroke-width="2"/>
+<polygon points="59.8,198.0 87.4,199.0 115.0,201.0 142.5,202.0 170.1,201.0 197.7,190.0 225.3,164.0 252.9,152.0 280.5,159.0 308.0,184.0 335.6,185.0 363.2,154.0 390.8,139.0 418.4,138.0 446.0,154.0 473.5,163.0 501.1,159.0 528.7,131.0 556.3,120.0 583.9,131.0 611.5,155.0 639.0,176.0 666.6,182.0 694.2,182.0 694.2,207.0 666.6,204.0 639.0,202.0 611.5,196.0 583.9,184.0 556.3,173.0 528.7,190.0 501.1,195.0 473.5,195.0 446.0,193.0 418.4,179.0 390.8,172.0 363.2,192.0 335.6,201.0 308.0,201.0 280.5,193.0 252.9,179.0 225.3,198.0 197.7,210.0 170.1,265.0 142.5,262.0 115.0,228.0 87.4,211.0 59.8,209.0 " fill="#bcd3f2"/>
+<polygon points="59.8,201.0 87.4,202.0 115.0,204.0 142.5,205.0 170.1,205.0 197.7,197.0 225.3,172.0 252.9,159.0 280.5,170.0 308.0,191.0 335.6,192.0 363.2,168.0 390.8,146.0 418.4,155.0 446.0,179.0 473.5,187.0 501.1,184.0 528.7,160.0 556.3,134.0 583.9,139.0 611.5,168.0 639.0,191.0 666.6,196.0 694.2,199.0 694.2,204.0 666.6,200.0 639.0,198.0 611.5,190.0 583.9,164.0 556.3,155.0 528.7,183.0 501.1,191.0 473.5,192.0 446.0,187.0 418.4,172.0 390.8,163.0 363.2,184.0 335.6,197.0 308.0,197.0 280.5,185.0 252.9,170.0 225.3,191.0 197.7,205.0 170.1,213.0 142.5,211.0 115.0,209.0 87.4,206.0 59.8,206.0 " fill="#7fa9e6"/>
+<polyline points="59.8,203.0 87.4,204.0 115.0,206.0 142.5,207.0 170.1,208.0 197.7,202.0 225.3,183.0 252.9,163.0 280.5,177.0 308.0,195.0 335.6,194.0 363.2,178.0 390.8,156.0 418.4,164.0 446.0,184.0 473.5,189.0 501.1,188.0 528.7,174.0 556.3,147.0 583.9,147.0 611.5,181.0 639.0,195.0 666.6,198.0 694.2,202.0 " fill="none" stroke="#1b4f9c" stroke-width="2"/>
 <text x="6" y="290" font-size="11" fill="#666">mg/dL</text></svg>
 <p class="muted">Every reading of the period grouped by hour of the day: median (line), 25-75% (darker band) and 5-95% (lighter band). The green area is your target range. Hours with fewer than 3 readings are left out.</p>
 <h2>Heat map: every hour of every day</h2>
@@ -100,343 +115,343 @@ svg{width:100%;height:auto}
 <rect x="305.8" y="16" width="26.1" height="13" fill="#eee"/>
 <rect x="332.8" y="16" width="26.1" height="13" fill="#eee"/>
 <rect x="359.9" y="16" width="26.1" height="13" fill="#eee"/>
-<rect x="387.0" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 12:00: 184 mg/dL, 16</title></rect>
-<rect x="414.1" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 13:00: 183 mg/dL, 58</title></rect>
-<rect x="441.2" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 14:00: 158 mg/dL, 58</title></rect>
-<rect x="468.2" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 15:00: 144 mg/dL, 58</title></rect>
-<rect x="495.3" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 16:00: 148 mg/dL, 59</title></rect>
-<rect x="522.4" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 17:00: 160 mg/dL, 59</title></rect>
-<rect x="549.5" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 18:00: 191 mg/dL, 56</title></rect>
-<rect x="576.6" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 19:00: 188 mg/dL, 58</title></rect>
-<rect x="603.7" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 20:00: 151 mg/dL, 59</title></rect>
-<rect x="630.8" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 21:00: 137 mg/dL, 58</title></rect>
-<rect x="657.8" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 22:00: 133 mg/dL, 58</title></rect>
-<rect x="684.9" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 23:00: 129 mg/dL, 60</title></rect>
+<rect x="387.0" y="16" width="26.1" height="13" fill="#eee"/>
+<rect x="414.1" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 13:00: 188 mg/dL, 37</title></rect>
+<rect x="441.2" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 14:00: 163 mg/dL, 58</title></rect>
+<rect x="468.2" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 15:00: 148 mg/dL, 59</title></rect>
+<rect x="495.3" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 16:00: 155 mg/dL, 58</title></rect>
+<rect x="522.4" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 17:00: 187 mg/dL, 57</title></rect>
+<rect x="549.5" y="16" width="26.1" height="13" fill="#f0a020"><title>2026-12-04 18:00: 196 mg/dL, 58</title></rect>
+<rect x="576.6" y="16" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-04 19:00: 161 mg/dL, 58</title></rect>
+<rect x="603.7" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 20:00: 140 mg/dL, 59</title></rect>
+<rect x="630.8" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 21:00: 136 mg/dL, 57</title></rect>
+<rect x="657.8" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 22:00: 130 mg/dL, 60</title></rect>
+<rect x="684.9" y="16" width="26.1" height="13" fill="#4fb76a"><title>2026-12-04 23:00: 130 mg/dL, 59</title></rect>
 <text x="58" y="41.0" font-size="10" text-anchor="end" fill="#666">05-12</text>
-<rect x="62.0" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 00:00: 107 mg/dL, 59</title></rect>
-<rect x="89.1" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 01:00: 104 mg/dL, 55</title></rect>
-<rect x="116.2" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 02:00: 105 mg/dL, 60</title></rect>
-<rect x="143.2" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 03:00: 102 mg/dL, 60</title></rect>
-<rect x="170.3" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 04:00: 99 mg/dL, 60</title></rect>
-<rect x="197.4" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 05:00: 104 mg/dL, 58</title></rect>
-<rect x="224.5" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 06:00: 119 mg/dL, 60</title></rect>
-<rect x="251.6" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 07:00: 139 mg/dL, 58</title></rect>
-<rect x="278.7" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 08:00: 132 mg/dL, 60</title></rect>
-<rect x="305.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 09:00: 116 mg/dL, 59</title></rect>
-<rect x="332.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 10:00: 117 mg/dL, 58</title></rect>
-<rect x="359.9" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 11:00: 124 mg/dL, 60</title></rect>
-<rect x="387.0" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 12:00: 154 mg/dL, 58</title></rect>
-<rect x="414.1" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 13:00: 154 mg/dL, 59</title></rect>
-<rect x="441.2" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 14:00: 131 mg/dL, 59</title></rect>
-<rect x="468.2" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 15:00: 124 mg/dL, 57</title></rect>
-<rect x="495.3" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 16:00: 121 mg/dL, 57</title></rect>
-<rect x="522.4" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 17:00: 120 mg/dL, 58</title></rect>
-<rect x="549.5" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 18:00: 144 mg/dL, 60</title></rect>
-<rect x="576.6" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 19:00: 172 mg/dL, 59</title></rect>
-<rect x="603.7" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 20:00: 151 mg/dL, 58</title></rect>
-<rect x="630.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 21:00: 121 mg/dL, 60</title></rect>
-<rect x="657.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 22:00: 110 mg/dL, 58</title></rect>
-<rect x="684.9" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 23:00: 109 mg/dL, 59</title></rect>
+<rect x="62.0" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 00:00: 108 mg/dL, 58</title></rect>
+<rect x="89.1" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 01:00: 106 mg/dL, 57</title></rect>
+<rect x="116.2" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 02:00: 104 mg/dL, 60</title></rect>
+<rect x="143.2" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 03:00: 100 mg/dL, 60</title></rect>
+<rect x="170.3" y="30" width="26.1" height="13" fill="#8fd19e"><title>2026-12-05 04:00: 100 mg/dL, 58</title></rect>
+<rect x="197.4" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 05:00: 113 mg/dL, 60</title></rect>
+<rect x="224.5" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 06:00: 140 mg/dL, 59</title></rect>
+<rect x="251.6" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 07:00: 155 mg/dL, 59</title></rect>
+<rect x="278.7" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 08:00: 130 mg/dL, 59</title></rect>
+<rect x="305.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 09:00: 115 mg/dL, 58</title></rect>
+<rect x="332.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 10:00: 113 mg/dL, 60</title></rect>
+<rect x="359.9" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 11:00: 123 mg/dL, 59</title></rect>
+<rect x="387.0" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 12:00: 144 mg/dL, 59</title></rect>
+<rect x="414.1" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 13:00: 158 mg/dL, 58</title></rect>
+<rect x="441.2" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 14:00: 140 mg/dL, 59</title></rect>
+<rect x="468.2" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 15:00: 125 mg/dL, 58</title></rect>
+<rect x="495.3" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 16:00: 122 mg/dL, 56</title></rect>
+<rect x="522.4" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 17:00: 143 mg/dL, 59</title></rect>
+<rect x="549.5" y="30" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-05 18:00: 158 mg/dL, 59</title></rect>
+<rect x="576.6" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 19:00: 136 mg/dL, 59</title></rect>
+<rect x="603.7" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 20:00: 116 mg/dL, 59</title></rect>
+<rect x="630.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 21:00: 114 mg/dL, 58</title></rect>
+<rect x="657.8" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 22:00: 109 mg/dL, 59</title></rect>
+<rect x="684.9" y="30" width="26.1" height="13" fill="#4fb76a"><title>2026-12-05 23:00: 110 mg/dL, 60</title></rect>
 <text x="58" y="55.0" font-size="10" text-anchor="end" fill="#666">06-12</text>
-<rect x="62.0" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 00:00: 105 mg/dL, 59</title></rect>
-<rect x="89.1" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 01:00: 104 mg/dL, 60</title></rect>
+<rect x="62.0" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 00:00: 106 mg/dL, 59</title></rect>
+<rect x="89.1" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 01:00: 105 mg/dL, 60</title></rect>
 <rect x="116.2" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 02:00: 106 mg/dL, 60</title></rect>
-<rect x="143.2" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 03:00: 105 mg/dL, 59</title></rect>
-<rect x="170.3" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 04:00: 106 mg/dL, 60</title></rect>
-<rect x="197.4" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 05:00: 112 mg/dL, 59</title></rect>
-<rect x="224.5" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 06:00: 145 mg/dL, 58</title></rect>
-<rect x="251.6" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 07:00: 155 mg/dL, 59</title></rect>
-<rect x="278.7" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 08:00: 127 mg/dL, 60</title></rect>
-<rect x="305.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 09:00: 116 mg/dL, 59</title></rect>
-<rect x="332.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 10:00: 122 mg/dL, 59</title></rect>
-<rect x="359.9" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 11:00: 154 mg/dL, 60</title></rect>
-<rect x="387.0" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 12:00: 166 mg/dL, 59</title></rect>
-<rect x="414.1" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 13:00: 137 mg/dL, 60</title></rect>
-<rect x="441.2" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 14:00: 121 mg/dL, 57</title></rect>
-<rect x="468.2" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 15:00: 119 mg/dL, 60</title></rect>
-<rect x="495.3" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 16:00: 129 mg/dL, 57</title></rect>
-<rect x="522.4" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 17:00: 161 mg/dL, 59</title></rect>
-<rect x="549.5" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 18:00: 176 mg/dL, 60</title></rect>
-<rect x="576.6" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 19:00: 144 mg/dL, 60</title></rect>
-<rect x="603.7" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 20:00: 118 mg/dL, 59</title></rect>
-<rect x="630.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 21:00: 113 mg/dL, 59</title></rect>
+<rect x="143.2" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 03:00: 106 mg/dL, 59</title></rect>
+<rect x="170.3" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 04:00: 103 mg/dL, 59</title></rect>
+<rect x="197.4" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 05:00: 115 mg/dL, 59</title></rect>
+<rect x="224.5" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 06:00: 137 mg/dL, 58</title></rect>
+<rect x="251.6" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 07:00: 141 mg/dL, 60</title></rect>
+<rect x="278.7" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 08:00: 125 mg/dL, 59</title></rect>
+<rect x="305.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 09:00: 113 mg/dL, 60</title></rect>
+<rect x="332.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 10:00: 117 mg/dL, 59</title></rect>
+<rect x="359.9" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 11:00: 146 mg/dL, 59</title></rect>
+<rect x="387.0" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 12:00: 166 mg/dL, 60</title></rect>
+<rect x="414.1" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 13:00: 144 mg/dL, 58</title></rect>
+<rect x="441.2" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 14:00: 122 mg/dL, 59</title></rect>
+<rect x="468.2" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 15:00: 118 mg/dL, 58</title></rect>
+<rect x="495.3" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 16:00: 120 mg/dL, 58</title></rect>
+<rect x="522.4" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 17:00: 123 mg/dL, 60</title></rect>
+<rect x="549.5" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 18:00: 145 mg/dL, 60</title></rect>
+<rect x="576.6" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 19:00: 166 mg/dL, 59</title></rect>
+<rect x="603.7" y="44" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-06 20:00: 143 mg/dL, 60</title></rect>
+<rect x="630.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 21:00: 119 mg/dL, 58</title></rect>
 <rect x="657.8" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 22:00: 110 mg/dL, 59</title></rect>
-<rect x="684.9" y="44" width="26.1" height="13" fill="#4fb76a"><title>2026-12-06 23:00: 107 mg/dL, 59</title></rect>
+<rect x="684.9" y="44" width="26.1" height="13" fill="#8fd19e"><title>2026-12-06 23:00: 106 mg/dL, 59</title></rect>
 <text x="58" y="69.0" font-size="10" text-anchor="end" fill="#666">07-12</text>
-<rect x="62.0" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 00:00: 107 mg/dL, 60</title></rect>
-<rect x="89.1" y="58" width="26.1" height="13" fill="#8fd19e"><title>2026-12-07 01:00: 106 mg/dL, 58</title></rect>
-<rect x="116.2" y="58" width="26.1" height="13" fill="#8fd19e"><title>2026-12-07 02:00: 107 mg/dL, 57</title></rect>
+<rect x="62.0" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 00:00: 107 mg/dL, 58</title></rect>
+<rect x="89.1" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 01:00: 108 mg/dL, 58</title></rect>
+<rect x="116.2" y="58" width="26.1" height="13" fill="#8fd19e"><title>2026-12-07 02:00: 105 mg/dL, 58</title></rect>
 <rect x="143.2" y="58" width="26.1" height="13" fill="#8fd19e"><title>2026-12-07 03:00: 103 mg/dL, 59</title></rect>
-<rect x="170.3" y="58" width="26.1" height="13" fill="#8fd19e"><title>2026-12-07 04:00: 105 mg/dL, 59</title></rect>
-<rect x="197.4" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 05:00: 114 mg/dL, 59</title></rect>
-<rect x="224.5" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 06:00: 140 mg/dL, 59</title></rect>
-<rect x="251.6" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 07:00: 148 mg/dL, 58</title></rect>
-<rect x="278.7" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 08:00: 123 mg/dL, 59</title></rect>
-<rect x="305.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 09:00: 113 mg/dL, 59</title></rect>
-<rect x="332.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 10:00: 112 mg/dL, 58</title></rect>
-<rect x="359.9" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 11:00: 120 mg/dL, 59</title></rect>
-<rect x="387.0" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 12:00: 146 mg/dL, 60</title></rect>
-<rect x="414.1" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 13:00: 164 mg/dL, 59</title></rect>
-<rect x="441.2" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 14:00: 146 mg/dL, 58</title></rect>
-<rect x="468.2" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 15:00: 122 mg/dL, 60</title></rect>
-<rect x="495.3" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 16:00: 118 mg/dL, 59</title></rect>
+<rect x="170.3" y="58" width="26.1" height="13" fill="#8fd19e"><title>2026-12-07 04:00: 105 mg/dL, 60</title></rect>
+<rect x="197.4" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 05:00: 111 mg/dL, 59</title></rect>
+<rect x="224.5" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 06:00: 133 mg/dL, 58</title></rect>
+<rect x="251.6" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 07:00: 139 mg/dL, 58</title></rect>
+<rect x="278.7" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 08:00: 123 mg/dL, 60</title></rect>
+<rect x="305.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 09:00: 111 mg/dL, 57</title></rect>
+<rect x="332.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 10:00: 112 mg/dL, 59</title></rect>
+<rect x="359.9" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 11:00: 121 mg/dL, 60</title></rect>
+<rect x="387.0" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 12:00: 139 mg/dL, 59</title></rect>
+<rect x="414.1" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 13:00: 143 mg/dL, 59</title></rect>
+<rect x="441.2" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 14:00: 126 mg/dL, 59</title></rect>
+<rect x="468.2" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 15:00: 120 mg/dL, 59</title></rect>
+<rect x="495.3" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 16:00: 119 mg/dL, 59</title></rect>
 <rect x="522.4" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 17:00: 123 mg/dL, 59</title></rect>
-<rect x="549.5" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 18:00: 139 mg/dL, 59</title></rect>
-<rect x="576.6" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 19:00: 163 mg/dL, 59</title></rect>
-<rect x="603.7" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 20:00: 146 mg/dL, 59</title></rect>
-<rect x="630.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 21:00: 123 mg/dL, 58</title></rect>
-<rect x="657.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 22:00: 113 mg/dL, 59</title></rect>
-<rect x="684.9" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 23:00: 111 mg/dL, 59</title></rect>
+<rect x="549.5" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 18:00: 144 mg/dL, 59</title></rect>
+<rect x="576.6" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 19:00: 170 mg/dL, 59</title></rect>
+<rect x="603.7" y="58" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-07 20:00: 150 mg/dL, 59</title></rect>
+<rect x="630.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 21:00: 121 mg/dL, 58</title></rect>
+<rect x="657.8" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 22:00: 113 mg/dL, 60</title></rect>
+<rect x="684.9" y="58" width="26.1" height="13" fill="#4fb76a"><title>2026-12-07 23:00: 109 mg/dL, 59</title></rect>
 <text x="58" y="83.0" font-size="10" text-anchor="end" fill="#666">08-12</text>
-<rect x="62.0" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 00:00: 107 mg/dL, 60</title></rect>
-<rect x="89.1" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 01:00: 105 mg/dL, 58</title></rect>
-<rect x="116.2" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 02:00: 102 mg/dL, 58</title></rect>
-<rect x="143.2" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 03:00: 82 mg/dL, 57</title></rect>
-<rect x="170.3" y="72" width="26.1" height="13" fill="#e5322d"><title>2026-12-08 04:00: 61 mg/dL, 58</title></rect>
-<rect x="197.4" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 05:00: 106 mg/dL, 59</title></rect>
-<rect x="224.5" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 06:00: 118 mg/dL, 60</title></rect>
-<rect x="251.6" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 07:00: 145 mg/dL, 56</title></rect>
-<rect x="278.7" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 08:00: 144 mg/dL, 60</title></rect>
-<rect x="305.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 09:00: 124 mg/dL, 59</title></rect>
-<rect x="332.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 10:00: 114 mg/dL, 60</title></rect>
-<rect x="359.9" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 11:00: 119 mg/dL, 60</title></rect>
-<rect x="387.0" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 12:00: 139 mg/dL, 59</title></rect>
-<rect x="414.1" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 13:00: 157 mg/dL, 60</title></rect>
-<rect x="441.2" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 14:00: 139 mg/dL, 59</title></rect>
-<rect x="468.2" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 15:00: 125 mg/dL, 58</title></rect>
-<rect x="495.3" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 16:00: 123 mg/dL, 57</title></rect>
-<rect x="522.4" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 17:00: 136 mg/dL, 59</title></rect>
-<rect x="549.5" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 18:00: 165 mg/dL, 59</title></rect>
-<rect x="576.6" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 19:00: 154 mg/dL, 56</title></rect>
-<rect x="603.7" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 20:00: 124 mg/dL, 59</title></rect>
-<rect x="630.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 21:00: 115 mg/dL, 59</title></rect>
-<rect x="657.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 22:00: 109 mg/dL, 59</title></rect>
-<rect x="684.9" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 23:00: 110 mg/dL, 59</title></rect>
+<rect x="62.0" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 00:00: 106 mg/dL, 60</title></rect>
+<rect x="89.1" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 01:00: 108 mg/dL, 59</title></rect>
+<rect x="116.2" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 02:00: 101 mg/dL, 57</title></rect>
+<rect x="143.2" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 03:00: 90 mg/dL, 58</title></rect>
+<rect x="170.3" y="72" width="26.1" height="13" fill="#e5322d"><title>2026-12-08 04:00: 55 mg/dL, 60</title></rect>
+<rect x="197.4" y="72" width="26.1" height="13" fill="#8fd19e"><title>2026-12-08 05:00: 104 mg/dL, 59</title></rect>
+<rect x="224.5" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 06:00: 122 mg/dL, 57</title></rect>
+<rect x="251.6" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 07:00: 152 mg/dL, 59</title></rect>
+<rect x="278.7" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 08:00: 150 mg/dL, 59</title></rect>
+<rect x="305.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 09:00: 123 mg/dL, 60</title></rect>
+<rect x="332.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 10:00: 115 mg/dL, 60</title></rect>
+<rect x="359.9" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 11:00: 134 mg/dL, 60</title></rect>
+<rect x="387.0" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 12:00: 157 mg/dL, 59</title></rect>
+<rect x="414.1" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 13:00: 146 mg/dL, 60</title></rect>
+<rect x="441.2" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 14:00: 126 mg/dL, 59</title></rect>
+<rect x="468.2" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 15:00: 121 mg/dL, 56</title></rect>
+<rect x="495.3" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 16:00: 126 mg/dL, 58</title></rect>
+<rect x="522.4" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 17:00: 158 mg/dL, 60</title></rect>
+<rect x="549.5" y="72" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-08 18:00: 168 mg/dL, 57</title></rect>
+<rect x="576.6" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 19:00: 140 mg/dL, 58</title></rect>
+<rect x="603.7" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 20:00: 118 mg/dL, 58</title></rect>
+<rect x="630.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 21:00: 113 mg/dL, 59</title></rect>
+<rect x="657.8" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 22:00: 111 mg/dL, 60</title></rect>
+<rect x="684.9" y="72" width="26.1" height="13" fill="#4fb76a"><title>2026-12-08 23:00: 109 mg/dL, 59</title></rect>
 <text x="58" y="97.0" font-size="10" text-anchor="end" fill="#666">09-12</text>
-<rect x="62.0" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 00:00: 104 mg/dL, 60</title></rect>
-<rect x="89.1" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 01:00: 106 mg/dL, 60</title></rect>
-<rect x="116.2" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 02:00: 96 mg/dL, 59</title></rect>
-<rect x="143.2" y="86" width="26.1" height="13" fill="#e5322d"><title>2026-12-09 03:00: 57 mg/dL, 59</title></rect>
-<rect x="170.3" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 04:00: 101 mg/dL, 59</title></rect>
-<rect x="197.4" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 05:00: 112 mg/dL, 57</title></rect>
-<rect x="224.5" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 06:00: 141 mg/dL, 59</title></rect>
-<rect x="251.6" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 07:00: 153 mg/dL, 59</title></rect>
-<rect x="278.7" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 08:00: 129 mg/dL, 60</title></rect>
-<rect x="305.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 09:00: 115 mg/dL, 59</title></rect>
-<rect x="332.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 10:00: 115 mg/dL, 60</title></rect>
-<rect x="359.9" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 11:00: 128 mg/dL, 60</title></rect>
-<rect x="387.0" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 12:00: 155 mg/dL, 60</title></rect>
-<rect x="414.1" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 13:00: 152 mg/dL, 57</title></rect>
-<rect x="441.2" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 14:00: 128 mg/dL, 58</title></rect>
-<rect x="468.2" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 15:00: 119 mg/dL, 59</title></rect>
-<rect x="495.3" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 16:00: 120 mg/dL, 58</title></rect>
-<rect x="522.4" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 17:00: 125 mg/dL, 59</title></rect>
-<rect x="549.5" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 18:00: 146 mg/dL, 59</title></rect>
-<rect x="576.6" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 19:00: 178 mg/dL, 59</title></rect>
-<rect x="603.7" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 20:00: 153 mg/dL, 58</title></rect>
-<rect x="630.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 21:00: 121 mg/dL, 60</title></rect>
-<rect x="657.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 22:00: 109 mg/dL, 57</title></rect>
-<rect x="684.9" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 23:00: 111 mg/dL, 60</title></rect>
+<rect x="62.0" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 00:00: 107 mg/dL, 59</title></rect>
+<rect x="89.1" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 01:00: 106 mg/dL, 59</title></rect>
+<rect x="116.2" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 02:00: 103 mg/dL, 58</title></rect>
+<rect x="143.2" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 03:00: 105 mg/dL, 59</title></rect>
+<rect x="170.3" y="86" width="26.1" height="13" fill="#8fd19e"><title>2026-12-09 04:00: 104 mg/dL, 59</title></rect>
+<rect x="197.4" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 05:00: 109 mg/dL, 57</title></rect>
+<rect x="224.5" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 06:00: 126 mg/dL, 60</title></rect>
+<rect x="251.6" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 07:00: 148 mg/dL, 59</title></rect>
+<rect x="278.7" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 08:00: 140 mg/dL, 60</title></rect>
+<rect x="305.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 09:00: 120 mg/dL, 59</title></rect>
+<rect x="332.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 10:00: 118 mg/dL, 60</title></rect>
+<rect x="359.9" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 11:00: 144 mg/dL, 60</title></rect>
+<rect x="387.0" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 12:00: 168 mg/dL, 60</title></rect>
+<rect x="414.1" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 13:00: 144 mg/dL, 55</title></rect>
+<rect x="441.2" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 14:00: 122 mg/dL, 60</title></rect>
+<rect x="468.2" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 15:00: 119 mg/dL, 58</title></rect>
+<rect x="495.3" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 16:00: 125 mg/dL, 59</title></rect>
+<rect x="522.4" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 17:00: 139 mg/dL, 59</title></rect>
+<rect x="549.5" y="86" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-09 18:00: 157 mg/dL, 59</title></rect>
+<rect x="576.6" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 19:00: 136 mg/dL, 57</title></rect>
+<rect x="603.7" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 20:00: 120 mg/dL, 60</title></rect>
+<rect x="630.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 21:00: 109 mg/dL, 59</title></rect>
+<rect x="657.8" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 22:00: 113 mg/dL, 58</title></rect>
+<rect x="684.9" y="86" width="26.1" height="13" fill="#4fb76a"><title>2026-12-09 23:00: 114 mg/dL, 60</title></rect>
 <text x="58" y="111.0" font-size="10" text-anchor="end" fill="#666">10-12</text>
-<rect x="62.0" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 00:00: 105 mg/dL, 60</title></rect>
-<rect x="89.1" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 01:00: 103 mg/dL, 57</title></rect>
-<rect x="116.2" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 02:00: 102 mg/dL, 60</title></rect>
-<rect x="143.2" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 03:00: 102 mg/dL, 60</title></rect>
-<rect x="170.3" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 04:00: 106 mg/dL, 60</title></rect>
-<rect x="197.4" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 05:00: 108 mg/dL, 59</title></rect>
-<rect x="224.5" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 06:00: 132 mg/dL, 56</title></rect>
-<rect x="251.6" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 07:00: 141 mg/dL, 60</title></rect>
-<rect x="278.7" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 08:00: 123 mg/dL, 58</title></rect>
-<rect x="305.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 09:00: 114 mg/dL, 59</title></rect>
-<rect x="332.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 10:00: 111 mg/dL, 58</title></rect>
-<rect x="359.9" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 11:00: 121 mg/dL, 59</title></rect>
-<rect x="387.0" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 12:00: 141 mg/dL, 59</title></rect>
-<rect x="414.1" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 13:00: 156 mg/dL, 60</title></rect>
-<rect x="441.2" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 14:00: 138 mg/dL, 58</title></rect>
-<rect x="468.2" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 15:00: 122 mg/dL, 58</title></rect>
-<rect x="495.3" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 16:00: 120 mg/dL, 59</title></rect>
-<rect x="522.4" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 17:00: 126 mg/dL, 58</title></rect>
-<rect x="549.5" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 18:00: 156 mg/dL, 56</title></rect>
-<rect x="576.6" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 19:00: 172 mg/dL, 59</title></rect>
-<rect x="603.7" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 20:00: 142 mg/dL, 58</title></rect>
-<rect x="630.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 21:00: 116 mg/dL, 59</title></rect>
-<rect x="657.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 22:00: 112 mg/dL, 58</title></rect>
-<rect x="684.9" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 23:00: 110 mg/dL, 60</title></rect>
+<rect x="62.0" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 00:00: 102 mg/dL, 58</title></rect>
+<rect x="89.1" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 01:00: 104 mg/dL, 59</title></rect>
+<rect x="116.2" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 02:00: 101 mg/dL, 60</title></rect>
+<rect x="143.2" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 03:00: 106 mg/dL, 60</title></rect>
+<rect x="170.3" y="100" width="26.1" height="13" fill="#8fd19e"><title>2026-12-10 04:00: 103 mg/dL, 59</title></rect>
+<rect x="197.4" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 05:00: 107 mg/dL, 58</title></rect>
+<rect x="224.5" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 06:00: 121 mg/dL, 58</title></rect>
+<rect x="251.6" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 07:00: 140 mg/dL, 58</title></rect>
+<rect x="278.7" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 08:00: 139 mg/dL, 59</title></rect>
+<rect x="305.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 09:00: 118 mg/dL, 59</title></rect>
+<rect x="332.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 10:00: 119 mg/dL, 58</title></rect>
+<rect x="359.9" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 11:00: 144 mg/dL, 59</title></rect>
+<rect x="387.0" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 12:00: 161 mg/dL, 60</title></rect>
+<rect x="414.1" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 13:00: 142 mg/dL, 59</title></rect>
+<rect x="441.2" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 14:00: 122 mg/dL, 57</title></rect>
+<rect x="468.2" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 15:00: 120 mg/dL, 60</title></rect>
+<rect x="495.3" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 16:00: 118 mg/dL, 58</title></rect>
+<rect x="522.4" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 17:00: 132 mg/dL, 57</title></rect>
+<rect x="549.5" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 18:00: 165 mg/dL, 58</title></rect>
+<rect x="576.6" y="100" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-10 19:00: 171 mg/dL, 58</title></rect>
+<rect x="603.7" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 20:00: 133 mg/dL, 58</title></rect>
+<rect x="630.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 21:00: 116 mg/dL, 58</title></rect>
+<rect x="657.8" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 22:00: 112 mg/dL, 60</title></rect>
+<rect x="684.9" y="100" width="26.1" height="13" fill="#4fb76a"><title>2026-12-10 23:00: 109 mg/dL, 60</title></rect>
 <text x="58" y="125.0" font-size="10" text-anchor="end" fill="#666">11-12</text>
-<rect x="62.0" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 00:00: 108 mg/dL, 60</title></rect>
-<rect x="89.1" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 01:00: 104 mg/dL, 59</title></rect>
-<rect x="116.2" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 02:00: 106 mg/dL, 57</title></rect>
-<rect x="143.2" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 03:00: 103 mg/dL, 58</title></rect>
-<rect x="170.3" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 04:00: 104 mg/dL, 60</title></rect>
-<rect x="197.4" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 05:00: 119 mg/dL, 58</title></rect>
-<rect x="224.5" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 06:00: 148 mg/dL, 60</title></rect>
-<rect x="251.6" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 07:00: 157 mg/dL, 59</title></rect>
-<rect x="278.7" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 08:00: 127 mg/dL, 58</title></rect>
-<rect x="305.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 09:00: 111 mg/dL, 56</title></rect>
-<rect x="332.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 10:00: 112 mg/dL, 59</title></rect>
-<rect x="359.9" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 11:00: 119 mg/dL, 59</title></rect>
-<rect x="387.0" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 12:00: 138 mg/dL, 59</title></rect>
-<rect x="414.1" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 13:00: 149 mg/dL, 59</title></rect>
-<rect x="441.2" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 14:00: 134 mg/dL, 58</title></rect>
-<rect x="468.2" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 15:00: 124 mg/dL, 57</title></rect>
-<rect x="495.3" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 16:00: 120 mg/dL, 60</title></rect>
-<rect x="522.4" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 17:00: 123 mg/dL, 56</title></rect>
-<rect x="549.5" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 18:00: 146 mg/dL, 59</title></rect>
-<rect x="576.6" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 19:00: 163 mg/dL, 60</title></rect>
-<rect x="603.7" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 20:00: 134 mg/dL, 58</title></rect>
-<rect x="630.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 21:00: 117 mg/dL, 59</title></rect>
-<rect x="657.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 22:00: 112 mg/dL, 57</title></rect>
-<rect x="684.9" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 23:00: 107 mg/dL, 58</title></rect>
+<rect x="62.0" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 00:00: 106 mg/dL, 59</title></rect>
+<rect x="89.1" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 01:00: 108 mg/dL, 58</title></rect>
+<rect x="116.2" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 02:00: 103 mg/dL, 58</title></rect>
+<rect x="143.2" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 03:00: 104 mg/dL, 59</title></rect>
+<rect x="170.3" y="114" width="26.1" height="13" fill="#8fd19e"><title>2026-12-11 04:00: 106 mg/dL, 59</title></rect>
+<rect x="197.4" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 05:00: 111 mg/dL, 59</title></rect>
+<rect x="224.5" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 06:00: 133 mg/dL, 59</title></rect>
+<rect x="251.6" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 07:00: 153 mg/dL, 58</title></rect>
+<rect x="278.7" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 08:00: 133 mg/dL, 56</title></rect>
+<rect x="305.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 09:00: 113 mg/dL, 59</title></rect>
+<rect x="332.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 10:00: 121 mg/dL, 59</title></rect>
+<rect x="359.9" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 11:00: 148 mg/dL, 59</title></rect>
+<rect x="387.0" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 12:00: 168 mg/dL, 60</title></rect>
+<rect x="414.1" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 13:00: 141 mg/dL, 58</title></rect>
+<rect x="441.2" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 14:00: 126 mg/dL, 57</title></rect>
+<rect x="468.2" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 15:00: 121 mg/dL, 59</title></rect>
+<rect x="495.3" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 16:00: 126 mg/dL, 57</title></rect>
+<rect x="522.4" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 17:00: 156 mg/dL, 58</title></rect>
+<rect x="549.5" y="114" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-11 18:00: 176 mg/dL, 60</title></rect>
+<rect x="576.6" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 19:00: 140 mg/dL, 58</title></rect>
+<rect x="603.7" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 20:00: 118 mg/dL, 60</title></rect>
+<rect x="630.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 21:00: 112 mg/dL, 56</title></rect>
+<rect x="657.8" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 22:00: 110 mg/dL, 58</title></rect>
+<rect x="684.9" y="114" width="26.1" height="13" fill="#4fb76a"><title>2026-12-11 23:00: 107 mg/dL, 60</title></rect>
 <text x="58" y="139.0" font-size="10" text-anchor="end" fill="#666">12-12</text>
-<rect x="62.0" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 00:00: 104 mg/dL, 60</title></rect>
-<rect x="89.1" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 01:00: 105 mg/dL, 59</title></rect>
-<rect x="116.2" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 02:00: 105 mg/dL, 60</title></rect>
-<rect x="143.2" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 03:00: 104 mg/dL, 60</title></rect>
-<rect x="170.3" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 04:00: 105 mg/dL, 57</title></rect>
-<rect x="197.4" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 05:00: 102 mg/dL, 59</title></rect>
-<rect x="224.5" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 06:00: 121 mg/dL, 59</title></rect>
-<rect x="251.6" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 07:00: 151 mg/dL, 59</title></rect>
-<rect x="278.7" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 08:00: 151 mg/dL, 59</title></rect>
-<rect x="305.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 09:00: 125 mg/dL, 58</title></rect>
-<rect x="332.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 10:00: 115 mg/dL, 57</title></rect>
-<rect x="359.9" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 11:00: 121 mg/dL, 58</title></rect>
-<rect x="387.0" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 12:00: 139 mg/dL, 59</title></rect>
-<rect x="414.1" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 13:00: 149 mg/dL, 60</title></rect>
-<rect x="441.2" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 14:00: 135 mg/dL, 60</title></rect>
-<rect x="468.2" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 15:00: 126 mg/dL, 60</title></rect>
+<rect x="62.0" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 00:00: 108 mg/dL, 60</title></rect>
+<rect x="89.1" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 01:00: 106 mg/dL, 60</title></rect>
+<rect x="116.2" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 02:00: 106 mg/dL, 60</title></rect>
+<rect x="143.2" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 03:00: 75 mg/dL, 59</title></rect>
+<rect x="170.3" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 04:00: 74 mg/dL, 58</title></rect>
+<rect x="197.4" y="128" width="26.1" height="13" fill="#8fd19e"><title>2026-12-12 05:00: 106 mg/dL, 59</title></rect>
+<rect x="224.5" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 06:00: 119 mg/dL, 58</title></rect>
+<rect x="251.6" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 07:00: 143 mg/dL, 59</title></rect>
+<rect x="278.7" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 08:00: 138 mg/dL, 58</title></rect>
+<rect x="305.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 09:00: 120 mg/dL, 58</title></rect>
+<rect x="332.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 10:00: 117 mg/dL, 58</title></rect>
+<rect x="359.9" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 11:00: 129 mg/dL, 59</title></rect>
+<rect x="387.0" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 12:00: 150 mg/dL, 59</title></rect>
+<rect x="414.1" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 13:00: 141 mg/dL, 60</title></rect>
+<rect x="441.2" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 14:00: 129 mg/dL, 60</title></rect>
+<rect x="468.2" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 15:00: 123 mg/dL, 60</title></rect>
 <rect x="495.3" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 16:00: 121 mg/dL, 60</title></rect>
-<rect x="522.4" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 17:00: 126 mg/dL, 60</title></rect>
-<rect x="549.5" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 18:00: 152 mg/dL, 58</title></rect>
-<rect x="576.6" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 19:00: 167 mg/dL, 60</title></rect>
-<rect x="603.7" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 20:00: 146 mg/dL, 59</title></rect>
-<rect x="630.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 21:00: 118 mg/dL, 58</title></rect>
-<rect x="657.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 22:00: 112 mg/dL, 58</title></rect>
-<rect x="684.9" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 23:00: 109 mg/dL, 60</title></rect>
+<rect x="522.4" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 17:00: 133 mg/dL, 59</title></rect>
+<rect x="549.5" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 18:00: 163 mg/dL, 59</title></rect>
+<rect x="576.6" y="128" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-12 19:00: 170 mg/dL, 60</title></rect>
+<rect x="603.7" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 20:00: 134 mg/dL, 57</title></rect>
+<rect x="630.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 21:00: 117 mg/dL, 58</title></rect>
+<rect x="657.8" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 22:00: 112 mg/dL, 60</title></rect>
+<rect x="684.9" y="128" width="26.1" height="13" fill="#4fb76a"><title>2026-12-12 23:00: 107 mg/dL, 60</title></rect>
 <text x="58" y="153.0" font-size="10" text-anchor="end" fill="#666">13-12</text>
-<rect x="62.0" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 00:00: 105 mg/dL, 58</title></rect>
+<rect x="62.0" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 00:00: 107 mg/dL, 59</title></rect>
 <rect x="89.1" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 01:00: 106 mg/dL, 60</title></rect>
-<rect x="116.2" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 02:00: 105 mg/dL, 59</title></rect>
-<rect x="143.2" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 03:00: 106 mg/dL, 59</title></rect>
+<rect x="116.2" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 02:00: 106 mg/dL, 58</title></rect>
+<rect x="143.2" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 03:00: 103 mg/dL, 60</title></rect>
 <rect x="170.3" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 04:00: 104 mg/dL, 59</title></rect>
-<rect x="197.4" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 05:00: 111 mg/dL, 59</title></rect>
-<rect x="224.5" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 06:00: 134 mg/dL, 58</title></rect>
-<rect x="251.6" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 07:00: 137 mg/dL, 57</title></rect>
-<rect x="278.7" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 08:00: 121 mg/dL, 59</title></rect>
-<rect x="305.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 09:00: 113 mg/dL, 60</title></rect>
-<rect x="332.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 10:00: 121 mg/dL, 58</title></rect>
-<rect x="359.9" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 11:00: 144 mg/dL, 59</title></rect>
-<rect x="387.0" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 12:00: 156 mg/dL, 58</title></rect>
-<rect x="414.1" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 13:00: 135 mg/dL, 60</title></rect>
-<rect x="441.2" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 14:00: 122 mg/dL, 58</title></rect>
-<rect x="468.2" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 15:00: 119 mg/dL, 59</title></rect>
-<rect x="495.3" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 16:00: 116 mg/dL, 59</title></rect>
-<rect x="522.4" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 17:00: 121 mg/dL, 58</title></rect>
-<rect x="549.5" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 18:00: 139 mg/dL, 60</title></rect>
-<rect x="576.6" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 19:00: 157 mg/dL, 58</title></rect>
-<rect x="603.7" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 20:00: 142 mg/dL, 59</title></rect>
-<rect x="630.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 21:00: 120 mg/dL, 59</title></rect>
-<rect x="657.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 22:00: 110 mg/dL, 60</title></rect>
+<rect x="197.4" y="142" width="26.1" height="13" fill="#8fd19e"><title>2026-12-13 05:00: 105 mg/dL, 57</title></rect>
+<rect x="224.5" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 06:00: 117 mg/dL, 59</title></rect>
+<rect x="251.6" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 07:00: 142 mg/dL, 58</title></rect>
+<rect x="278.7" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 08:00: 141 mg/dL, 59</title></rect>
+<rect x="305.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 09:00: 121 mg/dL, 59</title></rect>
+<rect x="332.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 10:00: 118 mg/dL, 58</title></rect>
+<rect x="359.9" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 11:00: 130 mg/dL, 59</title></rect>
+<rect x="387.0" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 12:00: 158 mg/dL, 59</title></rect>
+<rect x="414.1" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 13:00: 154 mg/dL, 58</title></rect>
+<rect x="441.2" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 14:00: 130 mg/dL, 60</title></rect>
+<rect x="468.2" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 15:00: 119 mg/dL, 58</title></rect>
+<rect x="495.3" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 16:00: 117 mg/dL, 59</title></rect>
+<rect x="522.4" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 17:00: 127 mg/dL, 59</title></rect>
+<rect x="549.5" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 18:00: 148 mg/dL, 58</title></rect>
+<rect x="576.6" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 19:00: 170 mg/dL, 59</title></rect>
+<rect x="603.7" y="142" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-13 20:00: 146 mg/dL, 60</title></rect>
+<rect x="630.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 21:00: 118 mg/dL, 59</title></rect>
+<rect x="657.8" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 22:00: 111 mg/dL, 60</title></rect>
 <rect x="684.9" y="142" width="26.1" height="13" fill="#4fb76a"><title>2026-12-13 23:00: 108 mg/dL, 60</title></rect>
 <text x="58" y="167.0" font-size="10" text-anchor="end" fill="#666">14-12</text>
-<rect x="62.0" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 00:00: 109 mg/dL, 59</title></rect>
-<rect x="89.1" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 01:00: 106 mg/dL, 60</title></rect>
-<rect x="116.2" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 02:00: 106 mg/dL, 59</title></rect>
-<rect x="143.2" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 03:00: 98 mg/dL, 60</title></rect>
-<rect x="170.3" y="156" width="26.1" height="13" fill="#e5322d"><title>2026-12-14 04:00: 54 mg/dL, 58</title></rect>
-<rect x="197.4" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 05:00: 103 mg/dL, 59</title></rect>
-<rect x="224.5" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 06:00: 116 mg/dL, 59</title></rect>
-<rect x="251.6" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 07:00: 139 mg/dL, 60</title></rect>
-<rect x="278.7" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 08:00: 143 mg/dL, 59</title></rect>
-<rect x="305.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 09:00: 124 mg/dL, 60</title></rect>
-<rect x="332.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 10:00: 115 mg/dL, 60</title></rect>
-<rect x="359.9" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 11:00: 121 mg/dL, 59</title></rect>
-<rect x="387.0" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 12:00: 140 mg/dL, 58</title></rect>
-<rect x="414.1" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 13:00: 151 mg/dL, 59</title></rect>
-<rect x="441.2" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 14:00: 131 mg/dL, 59</title></rect>
-<rect x="468.2" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 15:00: 123 mg/dL, 59</title></rect>
-<rect x="495.3" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 16:00: 121 mg/dL, 59</title></rect>
-<rect x="522.4" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 17:00: 140 mg/dL, 59</title></rect>
-<rect x="549.5" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 18:00: 173 mg/dL, 60</title></rect>
-<rect x="576.6" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 19:00: 161 mg/dL, 60</title></rect>
-<rect x="603.7" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 20:00: 127 mg/dL, 60</title></rect>
-<rect x="630.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 21:00: 115 mg/dL, 56</title></rect>
-<rect x="657.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 22:00: 108 mg/dL, 59</title></rect>
-<rect x="684.9" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 23:00: 109 mg/dL, 59</title></rect>
+<rect x="62.0" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 00:00: 105 mg/dL, 60</title></rect>
+<rect x="89.1" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 01:00: 84 mg/dL, 59</title></rect>
+<rect x="116.2" y="156" width="26.1" height="13" fill="#e5322d"><title>2026-12-14 02:00: 66 mg/dL, 59</title></rect>
+<rect x="143.2" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 03:00: 103 mg/dL, 59</title></rect>
+<rect x="170.3" y="156" width="26.1" height="13" fill="#8fd19e"><title>2026-12-14 04:00: 103 mg/dL, 58</title></rect>
+<rect x="197.4" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 05:00: 111 mg/dL, 60</title></rect>
+<rect x="224.5" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 06:00: 129 mg/dL, 59</title></rect>
+<rect x="251.6" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 07:00: 151 mg/dL, 60</title></rect>
+<rect x="278.7" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 08:00: 135 mg/dL, 59</title></rect>
+<rect x="305.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 09:00: 115 mg/dL, 60</title></rect>
+<rect x="332.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 10:00: 116 mg/dL, 59</title></rect>
+<rect x="359.9" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 11:00: 134 mg/dL, 59</title></rect>
+<rect x="387.0" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 12:00: 164 mg/dL, 58</title></rect>
+<rect x="414.1" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 13:00: 158 mg/dL, 60</title></rect>
+<rect x="441.2" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 14:00: 130 mg/dL, 58</title></rect>
+<rect x="468.2" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 15:00: 118 mg/dL, 60</title></rect>
+<rect x="495.3" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 16:00: 121 mg/dL, 58</title></rect>
+<rect x="522.4" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 17:00: 136 mg/dL, 60</title></rect>
+<rect x="549.5" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 18:00: 171 mg/dL, 60</title></rect>
+<rect x="576.6" y="156" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-14 19:00: 166 mg/dL, 60</title></rect>
+<rect x="603.7" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 20:00: 132 mg/dL, 57</title></rect>
+<rect x="630.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 21:00: 111 mg/dL, 58</title></rect>
+<rect x="657.8" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 22:00: 112 mg/dL, 59</title></rect>
+<rect x="684.9" y="156" width="26.1" height="13" fill="#4fb76a"><title>2026-12-14 23:00: 107 mg/dL, 59</title></rect>
 <text x="58" y="181.0" font-size="10" text-anchor="end" fill="#666">15-12</text>
-<rect x="62.0" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 00:00: 106 mg/dL, 60</title></rect>
-<rect x="89.1" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 01:00: 108 mg/dL, 60</title></rect>
-<rect x="116.2" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 02:00: 101 mg/dL, 58</title></rect>
-<rect x="143.2" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 03:00: 102 mg/dL, 58</title></rect>
-<rect x="170.3" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 04:00: 105 mg/dL, 59</title></rect>
-<rect x="197.4" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 05:00: 108 mg/dL, 58</title></rect>
-<rect x="224.5" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 06:00: 126 mg/dL, 57</title></rect>
-<rect x="251.6" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 07:00: 148 mg/dL, 60</title></rect>
-<rect x="278.7" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 08:00: 137 mg/dL, 59</title></rect>
-<rect x="305.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 09:00: 119 mg/dL, 59</title></rect>
-<rect x="332.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 10:00: 112 mg/dL, 60</title></rect>
-<rect x="359.9" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 11:00: 124 mg/dL, 59</title></rect>
-<rect x="387.0" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 12:00: 153 mg/dL, 60</title></rect>
-<rect x="414.1" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 13:00: 167 mg/dL, 58</title></rect>
-<rect x="441.2" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 14:00: 141 mg/dL, 59</title></rect>
-<rect x="468.2" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 15:00: 123 mg/dL, 59</title></rect>
-<rect x="495.3" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 16:00: 125 mg/dL, 55</title></rect>
-<rect x="522.4" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 17:00: 133 mg/dL, 60</title></rect>
-<rect x="549.5" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 18:00: 156 mg/dL, 59</title></rect>
-<rect x="576.6" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 19:00: 146 mg/dL, 59</title></rect>
-<rect x="603.7" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 20:00: 123 mg/dL, 59</title></rect>
-<rect x="630.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 21:00: 111 mg/dL, 58</title></rect>
-<rect x="657.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 22:00: 110 mg/dL, 60</title></rect>
+<rect x="62.0" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 00:00: 109 mg/dL, 58</title></rect>
+<rect x="89.1" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 01:00: 105 mg/dL, 60</title></rect>
+<rect x="116.2" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 02:00: 102 mg/dL, 57</title></rect>
+<rect x="143.2" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 03:00: 104 mg/dL, 58</title></rect>
+<rect x="170.3" y="170" width="26.1" height="13" fill="#8fd19e"><title>2026-12-15 04:00: 104 mg/dL, 58</title></rect>
+<rect x="197.4" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 05:00: 113 mg/dL, 57</title></rect>
+<rect x="224.5" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 06:00: 138 mg/dL, 60</title></rect>
+<rect x="251.6" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 07:00: 146 mg/dL, 59</title></rect>
+<rect x="278.7" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 08:00: 125 mg/dL, 59</title></rect>
+<rect x="305.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 09:00: 111 mg/dL, 60</title></rect>
+<rect x="332.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 10:00: 114 mg/dL, 59</title></rect>
+<rect x="359.9" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 11:00: 124 mg/dL, 60</title></rect>
+<rect x="387.0" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 12:00: 146 mg/dL, 59</title></rect>
+<rect x="414.1" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 13:00: 146 mg/dL, 59</title></rect>
+<rect x="441.2" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 14:00: 128 mg/dL, 58</title></rect>
+<rect x="468.2" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 15:00: 123 mg/dL, 57</title></rect>
+<rect x="495.3" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 16:00: 122 mg/dL, 58</title></rect>
+<rect x="522.4" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 17:00: 135 mg/dL, 59</title></rect>
+<rect x="549.5" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 18:00: 169 mg/dL, 59</title></rect>
+<rect x="576.6" y="170" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-15 19:00: 166 mg/dL, 59</title></rect>
+<rect x="603.7" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 20:00: 129 mg/dL, 59</title></rect>
+<rect x="630.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 21:00: 113 mg/dL, 59</title></rect>
+<rect x="657.8" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 22:00: 111 mg/dL, 60</title></rect>
 <rect x="684.9" y="170" width="26.1" height="13" fill="#4fb76a"><title>2026-12-15 23:00: 108 mg/dL, 59</title></rect>
 <text x="58" y="195.0" font-size="10" text-anchor="end" fill="#666">16-12</text>
-<rect x="62.0" y="184" width="26.1" height="13" fill="#8fd19e"><title>2026-12-16 00:00: 106 mg/dL, 58</title></rect>
-<rect x="89.1" y="184" width="26.1" height="13" fill="#8fd19e"><title>2026-12-16 01:00: 106 mg/dL, 59</title></rect>
-<rect x="116.2" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 02:00: 108 mg/dL, 58</title></rect>
-<rect x="143.2" y="184" width="26.1" height="13" fill="#8fd19e"><title>2026-12-16 03:00: 105 mg/dL, 58</title></rect>
-<rect x="170.3" y="184" width="26.1" height="13" fill="#8fd19e"><title>2026-12-16 04:00: 102 mg/dL, 60</title></rect>
-<rect x="197.4" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 05:00: 108 mg/dL, 59</title></rect>
-<rect x="224.5" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 06:00: 128 mg/dL, 59</title></rect>
-<rect x="251.6" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 07:00: 147 mg/dL, 58</title></rect>
-<rect x="278.7" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 08:00: 132 mg/dL, 57</title></rect>
-<rect x="305.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 09:00: 112 mg/dL, 60</title></rect>
-<rect x="332.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 10:00: 115 mg/dL, 59</title></rect>
-<rect x="359.9" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 11:00: 125 mg/dL, 58</title></rect>
-<rect x="387.0" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 12:00: 158 mg/dL, 60</title></rect>
-<rect x="414.1" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 13:00: 165 mg/dL, 59</title></rect>
-<rect x="441.2" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 14:00: 140 mg/dL, 59</title></rect>
-<rect x="468.2" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 15:00: 119 mg/dL, 59</title></rect>
-<rect x="495.3" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 16:00: 119 mg/dL, 59</title></rect>
-<rect x="522.4" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 17:00: 125 mg/dL, 60</title></rect>
-<rect x="549.5" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 18:00: 149 mg/dL, 58</title></rect>
-<rect x="576.6" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 19:00: 170 mg/dL, 58</title></rect>
-<rect x="603.7" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 20:00: 143 mg/dL, 59</title></rect>
-<rect x="630.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 21:00: 117 mg/dL, 58</title></rect>
-<rect x="657.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 22:00: 109 mg/dL, 59</title></rect>
-<rect x="684.9" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 23:00: 107 mg/dL, 59</title></rect>
+<rect x="62.0" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 00:00: 107 mg/dL, 58</title></rect>
+<rect x="89.1" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 01:00: 108 mg/dL, 59</title></rect>
+<rect x="116.2" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 02:00: 107 mg/dL, 58</title></rect>
+<rect x="143.2" y="184" width="26.1" height="13" fill="#8fd19e"><title>2026-12-16 03:00: 99 mg/dL, 59</title></rect>
+<rect x="170.3" y="184" width="26.1" height="13" fill="#e5322d"><title>2026-12-16 04:00: 54 mg/dL, 59</title></rect>
+<rect x="197.4" y="184" width="26.1" height="13" fill="#8fd19e"><title>2026-12-16 05:00: 104 mg/dL, 59</title></rect>
+<rect x="224.5" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 06:00: 128 mg/dL, 58</title></rect>
+<rect x="251.6" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 07:00: 145 mg/dL, 58</title></rect>
+<rect x="278.7" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 08:00: 124 mg/dL, 59</title></rect>
+<rect x="305.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 09:00: 114 mg/dL, 59</title></rect>
+<rect x="332.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 10:00: 117 mg/dL, 58</title></rect>
+<rect x="359.9" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 11:00: 138 mg/dL, 60</title></rect>
+<rect x="387.0" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 12:00: 147 mg/dL, 60</title></rect>
+<rect x="414.1" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 13:00: 133 mg/dL, 58</title></rect>
+<rect x="441.2" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 14:00: 121 mg/dL, 60</title></rect>
+<rect x="468.2" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 15:00: 116 mg/dL, 58</title></rect>
+<rect x="495.3" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 16:00: 121 mg/dL, 60</title></rect>
+<rect x="522.4" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 17:00: 133 mg/dL, 59</title></rect>
+<rect x="549.5" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 18:00: 163 mg/dL, 59</title></rect>
+<rect x="576.6" y="184" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-16 19:00: 172 mg/dL, 58</title></rect>
+<rect x="603.7" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 20:00: 137 mg/dL, 57</title></rect>
+<rect x="630.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 21:00: 114 mg/dL, 60</title></rect>
+<rect x="657.8" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 22:00: 111 mg/dL, 59</title></rect>
+<rect x="684.9" y="184" width="26.1" height="13" fill="#4fb76a"><title>2026-12-16 23:00: 108 mg/dL, 57</title></rect>
 <text x="58" y="209.0" font-size="10" text-anchor="end" fill="#666">17-12</text>
-<rect x="62.0" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 00:00: 105 mg/dL, 60</title></rect>
-<rect x="89.1" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 01:00: 104 mg/dL, 59</title></rect>
-<rect x="116.2" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 02:00: 104 mg/dL, 58</title></rect>
-<rect x="143.2" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 03:00: 104 mg/dL, 58</title></rect>
-<rect x="170.3" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 04:00: 104 mg/dL, 58</title></rect>
-<rect x="197.4" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 05:00: 111 mg/dL, 57</title></rect>
+<rect x="62.0" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 00:00: 107 mg/dL, 60</title></rect>
+<rect x="89.1" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 01:00: 107 mg/dL, 58</title></rect>
+<rect x="116.2" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 02:00: 102 mg/dL, 59</title></rect>
+<rect x="143.2" y="198" width="26.1" height="13" fill="#e5322d"><title>2026-12-17 03:00: 56 mg/dL, 59</title></rect>
+<rect x="170.3" y="198" width="26.1" height="13" fill="#8fd19e"><title>2026-12-17 04:00: 95 mg/dL, 56</title></rect>
+<rect x="197.4" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 05:00: 113 mg/dL, 60</title></rect>
 <rect x="224.5" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 06:00: 136 mg/dL, 60</title></rect>
-<rect x="251.6" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 07:00: 155 mg/dL, 60</title></rect>
-<rect x="278.7" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 08:00: 136 mg/dL, 58</title></rect>
-<rect x="305.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 09:00: 115 mg/dL, 59</title></rect>
-<rect x="332.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 10:00: 117 mg/dL, 57</title></rect>
-<rect x="359.9" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 11:00: 132 mg/dL, 60</title></rect>
-<rect x="387.0" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 12:00: 148 mg/dL, 59</title></rect>
-<rect x="414.1" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 13:00: 133 mg/dL, 60</title></rect>
-<rect x="441.2" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 14:00: 120 mg/dL, 58</title></rect>
-<rect x="468.2" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 15:00: 119 mg/dL, 57</title></rect>
-<rect x="495.3" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 16:00: 122 mg/dL, 60</title></rect>
-<rect x="522.4" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 17:00: 125 mg/dL, 59</title></rect>
-<rect x="549.5" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 18:00: 148 mg/dL, 58</title></rect>
-<rect x="576.6" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 19:00: 163 mg/dL, 59</title></rect>
-<rect x="603.7" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 20:00: 138 mg/dL, 60</title></rect>
-<rect x="630.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 21:00: 118 mg/dL, 58</title></rect>
-<rect x="657.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 22:00: 112 mg/dL, 60</title></rect>
-<rect x="684.9" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 23:00: 110 mg/dL, 57</title></rect>
+<rect x="251.6" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 07:00: 145 mg/dL, 59</title></rect>
+<rect x="278.7" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 08:00: 124 mg/dL, 58</title></rect>
+<rect x="305.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 09:00: 112 mg/dL, 58</title></rect>
+<rect x="332.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 10:00: 114 mg/dL, 59</title></rect>
+<rect x="359.9" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 11:00: 130 mg/dL, 59</title></rect>
+<rect x="387.0" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 12:00: 153 mg/dL, 60</title></rect>
+<rect x="414.1" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 13:00: 148 mg/dL, 58</title></rect>
+<rect x="441.2" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 14:00: 126 mg/dL, 58</title></rect>
+<rect x="468.2" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 15:00: 122 mg/dL, 59</title></rect>
+<rect x="495.3" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 16:00: 127 mg/dL, 60</title></rect>
+<rect x="522.4" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 17:00: 154 mg/dL, 58</title></rect>
+<rect x="549.5" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 18:00: 177 mg/dL, 59</title></rect>
+<rect x="576.6" y="198" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-17 19:00: 148 mg/dL, 59</title></rect>
+<rect x="603.7" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 20:00: 122 mg/dL, 59</title></rect>
+<rect x="630.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 21:00: 116 mg/dL, 59</title></rect>
+<rect x="657.8" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 22:00: 111 mg/dL, 60</title></rect>
+<rect x="684.9" y="198" width="26.1" height="13" fill="#4fb76a"><title>2026-12-17 23:00: 108 mg/dL, 57</title></rect>
 <text x="58" y="223.0" font-size="10" text-anchor="end" fill="#666">18-12</text>
 <rect x="62.0" y="212" width="26.1" height="13" fill="#8fd19e"><title>2026-12-18 00:00: 106 mg/dL, 57</title></rect>
 <rect x="89.1" y="212" width="26.1" height="13" fill="#8fd19e"><title>2026-12-18 01:00: 107 mg/dL, 59</title></rect>
@@ -450,8 +465,8 @@ svg{width:100%;height:auto}
 <rect x="305.8" y="212" width="26.1" height="13" fill="#4fb76a"><title>2026-12-18 09:00: 121 mg/dL, 58</title></rect>
 <rect x="332.8" y="212" width="26.1" height="13" fill="#4fb76a"><title>2026-12-18 10:00: 116 mg/dL, 60</title></rect>
 <rect x="359.9" y="212" width="26.1" height="13" fill="#4fb76a"><title>2026-12-18 11:00: 135 mg/dL, 59</title></rect>
-<rect x="387.0" y="212" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-18 12:00: 148 mg/dL, 45</title></rect>
-<rect x="414.1" y="212" width="26.1" height="13" fill="#eee"/>
+<rect x="387.0" y="212" width="26.1" height="13" fill="#2e9b4a"><title>2026-12-18 12:00: 148 mg/dL, 60</title></rect>
+<rect x="414.1" y="212" width="26.1" height="13" fill="#4fb76a"><title>2026-12-18 13:00: 140 mg/dL, 24</title></rect>
 <rect x="441.2" y="212" width="26.1" height="13" fill="#eee"/>
 <rect x="468.2" y="212" width="26.1" height="13" fill="#eee"/>
 <rect x="495.3" y="212" width="26.1" height="13" fill="#eee"/>
@@ -489,60 +504,63 @@ svg{width:100%;height:auto}
 <line x1="40" y1="8.0" x2="712" y2="8.0" stroke="#ddd"/>
 <text x="36" y="11.0" font-size="10" text-anchor="end" fill="#666">100%</text>
 <rect x="40.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="40.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>00:00: 0% below, 100% in range, 0% above (830)</title></rect>
-<rect x="68.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="68.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>01:00: 0% below, 100% in range, 0% above (823)</title></rect>
-<rect x="96.0" y="8.0" width="27.0" height="129.8" fill="#2e9b4a"/>
-<rect x="96.0" y="137.8" width="27.0" height="0.2" fill="#e5322d"/>
-<rect x="96.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>02:00: 0% below, 100% in range, 0% above (822)</title></rect>
-<rect x="124.0" y="8.0" width="27.0" height="120.4" fill="#2e9b4a"/>
-<rect x="124.0" y="128.4" width="27.0" height="3.6" fill="#e5322d"/>
-<rect x="124.0" y="132.0" width="27.0" height="6.0" fill="#a0151b"/>
-<rect x="124.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>03:00: 7% below, 93% in range, 0% above (824)</title></rect>
-<rect x="152.0" y="8.0" width="27.0" height="116.4" fill="#2e9b4a"/>
-<rect x="152.0" y="124.4" width="27.0" height="2.8" fill="#e5322d"/>
-<rect x="152.0" y="127.3" width="27.0" height="10.7" fill="#a0151b"/>
-<rect x="152.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>04:00: 10% below, 90% in range, 0% above (824)</title></rect>
+<rect x="40.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>00:00: 0% below, 100% in range, 0% above (823)</title></rect>
+<rect x="68.0" y="8.0" width="27.0" height="127.6" fill="#2e9b4a"/>
+<rect x="68.0" y="135.6" width="27.0" height="0.9" fill="#e5322d"/>
+<rect x="68.0" y="136.6" width="27.0" height="1.4" fill="#a0151b"/>
+<rect x="68.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>01:00: 2% below, 98% in range, 0% above (825)</title></rect>
+<rect x="96.0" y="8.0" width="27.0" height="124.6" fill="#2e9b4a"/>
+<rect x="96.0" y="132.6" width="27.0" height="1.4" fill="#e5322d"/>
+<rect x="96.0" y="134.0" width="27.0" height="4.0" fill="#a0151b"/>
+<rect x="96.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>02:00: 4% below, 96% in range, 0% above (821)</title></rect>
+<rect x="124.0" y="8.0" width="27.0" height="118.1" fill="#2e9b4a"/>
+<rect x="124.0" y="126.1" width="27.0" height="3.9" fill="#e5322d"/>
+<rect x="124.0" y="130.0" width="27.0" height="8.0" fill="#a0151b"/>
+<rect x="124.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>03:00: 9% below, 91% in range, 0% above (827)</title></rect>
+<rect x="152.0" y="8.0" width="27.0" height="110.5" fill="#2e9b4a"/>
+<rect x="152.0" y="118.5" width="27.0" height="5.7" fill="#e5322d"/>
+<rect x="152.0" y="124.2" width="27.0" height="13.8" fill="#a0151b"/>
+<rect x="152.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>04:00: 15% below, 85% in range, 0% above (819)</title></rect>
 <rect x="180.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="180.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>05:00: 0% below, 100% in range, 0% above (819)</title></rect>
+<rect x="180.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>05:00: 0% below, 100% in range, 0% above (822)</title></rect>
 <rect x="208.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="208.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>06:00: 0% below, 100% in range, 0% above (824)</title></rect>
+<rect x="208.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>06:00: 0% below, 100% in range, 0% above (823)</title></rect>
 <rect x="236.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="236.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>07:00: 0% below, 100% in range, 0% above (822)</title></rect>
+<rect x="236.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>07:00: 0% below, 100% in range, 0% above (823)</title></rect>
 <rect x="264.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="264.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>08:00: 0% below, 100% in range, 0% above (824)</title></rect>
+<rect x="264.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>08:00: 0% below, 100% in range, 0% above (822)</title></rect>
 <rect x="292.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
 <rect x="292.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>09:00: 0% below, 100% in range, 0% above (824)</title></rect>
 <rect x="320.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="320.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>10:00: 0% below, 100% in range, 0% above (823)</title></rect>
+<rect x="320.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>10:00: 0% below, 100% in range, 0% above (826)</title></rect>
 <rect x="348.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="348.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>11:00: 0% below, 100% in range, 0% above (829)</title></rect>
-<rect x="376.0" y="8.0" width="27.0" height="2.5" fill="#f0a020"/>
-<rect x="376.0" y="10.5" width="27.0" height="127.5" fill="#2e9b4a"/>
-<rect x="376.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>12:00: 0% below, 98% in range, 2% above (829)</title></rect>
-<rect x="404.0" y="8.0" width="27.0" height="6.3" fill="#f0a020"/>
-<rect x="404.0" y="14.3" width="27.0" height="123.7" fill="#2e9b4a"/>
-<rect x="404.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>13:00: 0% below, 95% in range, 5% above (828)</title></rect>
+<rect x="348.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>11:00: 0% below, 100% in range, 0% above (831)</title></rect>
+<rect x="376.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
+<rect x="376.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>12:00: 0% below, 100% in range, 0% above (832)</title></rect>
+<rect x="404.0" y="8.0" width="27.0" height="5.1" fill="#f0a020"/>
+<rect x="404.0" y="13.1" width="27.0" height="124.9" fill="#2e9b4a"/>
+<rect x="404.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>13:00: 0% below, 96% in range, 4% above (821)</title></rect>
 <rect x="432.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="432.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>14:00: 0% below, 100% in range, 0% above (818)</title></rect>
+<rect x="432.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>14:00: 0% below, 100% in range, 0% above (822)</title></rect>
 <rect x="460.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="460.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>15:00: 0% below, 100% in range, 0% above (820)</title></rect>
+<rect x="460.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>15:00: 0% below, 100% in range, 0% above (819)</title></rect>
 <rect x="488.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
 <rect x="488.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>16:00: 0% below, 100% in range, 0% above (818)</title></rect>
-<rect x="516.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="516.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>17:00: 0% below, 100% in range, 0% above (823)</title></rect>
-<rect x="544.0" y="8.0" width="27.0" height="10.6" fill="#f0a020"/>
-<rect x="544.0" y="18.6" width="27.0" height="119.4" fill="#2e9b4a"/>
-<rect x="544.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>18:00: 0% below, 92% in range, 8% above (821)</title></rect>
-<rect x="572.0" y="8.0" width="27.0" height="12.1" fill="#f0a020"/>
-<rect x="572.0" y="20.1" width="27.0" height="117.9" fill="#2e9b4a"/>
-<rect x="572.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>19:00: 0% below, 91% in range, 9% above (824)</title></rect>
+<rect x="516.0" y="8.0" width="27.0" height="5.7" fill="#f0a020"/>
+<rect x="516.0" y="13.7" width="27.0" height="124.3" fill="#2e9b4a"/>
+<rect x="516.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>17:00: 0% below, 96% in range, 4% above (823)</title></rect>
+<rect x="544.0" y="8.0" width="27.0" height="14.5" fill="#f0a020"/>
+<rect x="544.0" y="22.5" width="27.0" height="115.5" fill="#2e9b4a"/>
+<rect x="544.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>18:00: 0% below, 89% in range, 11% above (824)</title></rect>
+<rect x="572.0" y="8.0" width="27.0" height="4.6" fill="#f0a020"/>
+<rect x="572.0" y="12.6" width="27.0" height="125.4" fill="#2e9b4a"/>
+<rect x="572.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>19:00: 0% below, 96% in range, 4% above (821)</title></rect>
 <rect x="600.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="600.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>20:00: 0% below, 100% in range, 0% above (824)</title></rect>
+<rect x="600.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>20:00: 0% below, 100% in range, 0% above (822)</title></rect>
 <rect x="628.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="628.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>21:00: 0% below, 100% in range, 0% above (819)</title></rect>
+<rect x="628.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>21:00: 0% below, 100% in range, 0% above (816)</title></rect>
 <rect x="656.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
-<rect x="656.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>22:00: 0% below, 100% in range, 0% above (821)</title></rect>
+<rect x="656.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>22:00: 0% below, 100% in range, 0% above (832)</title></rect>
 <rect x="684.0" y="8.0" width="27.0" height="130.0" fill="#2e9b4a"/>
 <rect x="684.0" y="8" width="27.0" height="130" fill="#000" fill-opacity="0"><title>23:00: 0% below, 100% in range, 0% above (828)</title></rect>
 <text x="54.0" y="152" font-size="10" text-anchor="middle" fill="#666">00:00</text>
@@ -555,21 +573,21 @@ svg{width:100%;height:auto}
 <text x="642.0" y="152" font-size="10" text-anchor="middle" fill="#666">21:00</text>
 </svg>
 <h2>Day by day</h2><table><tr><th>Date</th><th>Readings</th><th>Mean (mg/dL)</th><th>Min - max (mg/dL)</th><th>In range</th><th>Below</th></tr>
-<tr><td>2026-12-04</td><td>657</td><td>157</td><td>122 &ndash; 202</td><td>77%</td><td>0%</td></tr>
-<tr><td>2026-12-05</td><td>1409</td><td>124</td><td>95 &ndash; 178</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-06</td><td>1420</td><td>127</td><td>96 &ndash; 185</td><td>99%</td><td>0%</td></tr>
-<tr><td>2026-12-07</td><td>1412</td><td>125</td><td>99 &ndash; 171</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-08</td><td>1408</td><td>122</td><td>45 &ndash; 172</td><td>96%</td><td>4%</td></tr>
-<tr><td>2026-12-09</td><td>1415</td><td>124</td><td>45 &ndash; 186</td><td>95%</td><td>3%</td></tr>
-<tr><td>2026-12-10</td><td>1408</td><td>124</td><td>95 &ndash; 179</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-11</td><td>1403</td><td>124</td><td>98 &ndash; 170</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-12</td><td>1417</td><td>125</td><td>95 &ndash; 172</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-13</td><td>1413</td><td>123</td><td>97 &ndash; 165</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-14</td><td>1419</td><td>122</td><td>45 &ndash; 184</td><td>96%</td><td>3%</td></tr>
-<tr><td>2026-12-15</td><td>1412</td><td>125</td><td>97 &ndash; 176</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-16</td><td>1410</td><td>126</td><td>95 &ndash; 177</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-17</td><td>1409</td><td>124</td><td>94 &ndash; 173</td><td>100%</td><td>0%</td></tr>
-<tr><td>2026-12-18</td><td>749</td><td>117</td><td>98 &ndash; 155</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-04</td><td>620</td><td>156</td><td>123 &ndash; 207</td><td>79%</td><td>0%</td></tr>
+<tr><td>2026-12-05</td><td>1410</td><td>124</td><td>95 &ndash; 164</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-06</td><td>1419</td><td>125</td><td>98 &ndash; 172</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-07</td><td>1412</td><td>123</td><td>99 &ndash; 174</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-08</td><td>1411</td><td>123</td><td>45 &ndash; 179</td><td>96%</td><td>4%</td></tr>
+<tr><td>2026-12-09</td><td>1413</td><td>125</td><td>98 &ndash; 174</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-10</td><td>1408</td><td>125</td><td>95 &ndash; 184</td><td>99%</td><td>0%</td></tr>
+<tr><td>2026-12-11</td><td>1403</td><td>127</td><td>98 &ndash; 184</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-12</td><td>1418</td><td>123</td><td>45 &ndash; 178</td><td>97%</td><td>3%</td></tr>
+<tr><td>2026-12-13</td><td>1414</td><td>125</td><td>97 &ndash; 176</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-14</td><td>1418</td><td>124</td><td>45 &ndash; 184</td><td>96%</td><td>3%</td></tr>
+<tr><td>2026-12-15</td><td>1410</td><td>125</td><td>97 &ndash; 180</td><td>100%</td><td>0%</td></tr>
+<tr><td>2026-12-16</td><td>1409</td><td>122</td><td>45 &ndash; 186</td><td>95%</td><td>4%</td></tr>
+<tr><td>2026-12-17</td><td>1411</td><td>123</td><td>45 &ndash; 186</td><td>96%</td><td>4%</td></tr>
+<tr><td>2026-12-18</td><td>788</td><td>119</td><td>98 &ndash; 155</td><td>100%</td><td>0%</td></tr>
 </table>
 <h2>Best and hardest day</h2><p class="muted">The day with the most and the day with the least time in range (days with readings in at least 12 hours). Dashed grey lines are your notes (numbered below the chart), an orange one is a new sensor, red dots are readings below the range.</p>
 <h3>Best day: 2026-12-05 <small>&middot; in range 100%, below 0%, mean 124 mg/dL</small></h3>
@@ -597,9 +615,9 @@ svg{width:100%;height:auto}
 <text x="542.5" y="246" font-size="11" text-anchor="middle" fill="#666">18:00</text>
 <text x="625.2" y="246" font-size="11" text-anchor="middle" fill="#666">21:00</text>
 <text x="708.0" y="246" font-size="11" text-anchor="middle" fill="#666">24:00</text>
-<polyline points="47.1,173.3 49.4,172.1 51.7,172.1 54.0,171.9 56.3,173.2 58.6,173.6 60.9,171.5 63.2,172.2 65.5,176.7 67.8,177.7 70.1,175.8 72.4,176.1 74.7,177.8 77.0,179.7 79.3,178.6 81.6,179.2 83.9,179.5 86.2,176.4 88.5,176.1 90.8,173.2 93.1,174.1 95.4,173.3 97.7,175.8 100.0,174.5 102.3,172.5 104.6,174.9 106.9,178.1 109.2,175.3 111.5,174.4 113.8,175.7 116.1,177.4 118.4,176.9 120.7,176.9 123.0,176.7 125.3,174.4 127.6,174.7 129.9,177.1 132.2,177.2 134.5,177.4 136.8,178.9 139.1,178.6 141.4,175.8 143.7,173.0 146.0,175.7 148.3,178.1 150.6,180.0 152.9,179.7 155.2,178.3 157.5,178.3 159.8,177.2 162.1,177.7 164.4,179.5 166.7,180.2 169.0,181.6 171.3,181.9 173.6,182.0 175.9,181.1 178.2,180.0 180.5,182.2 182.8,181.7 185.1,180.7 187.4,179.4 189.7,180.3 192.0,176.7 194.3,175.3 196.6,173.6 198.9,177.2 201.2,176.7 203.5,175.2 205.8,172.1 208.1,172.4 210.4,173.6 212.6,171.6 214.9,169.3 217.2,168.2 219.5,165.6 221.8,164.5 224.1,164.8 226.4,164.8 228.7,163.1 231.0,161.0 233.3,160.6 235.6,159.5 237.9,159.7 240.2,155.5 242.5,152.8 244.8,152.2 247.1,151.0 249.4,147.8 251.7,148.2 254.0,148.9 256.3,148.2 258.6,146.3 260.9,144.6 263.2,144.8 265.5,146.8 267.8,147.4 270.1,147.2 272.4,149.2 274.7,152.3 277.0,152.7 279.3,156.2 281.6,155.3 283.9,156.7 286.2,157.6 288.5,158.4 290.8,160.0 293.1,160.9 295.4,162.0 297.7,163.7 300.0,162.0 302.3,164.0 304.6,165.8 306.9,166.6 309.2,170.1 311.5,170.8 313.8,169.4 316.1,167.6 318.4,168.5 320.7,170.8 323.0,168.5 325.3,167.6 327.6,166.5 329.9,167.9 332.2,168.2 334.5,165.8 336.8,166.8 339.1,167.3 341.4,164.2 343.7,163.4 346.0,162.8 348.3,165.6 350.6,167.1 352.9,167.3 355.2,168.5 357.5,166.5 359.8,163.7 362.1,161.0 364.4,160.9 366.7,160.7 369.0,156.2 371.3,151.6 373.6,152.0 375.9,148.8 378.1,145.0 380.4,143.3 382.7,141.9 385.0,140.1 387.3,137.3 389.6,137.9 391.9,137.4 394.2,135.6 396.5,135.6 398.8,133.9 401.1,133.2 403.4,130.0 405.7,130.7 408.0,132.9 410.3,135.1 412.6,136.3 414.9,138.1 417.2,138.1 419.5,137.1 421.8,136.7 424.1,139.8 426.4,139.6 428.7,142.4 431.0,144.0 433.3,146.6 435.6,148.6 437.9,149.1 440.2,153.9 442.5,156.7 444.8,157.2 447.1,159.2 449.4,159.2 451.7,159.5 454.0,158.1 456.3,159.5 458.6,160.3 460.9,158.4 463.2,157.0 465.5,158.4 467.8,157.9 470.1,160.3 472.4,160.3 474.7,162.9 477.0,164.8 479.3,163.4 481.6,160.2 483.9,160.0 486.2,161.2 488.5,162.1 490.8,162.9 493.1,163.5 495.4,159.8 497.7,159.8 500.0,163.8 502.3,162.6 504.6,162.4 506.9,161.3 509.2,162.9 511.5,167.3 513.8,169.9 516.1,169.0 518.4,167.0 520.7,167.5 523.0,167.4 525.3,164.9 527.6,162.1 529.9,162.8 532.2,164.3 534.5,161.7 536.8,160.9 539.1,160.6 541.4,160.4 543.6,157.3 545.9,152.7 548.2,154.7 550.5,156.2 552.8,151.3 555.1,146.6 557.4,145.2 559.7,143.8 562.0,137.4 564.3,135.6 566.6,132.8 568.9,133.5 571.2,130.9 573.5,126.7 575.8,125.9 578.1,123.1 580.4,122.5 582.7,122.2 585.0,123.1 587.3,124.2 589.6,120.5 591.9,121.7 594.2,121.6 596.5,122.8 598.8,123.8 601.1,126.6 603.4,133.1 605.7,135.1 608.0,136.8 610.3,138.4 612.6,139.8 614.9,141.3 617.2,144.0 619.5,149.4 621.8,153.3 624.1,154.8 626.4,156.4 628.7,159.8 631.0,161.4 633.3,162.3 635.6,161.8 637.9,163.4 640.2,164.9 642.5,161.5 644.8,162.3 647.1,164.6 649.4,167.7 651.7,168.5 654.0,170.4 656.3,171.3 658.6,168.8 660.9,167.7 663.2,168.7 665.5,167.7 667.8,170.4 670.1,172.1 672.4,173.3 674.7,174.6 677.0,176.4 679.3,176.0 681.6,176.0 683.9,173.5 686.2,173.0 688.5,172.1 690.8,173.6 693.1,168.5 695.4,168.7 697.7,171.0 700.0,172.5 702.3,174.3 704.6,173.2 706.9,171.6 " fill="none" stroke="#2563b0" stroke-width="1.6"/>
+<polyline points="47.1,173.9 49.4,173.0 51.7,170.7 54.0,169.9 56.3,171.0 58.6,172.2 60.9,173.8 63.2,176.1 65.5,177.2 67.8,174.7 70.1,174.9 72.4,172.1 74.7,173.2 77.0,172.5 79.3,175.0 81.6,173.7 83.9,171.9 86.2,174.3 88.5,177.5 90.8,174.6 93.1,173.9 95.4,175.3 97.7,176.7 100.0,176.3 102.3,176.3 104.6,176.3 106.9,173.9 109.2,174.3 111.5,176.7 113.8,177.1 116.1,177.1 118.4,178.8 120.7,178.5 123.0,175.3 125.3,172.7 127.6,175.2 129.9,178.0 132.2,179.9 134.5,179.7 136.8,178.3 139.1,178.1 141.4,177.1 143.7,177.7 146.0,179.5 148.3,180.3 150.6,181.6 152.9,181.9 155.2,182.2 157.5,181.2 159.8,180.2 162.1,182.5 164.4,181.7 166.7,181.1 169.0,179.5 171.3,180.5 173.6,177.2 175.9,175.7 178.2,174.1 180.5,178.0 182.8,177.5 185.1,175.8 187.4,172.9 189.7,173.2 192.0,174.4 194.3,172.4 196.6,170.1 198.9,168.5 201.2,166.0 203.5,164.8 205.8,164.8 208.1,164.5 210.4,162.3 212.6,160.0 214.9,159.0 217.2,157.3 219.5,156.5 221.8,151.4 224.1,148.2 226.4,146.3 228.7,144.4 231.0,140.5 233.3,139.8 235.6,139.5 237.9,137.4 240.2,134.9 242.5,132.5 244.8,131.8 247.1,133.2 249.4,133.4 251.7,132.9 254.0,134.9 256.3,137.7 258.6,138.5 260.9,142.4 263.2,141.8 265.5,143.8 267.8,145.4 270.1,147.1 272.4,149.1 274.7,151.3 277.0,153.1 279.3,155.6 281.6,154.8 283.9,158.1 286.2,160.7 288.5,162.1 290.8,166.2 293.1,167.7 295.4,167.0 297.7,165.9 300.0,167.6 302.3,170.1 304.6,167.9 306.9,167.4 309.2,166.8 311.5,168.5 313.8,169.1 316.1,167.1 318.4,168.1 320.7,168.8 323.0,166.2 325.3,165.7 327.6,165.6 329.9,169.0 332.2,170.8 334.5,171.9 336.8,173.9 339.1,172.7 341.4,170.5 343.7,169.0 346.0,169.9 348.3,170.7 350.6,167.6 352.9,164.2 355.2,166.0 357.5,163.8 359.8,161.7 362.1,160.9 364.4,160.6 366.7,159.5 369.0,157.3 371.3,158.3 373.6,158.3 375.9,156.1 378.1,155.3 380.4,153.3 382.7,150.8 385.0,146.6 387.3,145.5 389.6,145.8 391.9,145.4 394.2,144.1 396.5,143.2 398.8,140.4 401.1,136.3 403.4,133.2 405.7,133.5 408.0,130.7 410.3,131.1 412.6,130.1 414.9,131.5 417.2,132.0 419.5,131.2 421.8,135.6 424.1,137.6 426.4,138.1 428.7,140.3 431.0,141.0 433.3,141.5 435.6,140.8 437.9,143.5 440.2,145.2 442.5,144.7 444.8,144.8 447.1,147.4 449.4,147.8 451.7,151.4 454.0,152.3 456.3,156.4 458.6,159.0 460.9,158.7 463.2,155.9 465.5,156.7 467.8,158.3 470.1,159.7 472.4,160.9 474.7,162.0 477.0,158.3 479.3,158.6 481.6,162.4 483.9,161.4 486.2,161.4 488.5,160.2 490.8,161.3 493.1,165.6 495.4,167.9 497.7,166.5 500.0,164.2 502.3,164.4 504.6,163.4 506.9,160.4 509.2,157.2 511.5,157.3 513.8,157.9 516.1,154.7 518.4,153.6 520.7,152.5 523.0,151.7 525.3,148.3 527.6,143.3 529.9,145.2 532.2,146.8 534.5,142.1 536.8,138.4 539.1,137.4 541.4,137.3 543.6,132.5 545.9,131.7 548.2,130.9 550.5,133.5 552.8,133.4 555.1,131.4 557.4,133.4 559.7,132.9 562.0,134.3 564.3,136.5 566.6,139.5 568.9,142.4 571.2,140.4 573.5,143.0 575.8,144.0 578.1,145.8 580.4,147.4 582.7,150.2 585.0,156.7 587.3,157.8 589.6,158.7 591.9,159.0 594.2,159.2 596.5,159.4 598.8,160.7 601.1,164.6 603.4,167.1 605.7,167.1 608.0,167.1 610.3,169.0 612.6,169.1 614.9,169.0 617.2,167.4 619.5,167.9 621.8,168.5 624.1,164.3 626.4,164.6 628.7,166.2 631.0,169.0 633.3,169.3 635.6,170.8 637.9,171.6 640.2,168.7 642.5,167.3 644.8,168.2 647.1,167.1 649.4,169.5 651.7,171.3 654.0,172.4 656.3,173.5 658.6,175.3 660.9,174.9 663.2,175.2 665.5,172.4 667.8,172.0 670.1,171.0 672.4,172.9 674.7,167.3 677.0,167.4 679.3,169.9 681.6,171.6 683.9,173.3 686.2,172.4 688.5,170.5 690.8,169.9 693.1,173.0 695.4,172.4 697.7,172.7 700.0,173.3 702.3,171.1 704.6,171.0 706.9,171.5 " fill="none" stroke="#2563b0" stroke-width="1.6"/>
 <text x="41" y="16" font-size="11" text-anchor="end" fill="#666">mg/dL</text></svg>
-<h3>Hardest day: 2026-12-04 <small>&middot; in range 77%, below 0%, mean 157 mg/dL</small></h3>
+<h3>Hardest day: 2026-12-16 <small>&middot; in range 95%, below 4%, mean 122 mg/dL</small></h3>
 <svg viewBox="0 0 720 256" xmlns="http://www.w3.org/2000/svg">
 <rect x="46" y="24" width="662" height="202" fill="#fafafa"/>
 <rect x="46" y="117.2" width="662" height="85.5" fill="#dff3e1"/>
@@ -624,87 +642,106 @@ svg{width:100%;height:auto}
 <text x="542.5" y="246" font-size="11" text-anchor="middle" fill="#666">18:00</text>
 <text x="625.2" y="246" font-size="11" text-anchor="middle" fill="#666">21:00</text>
 <text x="708.0" y="246" font-size="11" text-anchor="middle" fill="#666">24:00</text>
-<polyline points="47.1,157.8 49.4,157.6 51.7,158.4 54.0,157.6 56.3,157.0 58.6,154.5 60.9,154.7 63.2,155.5 65.5,157.2 67.8,154.8 70.1,150.8 72.4,152.0 74.7,154.5 77.0,155.1 79.3,156.5 81.6,161.0 83.9,159.3 86.2,159.0 88.5,159.5 90.8,158.4 93.1,157.5 95.4,156.1 97.7,157.8 100.0,157.8 102.3,161.4 104.6,159.5 106.9,160.2 109.2,160.3 111.5,160.0 113.8,158.6 116.1,156.1 118.4,158.1 120.7,160.7 123.0,160.4 125.3,159.2 127.6,159.8 129.9,159.8 132.2,160.1 134.5,160.9 136.8,161.7 139.1,159.0 141.4,160.9 143.7,160.7 146.0,157.9 148.3,157.8 150.6,157.3 152.9,158.6 155.2,158.9 157.5,160.0 159.8,160.6 162.1,160.6 164.4,160.6 166.7,158.6 169.0,159.5 171.3,158.4 173.6,155.6 175.9,157.9 178.2,157.8 180.5,158.9 182.8,158.2 185.1,158.1 187.4,158.4 189.7,157.9 192.0,159.7 194.3,156.5 196.6,152.5 198.9,150.3 201.2,150.3 203.5,148.0 205.8,145.4 208.1,141.8 210.4,140.2 212.6,138.7 214.9,135.3 217.2,131.8 219.5,127.3 221.8,124.8 224.1,122.8 226.4,119.7 228.7,119.3 231.0,117.2 233.3,115.7 235.6,113.0 237.9,113.0 240.2,113.0 242.5,113.2 244.8,113.3 247.1,111.5 249.4,113.7 251.7,116.9 254.0,117.9 256.3,118.0 258.6,119.3 260.9,121.1 263.2,126.2 265.5,129.0 267.8,131.4 270.1,128.4 272.4,131.1 274.7,134.3 277.0,136.8 279.3,140.4 281.6,140.8 283.9,143.0 286.2,141.6 288.5,141.6 290.8,144.1 293.1,149.4 295.4,149.6 297.7,152.3 300.0,151.7 302.3,152.0 304.6,154.5 306.9,153.6 309.2,151.9 311.5,149.7 313.8,149.2 316.1,151.7 318.4,152.0 320.7,153.0 323.0,152.4 325.3,152.5 327.6,153.6 329.9,152.7 332.2,152.7 334.5,151.4 336.8,153.0 339.1,154.4 341.4,155.5 343.7,155.1 346.0,153.4 348.3,152.5 350.6,151.9 352.9,149.6 355.2,148.8 357.5,148.5 359.8,145.2 362.1,145.2 364.4,142.9 366.7,143.5 369.0,143.5 371.3,144.1 373.6,134.3 375.9,129.5 378.1,130.1 380.4,131.5 382.7,125.5 385.0,124.8 387.3,123.0 389.6,118.8 391.9,118.5 394.2,114.3 396.5,113.9 398.8,114.3 401.1,113.2 403.4,114.4 405.7,113.0 408.0,108.2 410.3,109.3 412.6,110.6 414.9,111.2 417.2,112.3 419.5,112.6 421.8,114.3 424.1,117.7 426.4,121.1 428.7,123.6 431.0,122.5 433.3,121.4 435.6,123.4 437.9,127.5 440.2,130.9 442.5,134.3 444.8,137.0 447.1,139.6 449.4,137.4 451.7,138.8 454.0,140.3 456.3,139.8 458.6,141.8 460.9,141.9 463.2,143.3 465.5,144.1 467.8,142.2 470.1,144.3 472.4,146.9 474.7,148.1 477.0,148.5 479.3,147.2 481.6,146.6 483.9,145.4 486.2,144.4 488.5,145.2 490.8,146.6 493.1,146.0 495.4,142.4 497.7,141.9 500.0,141.0 502.3,140.5 504.6,141.9 506.9,141.3 509.2,140.8 511.5,140.3 513.8,139.9 516.1,140.8 518.4,144.0 520.7,145.2 523.0,141.9 525.3,139.9 527.6,136.7 529.9,133.1 532.2,128.3 534.5,126.4 536.8,123.6 539.1,120.2 541.4,120.0 543.6,124.1 545.9,123.3 548.2,117.5 550.5,112.6 552.8,109.0 555.1,106.2 557.4,104.6 559.7,101.7 562.0,100.7 564.3,101.8 566.6,101.5 568.9,102.0 571.2,105.1 573.5,101.1 575.8,104.2 578.1,109.3 580.4,111.8 582.7,111.5 585.0,110.9 587.3,108.4 589.6,111.0 591.9,115.2 594.2,118.9 596.5,125.8 598.8,128.9 601.1,128.1 603.4,133.2 605.7,136.3 608.0,137.9 610.3,142.9 612.6,144.3 614.9,143.3 617.2,145.2 619.5,147.8 621.8,147.4 624.1,145.0 626.4,146.8 628.7,148.2 631.0,146.4 633.3,150.0 635.6,152.0 637.9,152.2 640.2,153.0 642.5,153.4 644.8,151.6 647.1,150.2 649.4,151.9 651.7,152.2 654.0,150.2 656.3,151.7 658.6,154.5 660.9,153.6 663.2,152.2 665.5,153.4 667.8,156.7 670.1,155.8 672.4,154.5 674.7,154.4 677.0,154.8 679.3,157.0 681.6,158.7 683.9,161.0 686.2,158.9 688.5,160.1 690.8,158.7 693.1,156.2 695.4,154.4 697.7,153.0 700.0,153.6 702.3,155.3 704.6,154.8 706.9,157.5 " fill="none" stroke="#2563b0" stroke-width="1.6"/>
+<polyline points="47.1,174.1 49.4,172.7 51.7,170.7 54.0,171.4 56.3,171.1 58.6,173.2 60.9,175.8 63.2,174.3 65.5,177.5 67.8,175.2 70.1,175.8 72.4,170.2 74.7,171.8 77.0,173.6 79.3,173.6 81.6,173.2 83.9,176.1 86.2,174.4 88.5,176.5 90.8,176.6 93.1,172.9 95.4,170.1 97.7,168.4 100.0,170.2 102.3,169.4 104.6,171.6 106.9,173.8 109.2,175.3 111.5,176.3 113.8,175.2 116.1,173.3 118.4,173.6 120.7,174.1 123.0,176.9 125.3,176.1 127.6,174.7 129.9,176.1 132.2,176.4 134.5,175.1 136.8,175.3 139.1,177.4 141.4,180.0 143.7,178.8 146.0,175.8 148.3,179.4 150.6,184.0 152.9,188.9 155.2,194.1 157.5,202.2 159.8,211.5 162.1,218.7 164.4,222.1 166.7,222.1 169.0,222.1 171.3,222.1 173.6,222.1 175.9,219.6 178.2,211.0 180.5,204.7 182.8,198.7 185.1,189.6 187.4,185.0 189.7,182.0 192.0,180.8 194.3,176.1 196.6,174.7 198.9,172.0 201.2,170.4 203.5,172.4 205.8,171.3 208.1,170.5 210.4,168.7 212.6,166.6 214.9,167.1 217.2,168.0 219.5,163.5 221.8,159.5 224.1,158.8 226.4,157.8 228.7,153.6 231.0,151.1 233.3,152.2 235.6,148.0 237.9,147.7 240.2,146.8 242.5,146.3 244.8,144.1 247.1,142.7 249.4,141.9 251.7,139.9 254.0,139.6 256.3,142.1 258.6,142.2 260.9,148.0 263.2,148.5 265.5,150.0 267.8,150.8 270.1,155.1 272.4,155.5 274.7,154.8 277.0,159.3 279.3,157.0 281.6,161.4 283.9,162.4 286.2,166.0 288.5,167.4 290.8,167.1 293.1,167.0 295.4,171.1 297.7,172.5 300.0,169.0 302.3,165.4 304.6,168.4 306.9,167.7 309.2,169.6 311.5,168.3 313.8,170.4 316.1,169.3 318.4,166.2 320.7,166.3 323.0,167.6 325.3,166.0 327.6,169.0 329.9,172.2 332.2,171.1 334.5,167.4 336.8,166.4 339.1,165.9 341.4,164.0 343.7,163.4 346.0,161.4 348.3,161.0 350.6,160.4 352.9,157.6 355.2,154.5 357.5,152.3 359.8,153.6 362.1,151.4 364.4,148.6 366.7,147.8 369.0,144.3 371.3,141.5 373.6,141.8 375.9,141.5 378.1,143.3 380.4,144.1 382.7,141.3 385.0,141.0 387.3,141.3 389.6,139.8 391.9,139.1 394.2,142.4 396.5,143.6 398.8,144.6 401.1,148.0 403.4,146.9 405.7,150.2 408.0,150.2 410.3,150.0 412.6,153.1 414.9,153.9 417.2,153.9 419.5,151.1 421.8,154.8 424.1,156.1 426.4,156.7 428.7,158.6 431.0,159.3 433.3,159.3 435.6,161.8 437.9,159.3 440.2,158.6 442.5,162.0 444.8,163.2 447.1,164.8 449.4,167.0 451.7,165.1 454.0,166.6 456.3,167.3 458.6,166.3 460.9,166.8 463.2,167.1 465.5,167.6 467.8,168.2 470.1,167.1 472.4,168.4 474.7,167.7 477.0,170.1 479.3,166.6 481.6,166.3 483.9,163.5 486.2,159.8 488.5,162.6 490.8,162.8 493.1,162.0 495.4,162.1 497.7,163.4 500.0,163.8 502.3,163.8 504.6,163.2 506.9,166.0 509.2,163.4 511.5,162.0 513.8,160.6 516.1,158.4 518.4,160.0 520.7,158.4 523.0,159.0 525.3,158.8 527.6,157.2 529.9,153.7 532.2,153.3 534.5,150.8 536.8,148.5 539.1,145.7 541.4,145.4 543.6,142.6 545.9,143.6 548.2,140.4 550.5,139.6 552.8,136.7 555.1,127.8 557.4,127.5 559.7,126.7 562.0,125.5 564.3,123.0 566.6,118.8 568.9,118.0 571.2,116.6 573.5,115.7 575.8,114.1 578.1,113.9 580.4,117.2 582.7,122.4 585.0,122.5 587.3,126.6 589.6,128.6 591.9,129.7 594.2,130.4 596.5,135.9 598.8,137.8 601.1,138.7 603.4,140.7 605.7,145.7 608.0,146.3 610.3,147.8 612.6,151.9 614.9,153.7 617.2,156.7 619.5,161.8 621.8,164.4 624.1,165.4 626.4,164.6 628.7,162.9 631.0,163.1 633.3,167.0 635.6,169.4 637.9,172.4 640.2,170.4 642.5,171.3 644.8,171.1 647.1,168.8 649.4,169.3 651.7,171.8 654.0,170.5 656.3,171.1 658.6,169.7 660.9,167.6 663.2,169.1 665.5,169.4 667.8,171.5 670.1,172.4 672.4,171.5 674.7,170.8 677.0,171.9 679.3,175.5 681.6,175.3 683.9,176.3 686.2,175.2 688.5,174.1 690.8,170.3 693.1,170.6 695.4,170.1 697.7,172.1 700.0,172.9 702.3,171.9 704.6,173.5 706.9,174.1 " fill="none" stroke="#2563b0" stroke-width="1.6"/>
+<circle cx="159.8" cy="211.5" r="2.2" fill="#e5322d"/>
+<circle cx="162.1" cy="218.7" r="2.2" fill="#e5322d"/>
+<circle cx="164.4" cy="222.1" r="2.2" fill="#e5322d"/>
+<circle cx="166.7" cy="222.1" r="2.2" fill="#e5322d"/>
+<circle cx="169.0" cy="222.1" r="2.2" fill="#e5322d"/>
+<circle cx="171.3" cy="222.1" r="2.2" fill="#e5322d"/>
+<circle cx="173.6" cy="222.1" r="2.2" fill="#e5322d"/>
+<circle cx="175.9" cy="219.6" r="2.2" fill="#e5322d"/>
+<circle cx="178.2" cy="211.0" r="2.2" fill="#e5322d"/>
+<circle cx="180.5" cy="204.7" r="2.2" fill="#e5322d"/>
+<line x1="229.9" y1="24" x2="229.9" y2="226" stroke="#666" stroke-dasharray="3 3"/>
+<circle cx="229.9" cy="32" r="7" fill="#666"><title>06:40 Breakfast</title></circle>
+<text x="229.9" y="35" font-size="9" text-anchor="middle" fill="#fff">1</text>
+<line x1="374.7" y1="24" x2="374.7" y2="226" stroke="#666" stroke-dasharray="3 3"/>
+<circle cx="374.7" cy="32" r="7" fill="#666"><title>11:55 Lunch</title></circle>
+<text x="374.7" y="35" font-size="9" text-anchor="middle" fill="#fff">2</text>
+<line x1="544.8" y1="24" x2="544.8" y2="226" stroke="#666" stroke-dasharray="3 3"/>
+<circle cx="544.8" cy="32" r="7" fill="#666"><title>18:05 Dinner</title></circle>
+<text x="544.8" y="35" font-size="9" text-anchor="middle" fill="#fff">3</text>
 <text x="41" y="16" font-size="11" text-anchor="end" fill="#666">mg/dL</text></svg>
+<p class="muted">1 06:40 Breakfast; 2 11:55 Lunch; 3 18:05 Dinner</p>
 <h2>Low episodes (below 70 mg/dL)</h2>
-<table><tr><th>Start</th><th>Minutes</th><th>Lowest (mg/dL)</th></tr>
-<tr><td>2026-12-08 03:45</td><td>56</td><td>45</td></tr>
-<tr><td>2026-12-09 02:59</td><td>48</td><td>45</td></tr>
-<tr><td>2026-12-14 04:02</td><td>49</td><td>45</td></tr>
-</table>
-<h2>Sensors started in this period</h2><ul>
-<li>2026-12-07 15:41</li>
-<li>2026-12-07 15:42</li>
-</ul>
+<p>5 of 5 low episodes started at night (00:00-06:00) and 0 by day.</p>
+<table><tr><th>Start</th><th>Minutes</th><th>Lowest (mg/dL)</th><th>Change in the 30 min before (mg/dL)</th><th style="text-align:left">Notes in the 3 h before</th></tr>
+<tr><td>2026-12-08 03:55</td><td>53</td><td>45</td><td>-31</td><td style="text-align:left"></td></tr>
+<tr><td>2026-12-12 03:35</td><td>47</td><td>45</td><td>-28</td><td style="text-align:left"></td></tr>
+<tr><td>2026-12-14 01:44</td><td>51</td><td>45</td><td>-37</td><td style="text-align:left"></td></tr>
+<tr><td>2026-12-16 04:03</td><td>52</td><td>45</td><td>-34</td><td style="text-align:left"></td></tr>
+<tr><td>2026-12-17 03:13</td><td>51</td><td>45</td><td>-37</td><td style="text-align:left"></td></tr>
+</table><p class="muted">The change is from 30 minutes before the first reading below the range; a minus sign is a fall. The notes are the ones you wrote in the three hours before.</p>
+<h2>Sensor by sensor</h2><table><tr><th>Start</th><th>Readings</th><th>Mean (mg/dL)</th><th>Variability (CV)</th><th>In range</th><th>Below</th><th>Mean, first 24 h (mg/dL)</th></tr>
+<tr><td>2026-11-23 16:21</td><td>4411</td><td>128</td><td>17%</td><td>97%</td><td>0%</td><td>&ndash;</td></tr>
+<tr><td>2026-12-07 16:21</td><td>15353</td><td>124</td><td>18%</td><td>98%</td><td>2%</td><td>123</td></tr>
+</table><p class="muted">Each sensor from its start until the next one (or until now), within this period. Sensors often read a little differently in their first day.</p>
 <h2>Notes</h2><table><tr><th>Time</th><th>Note</th><th>At note (mg/dL)</th><th>Highest in 2 h (mg/dL)</th><th>Lowest in 2 h (mg/dL)</th></tr>
-<tr><td>2026-12-07 06:40</td><td style="text-align:left">Breakfast</td><td>142</td><td>157</td><td>113</td></tr>
-<tr><td>2026-12-07 11:55</td><td style="text-align:left">Lunch</td><td>128</td><td>169</td><td>126</td></tr>
-<tr><td>2026-12-07 18:05</td><td style="text-align:left">Dinner</td><td>127</td><td>171</td><td>127</td></tr>
-<tr><td>2026-12-08 06:40</td><td style="text-align:left">Breakfast</td><td>121</td><td>155</td><td>121</td></tr>
-<tr><td>2026-12-08 11:55</td><td style="text-align:left">Lunch</td><td>129</td><td>163</td><td>123</td></tr>
-<tr><td>2026-12-08 18:05</td><td style="text-align:left">Dinner</td><td>159</td><td>172</td><td>133</td></tr>
-<tr><td>2026-12-09 06:40</td><td style="text-align:left">Breakfast</td><td>147</td><td>162</td><td>124</td></tr>
-<tr><td>2026-12-09 11:55</td><td style="text-align:left">Lunch</td><td>137</td><td>165</td><td>137</td></tr>
-<tr><td>2026-12-09 18:05</td><td style="text-align:left">Dinner</td><td>131</td><td>186</td><td>131</td></tr>
-<tr><td>2026-12-09 20:10</td><td style="text-align:left">Walk 30 min</td><td>168</td><td>169</td><td>107</td></tr>
-<tr><td>2026-12-10 06:40</td><td style="text-align:left">Breakfast</td><td>139</td><td>151</td><td>115</td></tr>
-<tr><td>2026-12-10 11:55</td><td style="text-align:left">Lunch</td><td>123</td><td>160</td><td>123</td></tr>
-<tr><td>2026-12-10 18:05</td><td style="text-align:left">Dinner</td><td>145</td><td>179</td><td>144</td></tr>
-<tr><td>2026-12-11 06:40</td><td style="text-align:left">Breakfast</td><td>156</td><td>167</td><td>118</td></tr>
-<tr><td>2026-12-11 11:55</td><td style="text-align:left">Lunch</td><td>124</td><td>154</td><td>124</td></tr>
-<tr><td>2026-12-11 18:05</td><td style="text-align:left">Dinner</td><td>133</td><td>170</td><td>133</td></tr>
-<tr><td>2026-12-12 06:40</td><td style="text-align:left">Breakfast</td><td>126</td><td>163</td><td>124</td></tr>
-<tr><td>2026-12-12 11:55</td><td style="text-align:left">Lunch</td><td>129</td><td>159</td><td>128</td></tr>
-<tr><td>2026-12-12 18:05</td><td style="text-align:left">Dinner</td><td>138</td><td>172</td><td>138</td></tr>
-<tr><td>2026-12-12 20:10</td><td style="text-align:left">Walk 30 min</td><td>158</td><td>160</td><td>114</td></tr>
-<tr><td>2026-12-13 06:40</td><td style="text-align:left">Breakfast</td><td>138</td><td>144</td><td>118</td></tr>
-<tr><td>2026-12-13 11:55</td><td style="text-align:left">Lunch</td><td>158</td><td>165</td><td>120</td></tr>
-<tr><td>2026-12-13 18:05</td><td style="text-align:left">Dinner</td><td>130</td><td>164</td><td>130</td></tr>
-<tr><td>2026-12-14 06:40</td><td style="text-align:left">Breakfast</td><td>120</td><td>150</td><td>120</td></tr>
-<tr><td>2026-12-14 11:55</td><td style="text-align:left">Lunch</td><td>128</td><td>155</td><td>128</td></tr>
-<tr><td>2026-12-14 18:05</td><td style="text-align:left">Dinner</td><td>164</td><td>184</td><td>138</td></tr>
-<tr><td>2026-12-15 06:40</td><td style="text-align:left">Breakfast</td><td>131</td><td>154</td><td>127</td></tr>
-<tr><td>2026-12-15 11:55</td><td style="text-align:left">Lunch</td><td>130</td><td>176</td><td>129</td></tr>
-<tr><td>2026-12-15 18:05</td><td style="text-align:left">Dinner</td><td>147</td><td>162</td><td>128</td></tr>
-<tr><td>2026-12-15 20:10</td><td style="text-align:left">Walk 30 min</td><td>129</td><td>129</td><td>107</td></tr>
-<tr><td>2026-12-16 06:40</td><td style="text-align:left">Breakfast</td><td>133</td><td>153</td><td>124</td></tr>
-<tr><td>2026-12-16 11:55</td><td style="text-align:left">Lunch</td><td>139</td><td>177</td><td>139</td></tr>
-<tr><td>2026-12-16 18:05</td><td style="text-align:left">Dinner</td><td>135</td><td>174</td><td>134</td></tr>
-<tr><td>2026-12-17 06:40</td><td style="text-align:left">Breakfast</td><td>142</td><td>163</td><td>125</td></tr>
-<tr><td>2026-12-17 11:55</td><td style="text-align:left">Lunch</td><td>140</td><td>152</td><td>125</td></tr>
-<tr><td>2026-12-17 18:05</td><td style="text-align:left">Dinner</td><td>133</td><td>173</td><td>133</td></tr>
+<tr><td>2026-12-07 06:40</td><td style="text-align:left">Breakfast</td><td>136</td><td>147</td><td>119</td></tr>
+<tr><td>2026-12-07 11:55</td><td style="text-align:left">Lunch</td><td>132</td><td>152</td><td>132</td></tr>
+<tr><td>2026-12-07 18:05</td><td style="text-align:left">Dinner</td><td>131</td><td>174</td><td>129</td></tr>
+<tr><td>2026-12-08 06:40</td><td style="text-align:left">Breakfast</td><td>124</td><td>160</td><td>123</td></tr>
+<tr><td>2026-12-08 11:55</td><td style="text-align:left">Lunch</td><td>149</td><td>165</td><td>131</td></tr>
+<tr><td>2026-12-08 18:05</td><td style="text-align:left">Dinner</td><td>169</td><td>179</td><td>119</td></tr>
+<tr><td>2026-12-09 06:40</td><td style="text-align:left">Breakfast</td><td>130</td><td>156</td><td>129</td></tr>
+<tr><td>2026-12-09 11:55</td><td style="text-align:left">Lunch</td><td>161</td><td>174</td><td>127</td></tr>
+<tr><td>2026-12-09 18:05</td><td style="text-align:left">Dinner</td><td>153</td><td>164</td><td>118</td></tr>
+<tr><td>2026-12-09 20:10</td><td style="text-align:left">Walk 30 min</td><td>127</td><td>127</td><td>101</td></tr>
+<tr><td>2026-12-10 06:40</td><td style="text-align:left">Breakfast</td><td>121</td><td>155</td><td>118</td></tr>
+<tr><td>2026-12-10 11:55</td><td style="text-align:left">Lunch</td><td>155</td><td>166</td><td>131</td></tr>
+<tr><td>2026-12-10 18:05</td><td style="text-align:left">Dinner</td><td>146</td><td>184</td><td>145</td></tr>
+<tr><td>2026-12-11 06:40</td><td style="text-align:left">Breakfast</td><td>139</td><td>161</td><td>128</td></tr>
+<tr><td>2026-12-11 11:55</td><td style="text-align:left">Lunch</td><td>167</td><td>171</td><td>131</td></tr>
+<tr><td>2026-12-11 18:05</td><td style="text-align:left">Dinner</td><td>176</td><td>184</td><td>119</td></tr>
+<tr><td>2026-12-12 06:40</td><td style="text-align:left">Breakfast</td><td>116</td><td>154</td><td>116</td></tr>
+<tr><td>2026-12-12 11:55</td><td style="text-align:left">Lunch</td><td>134</td><td>158</td><td>128</td></tr>
+<tr><td>2026-12-12 18:05</td><td style="text-align:left">Dinner</td><td>151</td><td>178</td><td>148</td></tr>
+<tr><td>2026-12-12 20:10</td><td style="text-align:left">Walk 30 min</td><td>147</td><td>149</td><td>108</td></tr>
+<tr><td>2026-12-13 06:40</td><td style="text-align:left">Breakfast</td><td>116</td><td>156</td><td>116</td></tr>
+<tr><td>2026-12-13 11:55</td><td style="text-align:left">Lunch</td><td>140</td><td>166</td><td>139</td></tr>
+<tr><td>2026-12-13 18:05</td><td style="text-align:left">Dinner</td><td>138</td><td>176</td><td>136</td></tr>
+<tr><td>2026-12-14 06:40</td><td style="text-align:left">Breakfast</td><td>136</td><td>157</td><td>130</td></tr>
+<tr><td>2026-12-14 11:55</td><td style="text-align:left">Lunch</td><td>148</td><td>176</td><td>139</td></tr>
+<tr><td>2026-12-14 18:05</td><td style="text-align:left">Dinner</td><td>154</td><td>184</td><td>146</td></tr>
+<tr><td>2026-12-15 06:40</td><td style="text-align:left">Breakfast</td><td>141</td><td>153</td><td>121</td></tr>
+<tr><td>2026-12-15 11:55</td><td style="text-align:left">Lunch</td><td>128</td><td>155</td><td>128</td></tr>
+<tr><td>2026-12-15 18:05</td><td style="text-align:left">Dinner</td><td>156</td><td>180</td><td>143</td></tr>
+<tr><td>2026-12-15 20:10</td><td style="text-align:left">Walk 30 min</td><td>142</td><td>142</td><td>110</td></tr>
+<tr><td>2026-12-16 06:40</td><td style="text-align:left">Breakfast</td><td>137</td><td>152</td><td>119</td></tr>
+<tr><td>2026-12-16 11:55</td><td style="text-align:left">Lunch</td><td>148</td><td>155</td><td>126</td></tr>
+<tr><td>2026-12-16 18:05</td><td style="text-align:left">Dinner</td><td>144</td><td>186</td><td>144</td></tr>
+<tr><td>2026-12-17 06:40</td><td style="text-align:left">Breakfast</td><td>142</td><td>154</td><td>117</td></tr>
+<tr><td>2026-12-17 11:55</td><td style="text-align:left">Lunch</td><td>139</td><td>159</td><td>138</td></tr>
+<tr><td>2026-12-17 18:05</td><td style="text-align:left">Dinner</td><td>174</td><td>186</td><td>129</td></tr>
 </table>
 <h2>After meals</h2><table><tr><th></th><th>Average (33 meals)</th></tr>
-<tr><td>Glucose at the meal (mg/dL)</td><td>136</td></tr>
-<tr><td>Highest in the next 2 h (mg/dL)</td><td>164</td></tr>
-<tr><td>Rise to the highest (mg/dL)</td><td>+28</td></tr>
-<tr><td>Minutes to the highest</td><td>63</td></tr>
-<tr><td>Glucose 2 h after (mg/dL)</td><td>141</td></tr>
+<tr><td>Glucose at the meal (mg/dL)</td><td>143</td></tr>
+<tr><td>Highest in the next 2 h (mg/dL)</td><td>166</td></tr>
+<tr><td>Rise to the highest (mg/dL)</td><td>+23</td></tr>
+<tr><td>Minutes to the highest</td><td>53</td></tr>
+<tr><td>Glucose 2 h after (mg/dL)</td><td>136</td></tr>
 </table>
 <h3>Change after a meal (mg/dL), by minutes from the note</h3><svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg">
 <rect x="46" y="10" width="660" height="210" fill="#fafafa"/>
 <line x1="46" y1="220.0" x2="706" y2="220.0" stroke="#ddd"/>
 <text x="41" y="224.0" font-size="11" text-anchor="end" fill="#666">-50</text>
-<line x1="46" y1="199.0" x2="706" y2="199.0" stroke="#ddd"/>
-<text x="41" y="203.0" font-size="11" text-anchor="end" fill="#666">-40</text>
-<line x1="46" y1="178.0" x2="706" y2="178.0" stroke="#ddd"/>
-<text x="41" y="182.0" font-size="11" text-anchor="end" fill="#666">-30</text>
-<line x1="46" y1="157.0" x2="706" y2="157.0" stroke="#ddd"/>
-<text x="41" y="161.0" font-size="11" text-anchor="end" fill="#666">-20</text>
-<line x1="46" y1="136.0" x2="706" y2="136.0" stroke="#ddd"/>
-<text x="41" y="140.0" font-size="11" text-anchor="end" fill="#666">-10</text>
-<line x1="46" y1="115.0" x2="706" y2="115.0" stroke="#888"/>
-<text x="41" y="119.0" font-size="11" text-anchor="end" fill="#666">0</text>
-<line x1="46" y1="94.0" x2="706" y2="94.0" stroke="#ddd"/>
-<text x="41" y="98.0" font-size="11" text-anchor="end" fill="#666">+10</text>
-<line x1="46" y1="73.0" x2="706" y2="73.0" stroke="#ddd"/>
-<text x="41" y="77.0" font-size="11" text-anchor="end" fill="#666">+20</text>
-<line x1="46" y1="52.0" x2="706" y2="52.0" stroke="#ddd"/>
-<text x="41" y="56.0" font-size="11" text-anchor="end" fill="#666">+30</text>
-<line x1="46" y1="31.0" x2="706" y2="31.0" stroke="#ddd"/>
-<text x="41" y="35.0" font-size="11" text-anchor="end" fill="#666">+40</text>
+<line x1="46" y1="193.8" x2="706" y2="193.8" stroke="#ddd"/>
+<text x="41" y="197.8" font-size="11" text-anchor="end" fill="#666">-40</text>
+<line x1="46" y1="167.5" x2="706" y2="167.5" stroke="#ddd"/>
+<text x="41" y="171.5" font-size="11" text-anchor="end" fill="#666">-30</text>
+<line x1="46" y1="141.2" x2="706" y2="141.2" stroke="#ddd"/>
+<text x="41" y="145.2" font-size="11" text-anchor="end" fill="#666">-20</text>
+<line x1="46" y1="115.0" x2="706" y2="115.0" stroke="#ddd"/>
+<text x="41" y="119.0" font-size="11" text-anchor="end" fill="#666">-10</text>
+<line x1="46" y1="88.8" x2="706" y2="88.8" stroke="#888"/>
+<text x="41" y="92.8" font-size="11" text-anchor="end" fill="#666">0</text>
+<line x1="46" y1="62.5" x2="706" y2="62.5" stroke="#ddd"/>
+<text x="41" y="66.5" font-size="11" text-anchor="end" fill="#666">+10</text>
+<line x1="46" y1="36.2" x2="706" y2="36.2" stroke="#ddd"/>
+<text x="41" y="40.2" font-size="11" text-anchor="end" fill="#666">+20</text>
 <line x1="46" y1="10.0" x2="706" y2="10.0" stroke="#ddd"/>
-<text x="41" y="14.0" font-size="11" text-anchor="end" fill="#666">+50</text>
+<text x="41" y="14.0" font-size="11" text-anchor="end" fill="#666">+30</text>
 <text x="46.0" y="236" font-size="11" text-anchor="middle" fill="#666">-30</text>
 <text x="140.3" y="236" font-size="11" text-anchor="middle" fill="#666">0</text>
 <text x="234.6" y="236" font-size="11" text-anchor="middle" fill="#666">30</text>
@@ -714,31 +751,34 @@ svg{width:100%;height:auto}
 <text x="611.7" y="236" font-size="11" text-anchor="middle" fill="#666">150</text>
 <text x="706.0" y="236" font-size="11" text-anchor="middle" fill="#666">180</text>
 <line x1="140.3" y1="10" x2="140.3" y2="220" stroke="#888" stroke-dasharray="3 3"/>
-<polyline points="46.0,144.8 93.1,129.7 140.3,115.0 187.4,101.1 234.6,93.6 281.7,90.2 328.9,87.9 376.0,95.1 423.1,103.0 470.3,113.3 517.4,133.3 564.6,142.1 611.7,148.8 658.9,153.2 706.0,160.4 " fill="none" stroke="#0b6fa4" stroke-width="1.8"><title>breakfast (11): -14, -7, 0, +7, +10, +12, +13, +9, +6, +1, -9, -13, -16, -18, -22</title></polyline>
+<polyline points="46.0,121.2 93.1,101.9 140.3,88.8 187.4,68.7 234.6,54.9 281.7,48.2 328.9,39.8 376.0,54.1 423.1,62.5 470.3,77.8 517.4,87.6 564.6,103.5 611.7,121.0 658.9,124.1 706.0,133.6 " fill="none" stroke="#0b6fa4" stroke-width="1.8"><title>breakfast (11): -12, -5, 0, +8, +13, +15, +19, +13, +10, +4, 0, -6, -12, -13, -17</title></polyline>
 <line x1="46" y1="256" x2="64" y2="256" stroke="#0b6fa4" stroke-width="2"/>
 <text x="68" y="260" font-size="11" fill="#444">breakfast (11)</text>
-<polyline points="46.0,136.8 93.1,129.9 140.3,115.0 187.4,103.4 234.6,88.7 281.7,78.0 328.9,70.7 376.0,63.8 423.1,69.8 470.3,79.1 517.4,87.7 564.6,97.2 611.7,113.3 658.9,122.8 706.0,129.7 " fill="none" stroke="#c76a00" stroke-width="1.8"><title>lunch (11): -10, -7, 0, +6, +13, +18, +21, +24, +22, +17, +13, +8, +1, -4, -7</title></polyline>
+<polyline points="46.0,127.6 93.1,107.4 140.3,88.8 187.4,72.8 234.6,58.7 281.7,55.6 328.9,59.6 376.0,73.7 423.1,78.2 470.3,99.7 517.4,117.9 564.6,127.6 611.7,137.4 658.9,146.0 706.0,153.7 " fill="none" stroke="#c76a00" stroke-width="1.8"><title>lunch (11): -15, -7, 0, +6, +11, +13, +11, +6, +4, -4, -11, -15, -19, -22, -25</title></polyline>
 <line x1="164" y1="256" x2="182" y2="256" stroke="#c76a00" stroke-width="2"/>
 <text x="186" y="260" font-size="11" fill="#444">lunch (11)</text>
-<polyline points="46.0,141.2 93.1,127.0 140.3,115.0 187.4,99.3 234.6,83.7 281.7,72.2 328.9,63.8 376.0,60.0 423.1,63.3 470.3,76.2 517.4,92.7 564.6,109.7 611.7,128.2 658.9,138.3 706.0,150.3 " fill="none" stroke="#2e9b4a" stroke-width="1.8"><title>dinner (11): -12, -6, 0, +7, +15, +20, +24, +26, +25, +18, +11, +3, -6, -11, -17</title></polyline>
+<polyline points="46.0,126.7 93.1,103.3 140.3,88.8 187.4,71.1 234.6,53.4 281.7,48.2 328.9,48.2 376.0,60.4 423.1,82.1 470.3,99.5 517.4,121.9 564.6,137.2 611.7,158.0 658.9,170.4 706.0,181.1 " fill="none" stroke="#2e9b4a" stroke-width="1.8"><title>dinner (11): -14, -6, 0, +7, +13, +15, +15, +11, +3, -4, -13, -18, -26, -31, -35</title></polyline>
 <line x1="282" y1="256" x2="300" y2="256" stroke="#2e9b4a" stroke-width="2"/>
 <text x="304" y="260" font-size="11" fill="#444">dinner (11)</text>
-<polyline points="46.0,140.9 93.1,128.9 140.3,115.0 187.4,101.3 234.6,88.7 281.7,80.1 328.9,74.1 376.0,73.0 423.1,78.7 470.3,89.5 517.4,104.6 564.6,116.3 611.7,130.1 658.9,138.1 706.0,146.8 " fill="none" stroke="#000" stroke-width="3"><title>All meals (33): -12, -7, 0, +7, +13, +17, +19, +20, +17, +12, +5, -1, -7, -11, -15</title></polyline>
+<polyline points="46.0,125.2 93.1,104.2 140.3,88.8 187.4,70.9 234.6,55.7 281.7,50.6 328.9,49.2 376.0,62.7 423.1,74.3 470.3,92.3 517.4,109.1 564.6,122.8 611.7,138.8 658.9,146.8 706.0,156.1 " fill="none" stroke="#000" stroke-width="3"><title>All meals (33): -14, -6, 0, +7, +13, +15, +15, +10, +6, -1, -8, -13, -19, -22, -26</title></polyline>
 <line x1="400" y1="256" x2="418" y2="256" stroke="#000" stroke-width="3"/>
 <text x="422" y="260" font-size="11" fill="#444">All meals (33)</text>
 </svg><p class="muted">Each line is the average change from the glucose at the meal, for notes with the same meal word (at least two) and for all meals (black). Hover a line for its numbers.</p>
 <p class="muted">Notes containing one of these words count as meals: meal;lunch;dinner;breakfast;supper;snack. Each is compared with the readings around it; an overview of your own notes, not advice.</p>
-<h2>Fastest changes (about 15 minutes)</h2><p>Fastest rise: +36 mg/dL ending 2026-12-08 04:44<br>Fastest fall: -41 mg/dL ending 2026-12-18 12:41</p>
+<h2>Fastest changes (about 15 minutes)</h2><p>Fastest rise: +34 mg/dL ending 2026-12-08 04:56<br>Fastest fall: -39 mg/dL ending 2026-12-14 01:53</p>
+<h2>Data quality</h2>
+<p>No gaps of more than 30 minutes in the readings.</p>
 <h2>Analysis and gentle suggestions</h2>
 <p class="muted">Plain observations from the numbers above, made by fixed rules (not by a clinician), each with an idea that people often talk through with their diabetes team to make the curve steadier. They are suggestions, not advice, and nothing here tells you what to do about medication.</p>
 <ul>
-<li>Variability is low: CV 17% is within the 36% consensus target, so the curve is fairly steady. Keep doing what works.</li>
+<li>Variability is low: CV 18% is within the 36% consensus target, so the curve is fairly steady. Keep doing what works.</li>
 <li>Time in range is 98%, at or above the 70% consensus target.</li>
 <li>Time below range is 1% (1% very low); the consensus targets are under 4% and under 1%. Lows come first: please talk to your care team about them before anything else on this list.</li>
-<li>The curve is highest around 19:00 (median 165 mg/dL) and lowest around 03:00 (median 103 mg/dL); it is least predictable around 04:00, where 5% of readings are below 45 and 5% above 109 mg/dL. A steadier curve is mostly about flattening those peaks and the least predictable hours.</li>
-<li>Nights run lower than days (mean 103 against 132 mg/dL; time in range 97% against 99%). Worth a look together with the low episodes, and with your care team.</li>
-<li>After meals the rise is moderate: 28 mg/dL on average, peaking about 63 minutes later (33 notes). Meals do not look like the main source of swings.</li>
-<li>Time in range rose by 5 points compared with the previous period.</li>
-<li>Variability (CV) rose by 3 points compared with the previous period: the curve got less steady.</li>
+<li>The curve is highest around 18:00 (median 163 mg/dL) and lowest around 04:00 (median 102 mg/dL); it is least predictable around 04:00, where 5% of readings are below 45 and 5% above 109 mg/dL. A steadier curve is mostly about flattening those peaks and the least predictable hours.</li>
+<li>Nights run lower than days (mean 102 against 133 mg/dL; time in range 95% against 99%). Worth a look together with the low episodes, and with your care team.</li>
+<li>3 of 5 low episodes started around 03:00. A pattern in time often points to something in the hours before it (a meal, exercise, a dose); a good thing to review with your care team.</li>
+<li>After meals the rise is moderate: 23 mg/dL on average, peaking about 53 minutes later (33 notes). Meals do not look like the main source of swings.</li>
+<li>Time in range rose by 6 points compared with the previous period.</li>
+<li>Variability (CV) rose by 4 points compared with the previous period: the curve got less steady.</li>
 </ul>
 <p class="muted">An overview computed from CGM readings; it is not a medical device or medical advice. Discuss patterns with your diabetes care team.</p></body></html>

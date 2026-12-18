@@ -38,6 +38,7 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `logged` | epoch of the last logged reading (de-duplication, gap filling) |
 | `region`, `client_version` | learned region redirect and client version |
 | `lasterror` | the last failed exchange with the server (time, URL, HTTP status, curl status, the reply), shown by clicking an error line |
+| `report.check`, `report.week`, `report.month` | when `REPORT_AUTO` last checked, and the week and the month it last saved a report for |
 | `loginfail` | time, kind and code of the last rejected sign-in (back-off) |
 | `alert.{low,high,nodata}` | time of the last alert of each kind (a short-lived `.lock` guards the update); `alert.sensor` holds the activation time of the sensor already announced |
 | `patient` | id of the person shown and the `LLU_PATIENT` it was chosen with (caches are dropped when it changes) |
@@ -49,7 +50,7 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 
 `events.csv` (sensor starts) and `notes.csv` (your notes) live in the log folder next to the daily `*.log` files.
 
-The `report/` and `export/` folders next to `cache/` hold the generated HTML reports and CSV exports (not caches; you can delete them).
+The `report/` (with `archive/` for the saved weekly and monthly reports) and `export/` folders next to `cache/` hold the generated HTML reports and CSV exports (not caches; you can delete them).
 
 ## Security notes
 

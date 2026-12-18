@@ -40,6 +40,114 @@ test_night_can_span_midnight() {
   assert_contains "$(cat "$BASE/report/report-14d.html")" "Night (00:00-06:00)" "and the default night is used"
 }
 
+test_a_range_of_dates_matches_the_oracle() {
+  have_python || { skip "date ranges (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local now a b line; now=$(date +%s)
+  a=$(date -r $((now - 12 * 86400)) +%Y-%m-%d); b=$(date -r $((now - 5 * 86400)) +%Y-%m-%d)
+  local out; out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report "$a..$b")
+  assert_eq "$out" "$BASE/report/report-${a}_${b}.html" "the file is named after the dates"
+  python3 "$ROOT/tests/oracle/check_report.py" "$BASE/log" "$out" "$a..$b" "$now" > "$SB/oracle.txt"; local rc=$?
+  while IFS= read -r line; do case $line in OK*) ok "${line#OK  }" ;; BAD*) fail "${line#BAD }" ;; esac; done < "$SB/oracle.txt"
+  assert_eq "$rc" "0" "the oracle found no difference for the date range"
+  local html; html=$(cat "$out")
+  assert_contains "$html" "$a to $b" "the page names the range"
+  assert_contains "$html" "Compared with the previous period" "and compares with the period before it"
+  assert_contains "$html" "<th>This period ($a to $b)</th>" "with the dates in the table header"
+}
+
+test_a_calendar_month() {
+  have_python || { skip "months (python3 not available)"; return; }
+  mkdir -p "$BASE/log"
+  python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-10-31 100; python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-11-01 150
+  python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-11-30 200; python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-12-01 120
+  local now html; now=$(date -j -f '%Y-%m-%d %H:%M' '2026-12-10 12:00' +%s)
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 2026-11 >/dev/null; cat "$BASE/report/report-2026-11.html")
+  assert_contains "$html" "2026-11-01 to 2026-11-30" "the month runs from the 1st to the 30th"
+  assert_contains "$html" "<b>576</b>" "two full days of 288 readings (the 1st and the 30th), not the days around them"
+  assert_contains "$html" "<b>175 <small>mg/dL</small></b>" "their mean, (150 + 200) / 2"
+  assert_contains "$html" "<th>Before (2026-10-01 to 2026-10-31)</th>" "compared with the whole month before"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report last-month >/dev/null; cat "$BASE/report/report-2026-11.html")
+  assert_contains "$html" "2026-11-01 to 2026-11-30" "last-month is the same page"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report month >/dev/null
+  assert_contains "$(cat "$BASE/report/report-2026-12.html")" "2026-12-01 to 2026-12-31" "month is the current one"
+}
+
+test_invalid_periods_fall_back_to_14_days() {
+  mkdir -p "$BASE/log"
+  local arg out
+  for arg in 2026-02-31..2026-03-01 2026-12-12..2026-12-08 2026-13 nonsense 0 400; do
+    out=$(plug LOG_ENABLED=1 -- --report "$arg" 2>&1)
+    assert_contains "$out" "report-14d.html" "'$arg' gives the 14 day report"
+  done
+  assert_contains "$(plug LOG_ENABLED=1 -- --report nonsense 2>&1)" "unknown period 'nonsense'" "and says so on stderr"
+}
+
+test_a_30_day_report_matches_the_oracle_including_the_weeks() {
+  have_python || { skip "30 day report (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local now line; now=$(date +%s)
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report 30 >/dev/null
+  python3 "$ROOT/tests/oracle/check_report.py" "$BASE/log" "$BASE/report/report-30d.html" 30 "$now" > "$SB/oracle.txt"; local rc=$?
+  while IFS= read -r line; do case $line in OK*) ok "${line#OK  }" ;; BAD*) fail "${line#BAD }" ;; esac; done < "$SB/oracle.txt"
+  assert_eq "$rc" "0" "the oracle found no difference for 30 days"
+  assert_contains "$(grep -c 'week by week' "$SB/oracle.txt")" "1" "and it checked the weeks"
+}
+
+# --- sensor by sensor, the context of a low episode, targets, the rate of change, data quality -----------------------
+ep_of() { date -j -f '%Y-%m-%d %H:%M:%S' "$1:00" +%s; }      # (BSD date takes the seconds from the clock when the format has none)
+
+test_sensor_by_sensor_table() {
+  have_python || { skip "sensors (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" html now
+  python3 "$g" "$BASE/log" 2026-11-14 100; python3 "$g" "$BASE/log" 2026-11-15 200; python3 "$g" "$BASE/log" 2026-11-16 150
+  { echo "epoch,date,time,event"; echo "$(ep_of '2026-11-14 00:00'),2026-11-14,00:00,sensor_start"; echo "$(ep_of '2026-11-15 00:00'),2026-11-15,00:00,sensor_start"; } > "$BASE/log/events.csv"
+  now=$(ep_of '2026-11-17 00:30')
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<h2>Sensor by sensor</h2>" "two sensors with readings: a table"
+  assert_contains "$html" "<tr><td>2026-11-14 00:00</td><td>288</td><td>100</td><td>0%</td><td>100%</td><td>0%</td><td>100</td></tr>" "the first sensor: one day of 100 mg/dL"
+  assert_contains "$html" "<tr><td>2026-11-15 00:00</td><td>576</td><td>175</td><td>14%</td><td>50%</td><td>0%</td><td>200</td></tr>" "the second: 200 and 150, and 200 in its first 24 hours"
+  { echo "epoch,date,time,event"; echo "$(ep_of '2026-11-14 00:00'),2026-11-14,00:00,sensor_start"; } > "$BASE/log/events.csv"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_not_contains "$html" "Sensor by sensor" "one sensor: no comparison"
+  assert_contains "$html" "<h2>Sensors started in this period</h2>" "just the list"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Sensory założone w tym okresie" "Polish"
+}
+
+test_low_episode_context() {
+  have_python || { skip "low episodes (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" html now
+  python3 "$g" "$BASE/log" 2026-11-15 120 dip; python3 "$g" "$BASE/log" 2026-11-16 120 dip; python3 "$g" "$BASE/log" 2026-11-14 120
+  { echo "epoch,date,time,note"; echo "$(ep_of '2026-11-15 01:00'),2026-11-15,01:00,late snack"; echo "$(ep_of '2026-11-16 02:00'),2026-11-16,02:00,exercise"; echo "$(ep_of '2026-11-16 03:10'),2026-11-16,03:10,after it"; } > "$BASE/log/notes.csv"
+  now=$(ep_of '2026-11-17 00:30')
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "2 of 2 low episodes started at night (00:00-06:00) and 0 by day." "both episodes were at night"
+  assert_contains "$html" "<tr><td>2026-11-15 03:00</td><td>31</td><td>55</td><td>-65</td><td style=\"text-align:left\">01:00 late snack</td></tr>" "31 minutes at 55 after 120: a fall of 65, with the note from two hours before"
+  assert_contains "$html" "<td>-65</td><td style=\"text-align:left\">02:00 exercise</td></tr>" "the other one has its own note (and not the one written after it)"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now NIGHT_START=10 NIGHT_END=14 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "0 of 2 low episodes started at night (10:00-14:00) and 2 by day." "with another night"
+}
+
+test_targets_rate_and_gaps() {
+  have_python || { skip "targets (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" html now
+  python3 "$g" "$BASE/log" 2026-11-14 100
+  sed -i '' '/,1[0-2]:[0-5][0-9],/d' "$BASE/log/14-11-2026.log"
+  now=$(ep_of '2026-11-15 00:30')
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<tr><td>Time in range (70-180 mg/dL)</td><td>100.0%</td><td>&gt;= 70%</td><td style=\"color:#2e9b4a;font-weight:bold\">met</td></tr>" "a flat 100: all targets are met"
+  assert_contains "$html" "<tr><td>Time below 54 mg/dL</td><td>0.0%</td><td>&lt; 1%</td>" "the very low target"
+  assert_contains "$html" "<tr><td>Variability (CV)</td><td>0%</td><td>&lt;= 36%</td>" "and the CV"
+  assert_contains "$html" "Steady (under 1 mg/dL per minute)" "a flat line is steady"
+  assert_match "$html" "Steady \\(under 1 mg/dL per minute\\) 100.0%" "all of the time"
+  assert_contains "$html" "1 gaps of more than 30 minutes in the readings, 3 h 5 min in all" "the 10:00-12:59 hole is one gap, 09:55 to 13:00"
+  assert_contains "$html" "<tr><td>2026-11-14 09:55</td><td>3 h 5 min</td></tr>" "listed with its start and length"
+  python3 "$g" "$BASE/log" 2026-11-14 300
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<td>0.0%</td><td>&gt;= 70%</td><td style=\"color:#c0392b;font-weight:bold\">not met</td>" "all above 250: the targets are missed"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "niespełniony" "Polish"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_UNIT=mmol -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Time in range (3.9-10.0 mmol/L)" "the limits in mmol/L"
+}
+
 test_report_arguments_and_modes() {
   have_python || { skip "report arguments (python3 not available)"; return; }
   python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
@@ -436,6 +544,61 @@ test_meal_curves() {
   assert_not_contains "$html" "Change after a meal" "two meals: no chart"
   { echo "epoch,date,time,note"; for i in 1 2 3; do local ep=$((now - i * 86400 + 20)); echo "$ep,$(date -r $ep '+%Y-%m-%d,%H:%M'),Curry $i"; done; } > "$BASE/log/notes.csv"
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=curry LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")" "Zmiana po posiłku (mg/dL)" "Polish"
+}
+
+test_reports_menu_has_months_a_custom_range_and_the_archive() {
+  mkdir -p "$BASE/log"; local out; out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" "--This month | shell=$SB/plugin.sh param1=--report param2=month terminal=false" "this month"
+  assert_contains "$out" "--Last month | shell=$SB/plugin.sh param1=--report param2=last-month terminal=false" "last month"
+  assert_contains "$out" "--Custom range… | shell=$SB/plugin.sh param1=--report param2=ask terminal=false" "a custom range"
+  assert_not_contains "$out" "Open saved reports" "no archive entry before there is an archive"
+  mkdir -p "$BASE/report/archive"
+  assert_contains "$(plug LOG_ENABLED=1)" "--Open saved reports | shell=/usr/bin/open param1=$BASE/report/archive terminal=false" "and one when there is"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Dowolny zakres dat…" "Polish"
+}
+
+test_custom_range_dialog() {
+  have_python || { skip "range dialog (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-11-14 100; python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-11-15 120
+  local now out; now=$(ep_of '2026-11-17 00:30')
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now FK_NOTE="2026-11-14..2026-11-15" -- --report ask)
+  assert_eq "$out" "$BASE/report/report-2026-11-14_2026-11-15.html" "the dates typed in the dialog make the report"
+  assert_contains "$(cat "$SB/dialog.log")" "From and to (both included)" "the dialog asks for them"
+  assert_contains "$(cat "$SB/dialog.log")" "2026-11-01..2026-11-17" "and proposes this month so far"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report ask 2>&1); assert_eq "$?" "0" "Cancel is not an error"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now FK_NOTE="nonsense" -- --report ask 2>&1); local rc=$?
+  assert_eq "$rc" "1" "a nonsense answer is an error"
+  assert_contains "$out" "That is not a valid period" "with a message"
+}
+
+test_automatic_reports() {
+  have_python || { skip "automatic reports (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" a="$BASE/report/archive" now
+  python3 "$g" "$BASE/log" 2026-11-15 120; python3 "$g" "$BASE/log" 2026-12-19 120; python3 "$g" "$BASE/log" 2026-12-20 120
+  now=$(ep_of '2026-12-20 19:00')
+  plug LOG_ENABLED=1 NOW_FIX=$now >/dev/null; sleep 1
+  assert_no_file "$a/report-2026-W51.html" "REPORT_AUTO is off by default: nothing is saved"
+  plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$((now - 86400 + 3600)) >/dev/null; sleep 1
+  assert_no_file "$a/report-2026-W51.html" "on a Saturday: no weekly report"
+  rm -f "$C/report.check"; plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$((now - 3 * 3600)) >/dev/null; sleep 1
+  assert_no_file "$a/report-2026-W51.html" "on Sunday before 18:00: not yet"
+  rm -f "$C/report.check"; plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$now >/dev/null
+  wait_for "$a/report-2026-W51.html" 20; assert_file "$a/report-2026-W51.html" "Sunday evening: the report of the week is saved"
+  assert_contains "$(cat "$a/report-2026-W51.html")" "Last 7 days" "it is a 7 day report"
+  assert_no_file "$BASE/report/report-7d.html" "and it did not touch the report the menu opens"
+  sleep 1; assert_contains "$(cat "$SB/alerts.log")" "notification Glucose report | The report of week 2026-W51 is ready" "a notification says so"
+  assert_not_contains "$(cat "$SB/open.log" 2>/dev/null)" "archive" "without opening anything"
+  : > "$SB/alerts.log"; rm -f "$C/report.check"; plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$((now + 300)) >/dev/null; sleep 1
+  assert_not_contains "$(cat "$SB/alerts.log" 2>/dev/null)" "week 2026-W51" "the same week is not reported twice"
+  # the month that has just ended
+  rm -f "$C/report.check"; now=$(ep_of '2026-12-02 10:00')
+  plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$now >/dev/null
+  wait_for "$a/report-2026-11.html" 20; assert_file "$a/report-2026-11.html" "in early December: the report of November is saved"
+  assert_contains "$(cat "$a/report-2026-11.html")" "2026-11-01 to 2026-11-30" "it covers the whole month"
+  rm -f "$C/report.check" "$a/report-2026-11.html"; plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$((now + 3600)) >/dev/null; sleep 1
+  assert_no_file "$a/report-2026-11.html" "and only once"
+  rm -f "$C/report.check" "$C/report.month"; now=$(ep_of '2027-03-02 10:00'); plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$now >/dev/null; sleep 1
+  assert_no_file "$a/report-2027-02.html" "no logs of the month, no report"
 }
 
 run_tests
