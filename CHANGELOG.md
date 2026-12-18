@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-18
+
 ### Added
 - **Rapid-change alerts** (`ALERT_RATE_ON`, `ALERT_RATE`; default on, 3 mg/dL per minute): "Glucose falling fast" (with the low alert on)
   and "Glucose rising fast" (with the high alert on), from the same least-squares line, quality checks and arrow as the predictive alerts.
@@ -255,7 +257,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.7.0...v1.8.0

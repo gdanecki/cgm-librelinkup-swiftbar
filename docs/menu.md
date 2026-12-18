@@ -46,7 +46,7 @@ Tools
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
-  About / documentation (v1.9.0)
+  About / documentation (v1.10.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
