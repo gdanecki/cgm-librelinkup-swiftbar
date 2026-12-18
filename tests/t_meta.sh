@@ -130,7 +130,8 @@ test_documentation_images_exist_and_are_not_huge() {
   for img in "$ROOT"/docs/images/*.png; do
     n=$(( n + 1 ))
     [ -s "$img" ] || fail "empty image $img"
-    assert_eq "$(( $(wc -c < "$img") < 600000 ? 1 : 0 ))" "1" "$(basename "$img") is under 600 KB"
+    local limit=600000; [ "$(basename "$img")" = report.png ] && limit=1200000          # the whole report on one picture
+    assert_eq "$(( $(wc -c < "$img") < limit ? 1 : 0 ))" "1" "$(basename "$img") is under $(( limit / 1000 )) KB"
   done
   assert_eq "$(( n >= 2 ? 1 : 0 ))" "1" "the documentation images are in docs/images ($n found)"
 }
@@ -165,7 +166,7 @@ bad" "note_preset_ok refuses a pipe"
 }
 
 test_the_sample_report_is_self_contained_and_synthetic() {
-  local h="$ROOT/docs/examples/report-14d.html" p="$ROOT/docs/examples/report-14d.pdf"
+  local h="$ROOT/docs/examples/report-7d.html" p="$ROOT/docs/examples/report-7d.pdf"
   assert_file "$h" "the sample report page"
   assert_file "$p" "and its PDF"
   assert_eq "$(head -c 5 "$p")" "%PDF-" "the PDF is a PDF"

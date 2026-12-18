@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.17.0)
+  About / documentation (v1.17.1)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -114,12 +114,12 @@ they are passed to SwiftBar's `shell=` without quoting. Texts are in `i18n/*.lan
 
 ## Reports
 
-![The top of the HTML report](images/report.png)
+[![A complete 7 day report](images/report.png)](images/report.png)
 
 *Reports → Last 7 / 14 / 30 days* builds a self-contained HTML page from the CSV log and opens it in the default
 browser (`~/.cgm-librelinkup-swiftbar/report/report-7d.html`, mode `600`, overwritten each time). Nothing is sent
 anywhere; it is computed locally in a fraction of a second. A complete sample made from synthetic data is in
-[examples/report-14d.pdf](examples/report-14d.pdf) (and the page itself: [examples/report-14d.html](examples/report-14d.html)). It contains:
+[examples/report-7d.pdf](examples/report-7d.pdf) (and the page itself: [examples/report-7d.html](examples/report-7d.html)). It contains:
 
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
 - **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
@@ -135,8 +135,6 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Time in narrow range** (80-140 mg/dL by default; `NARROW_LOW` / `NARROW_HIGH`), as a card and in the comparison.
 - **Night and day**: readings, mean, CV, time in range, below and above for the night (00:00-06:00 by default; `NIGHT_START` / `NIGHT_END` change it, and it may span midnight) and the rest of the day
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
-![The heat map, the time in ranges by hour and the best and the hardest day](images/report-charts.png)
-
 - **Heat map**: every hour of every day as a coloured cell (average glucose of that hour; hover for the value and the number of readings), so a
   steady hour shows as a column of one colour and an unsteady day as a row that changes colour; for periods over 31 days it is weekday × hour instead.
   Below it, the **time in ranges by hour of the day** as stacked bars.
@@ -184,7 +182,7 @@ hour, builds the report in the background and never makes the same one twice; *R
 **Light and dark.** With `REPORT_THEME=auto` (the default) the page follows the system's appearance: the browser asks for a dark page when macOS is in
 Dark Mode, and the report switches with it; `light` or `dark` forces one of them. All the colours (the charts too) come from one palette per theme, the dark
 one with softer reds, greens and ambers that stay readable on a dark background. Printing and *Save as PDF* are always light, so a handout does not
-use a page of ink. A sample is in [examples/report-14d-dark.html](examples/report-14d-dark.html).
+use a page of ink. A sample is in [examples/report-7d-dark.html](examples/report-7d-dark.html).
 
 ![The top of the report in dark mode](images/report-dark.png)
 

@@ -44,13 +44,12 @@ Informacje                             <- podmenu: czas pomiaru, zmiana, sensor
 
 ## Jak to wygląda
 
-Obrazek powyżej to rozwinięte menu (podmenu *Last 24 h* jest otwarte); poniżej początek raportu HTML z
-*Reports → Last 14 days* (podsumowanie, czas w zakresach, porównanie z poprzednim okresem, profil dobowy; dalej
-tabela dzień po dniu, epizody niskiej glikemii i najszybsze zmiany). Oba obrazki powstały z **danych syntetycznych**, nie od prawdziwej osoby.
+Obrazek powyżej to rozwinięte menu (podmenu *Last 24 h* jest otwarte); poniżej kompletny 7-dniowy raport HTML, cała strona, taka jak z
+*Reports → Last 7 days* (kliknij obrazek, by zobaczyć go w pełnym rozmiarze). Oba obrazki powstały z **danych syntetycznych**, nie od prawdziwej osoby.
 
-**Pełny przykładowy raport** (14 dni, z mapą cieplną, najlepszym i najtrudniejszym dniem, notatkami i analizą) to [docs/examples/report-14d.pdf](docs/examples/report-14d.pdf), który GitHub pokazuje w przeglądarce; sama strona, tak jak zapisuje ją wtyczka, to [docs/examples/report-14d.html](docs/examples/report-14d.html) (pobierz ją i otwórz w przeglądarce, żeby zobaczyć podpowiedzi).
+<p align="center"><a href="docs/images/report.png"><img src="docs/images/report.png" alt="Kompletny 7-dniowy raport HTML: podsumowanie, cele, czas w zakresach, mapa cieplna, najlepszy i najtrudniejszy dzień, epizody niskiej glikemii, notatki, posiłki, jakość danych i analiza" width="640"></a></p>
 
-<p align="center"><img src="docs/images/report.png" alt="Raport HTML: podsumowanie, czas w zakresach, porównanie i profil dobowy" width="560"></p>
+Ten sam raport jako PDF, który GitHub pokazuje w przeglądarce: [docs/examples/report-7d.pdf](docs/examples/report-7d.pdf); sama strona, tak jak zapisuje ją wtyczka, to [docs/examples/report-7d.html](docs/examples/report-7d.html) (pobierz ją i otwórz w przeglądarce, żeby zobaczyć podpowiedzi i tryb ciemny).
 
 ## Wymagania
 

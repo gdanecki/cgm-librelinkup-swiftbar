@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-18
+
+### Fixed
+- **A green filled area under one of the meal curves** in the "Change after a meal" chart (versions 1.16.0 and 1.17.0): a theme rule meant for the
+  colour of green *fills* also matched green *lines* and filled them. A test now checks that no rule aimed at a line sets a fill.
+
+### Changed
+- **The documentation shows a whole 7-day report**: `docs/images/report.png` is the full page (it used to be only the top) and the sample page and PDF in
+  `docs/examples/` are the same 7-day report (`report-7d.html`, `report-7d-dark.html`, `report-7d.pdf`); the separate picture of the charts is gone because the
+  whole page now shows them. All of it is made from synthetic data by `tools/make-docs-images.sh`.
+
 ## [1.17.0] - 2026-12-18
 
 ### Changed
@@ -324,7 +335,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.1...HEAD
+[1.17.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.14.0...v1.15.0

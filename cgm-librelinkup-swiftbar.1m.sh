@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.17.0</xbar.version>
+# <xbar.version>v1.17.1</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.17.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.17.1"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -1747,7 +1747,7 @@ svg [fill="#000"]{fill:var(--fg)}svg [stroke="#000"]{stroke:var(--fg)}svg [strok
 svg [fill="#7fa9e6"]{fill:var(--b2575)}svg [stroke="#1b4f9c"]{stroke:var(--line)}svg [stroke="#2563b0"]{stroke:var(--line2)}
 svg [fill="#a0151b"],.bar [style*="background:#a0151b"],.legend [style*="background:#a0151b"]{fill:var(--vlow);background:var(--vlow)!important}
 svg [fill="#e5322d"],[style*="background:#e5322d"]{fill:var(--low);background:var(--low)!important}
-svg [fill="#2e9b4a"],svg [stroke="#2e9b4a"],[style*="background:#2e9b4a"]{fill:var(--in);background:var(--in)!important}
+svg [fill="#2e9b4a"],[style*="background:#2e9b4a"]{fill:var(--in);background:var(--in)!important}
 svg [stroke="#2e9b4a"]{stroke:var(--in)}
 svg [fill="#f0a020"],[style*="background:#f0a020"]{fill:var(--high);background:var(--high)!important}
 svg [fill="#c76a00"],[style*="background:#c76a00"]{fill:var(--vhigh);background:var(--vhigh)!important}

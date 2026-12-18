@@ -18,6 +18,16 @@ shot() {   # shot HTML PNG WIDTH HEIGHT
     --window-size="$3,$4" --screenshot="$2" "file://$1" >/dev/null 2>&1
 }
 
+# shot_full HTML PNG WIDTH SCALE: a picture of the whole page. The height is read from the page itself (a copy with a small script that writes its
+# scrollHeight into the document, dumped by Chrome), because a screenshot needs a window as tall as the page.
+shot_full() {
+  local h
+  sed 's#</body>#<script>document.body.setAttribute("data-h", document.documentElement.scrollHeight)</script></body>#' "$1" > "$SB/measure.html"
+  h=$("$CHROME" --headless=new --disable-gpu --window-size="$3,800" --dump-dom "file://$SB/measure.html" 2>/dev/null | grep -o 'data-h="[0-9]*"' | head -1 | tr -dc '0-9')
+  [ -n "$h" ] || { echo "could not measure the page height" >&2; return 1; }
+  "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor="$4" --window-size="$3,$(( h + 24 ))" --screenshot="$2" "file://$1" >/dev/null 2>&1
+}
+
 # --- the dropdown: two readings a minute apart (for the "Change" line), a sensor on day 11, logging, statistics, GMI
 T=$(date +%s)
 # the sensor that is on now started 15660 minutes ago; the one before it two weeks earlier (the report compares them)
@@ -30,27 +40,19 @@ plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 F
 python3 "$ROOT/tools/render_menu.py" "$SB/menu.html" "Last 24 h" < "$SB/menu.txt"
 shot "$SB/menu.html" "$OUT/menu.png" 900 320
 
-# --- the 14 day report (the top of the page: summary, ranges, comparison, daily profile). The pictures are made with the light theme on purpose:
-# the default theme follows the system, and a headless Chrome on a Mac in Dark Mode would draw the dark page.
-plug LOG_ENABLED=1 REPORT_THEME=light -- --report 14 >/dev/null
-cp "$BASE/report/report-14d.html" "$SB/report.html"
-shot "$SB/report.html" "$OUT/report.png" 900 1100
-# --- the charts further down the same report: the heat map, the time in ranges by hour, the best and the hardest day
-python3 - "$SB/report.html" "$SB/charts.html" <<'PY'
-import sys
-s = open(sys.argv[1]).read()
-a, b = s.index("<h2>Heat map"), s.index("<h2>Low episodes (")
-open(sys.argv[2], "w").write(s[:s.index("<body>") + 6] + s[a:b] + "</body></html>")
-PY
-shot "$SB/charts.html" "$OUT/report-charts.png" 900 1500
+# --- the 7 day report, the WHOLE page as one picture. The pictures are made with the light theme on purpose: the default theme follows the
+# system, and a headless Chrome on a Mac in Dark Mode would draw the dark page.
+plug LOG_ENABLED=1 REPORT_THEME=light -- --report 7 >/dev/null
+cp "$BASE/report/report-7d.html" "$SB/report.html"
+shot_full "$SB/report.html" "$OUT/report.png" 900 1.25
 # --- the sample report itself (docs/examples): the page as the plugin wrote it, and a PDF of it that GitHub can show
-EX="$ROOT/docs/examples"; mkdir -p "$EX"
-plug LOG_ENABLED=1 -- --report 14 >/dev/null                      # the default theme (auto): follows the reader's system
-cp "$BASE/report/report-14d.html" "$EX/report-14d.html"
-"$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf="$EX/report-14d.pdf" "file://$EX/report-14d.html" >/dev/null 2>&1
+EX="$ROOT/docs/examples"; mkdir -p "$EX"; rm -f "$EX"/report-14d*
+plug LOG_ENABLED=1 -- --report 7 >/dev/null                       # the default theme (auto): follows the reader's system
+cp "$BASE/report/report-7d.html" "$EX/report-7d.html"
+"$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf="$EX/report-7d.pdf" "file://$EX/report-7d.html" >/dev/null 2>&1
 # the same report in dark mode: a sample page and a picture of its top
-plug LOG_ENABLED=1 REPORT_THEME=dark -- --report 14 >/dev/null
-cp "$BASE/report/report-14d.html" "$EX/report-14d-dark.html"; chmod 644 "$EX/report-14d-dark.html"; chmod 644 "$EX/report-14d.html"
-shot "$EX/report-14d-dark.html" "$OUT/report-dark.png" 900 1100
+plug LOG_ENABLED=1 REPORT_THEME=dark -- --report 7 >/dev/null
+cp "$BASE/report/report-7d.html" "$EX/report-7d-dark.html"; chmod 644 "$EX/report-7d-dark.html" "$EX/report-7d.html"
+shot "$EX/report-7d-dark.html" "$OUT/report-dark.png" 900 1100
 ls -l "$EX" | awk 'NR>1{print $5, $NF}'
 ls -l "$OUT" | awk 'NR>1{print $5, $NF}'

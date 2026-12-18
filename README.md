@@ -44,13 +44,12 @@ Info                                   <- submenu: time of the measurement, chan
 
 ## What it looks like
 
-The picture above is the dropdown (the *Last 24 h* submenu is open); below is the top of the HTML report you get from
-*Reports → Last 14 days* (summary, time in ranges, comparison with the previous period, daily profile; the page goes on
-with a day-by-day table, the low episodes and the fastest changes). Both are made from **synthetic** data, not from a real person.
+The picture above is the dropdown (the *Last 24 h* submenu is open); below is a complete 7-day HTML report, the whole page, as you get it from
+*Reports → Last 7 days* (click the picture for the full size). Both are made from **synthetic** data, not from a real person.
 
-**A complete sample report** (14 days, with the heat map, the best and hardest day, notes, the analysis) is in [docs/examples/report-14d.pdf](docs/examples/report-14d.pdf), which GitHub shows in the browser; the page itself, as the plugin writes it, is [docs/examples/report-14d.html](docs/examples/report-14d.html) (download it and open it in a browser to see the tooltips).
+<p align="center"><a href="docs/images/report.png"><img src="docs/images/report.png" alt="A complete 7 day HTML report: summary, targets, time in ranges, heat map, best and hardest day, low episodes, notes, meals, data quality and the analysis" width="640"></a></p>
 
-<p align="center"><img src="docs/images/report.png" alt="The HTML report: summary, time in ranges, comparison and daily profile" width="560"></p>
+The same report as a PDF, which GitHub shows in the browser: [docs/examples/report-7d.pdf](docs/examples/report-7d.pdf); the page itself, as the plugin writes it, is [docs/examples/report-7d.html](docs/examples/report-7d.html) (download it and open it in a browser to see the tooltips and the dark mode).
 
 ## Requirements
 

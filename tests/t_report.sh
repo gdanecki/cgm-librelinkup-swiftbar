@@ -672,5 +672,17 @@ test_bars_blend_their_neighbouring_colours() {
   assert_not_contains "$rate" 'var(--rs)' "and has no steady part, so the colours that meet are the fast ones"
 }
 
+test_no_theme_rule_fills_a_line() {
+  mkdir -p "$BASE/log"; plug LOG_ENABLED=1 -- --report 7 >/dev/null
+  local res; res=$(python3 - "$BASE/report/report-7d.html" <<'PY'
+import re, sys
+css = open(sys.argv[1]).read().split("<style>")[1].split("</style>")[0]
+bad = [m for m in re.findall(r"([^{}]+)\{([^{}]*)\}", css) if "[stroke=" in m[0] and "fill:" in m[1]]
+print("a stroke rule that sets a fill:", bad if bad else "none")
+PY
+)
+  assert_eq "$res" "a stroke rule that sets a fill: none" "no theme rule that targets a stroke sets a fill (it would fill a line drawn with fill=none: a green area under a meal curve)"
+}
+
 run_tests
 finish
