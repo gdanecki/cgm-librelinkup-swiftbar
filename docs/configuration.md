@@ -42,11 +42,14 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
 | `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |
+| `ALERT_RATE_ON` / `ALERT_RATE` | `1` / `3` mg/dL per minute (`0.2` mmol/L) | rapid-change alerts: a fall (with `ALERT_LOW_ON`) or a rise (with `ALERT_HIGH_ON`) of this many per minute or more, see [Alerts](#alerts) |
 | `ALERT_SENSOR_HOURS` | `24` | one alert per sensor when this many hours of its wear time are left (0 = off; needs `SENSOR_DAYS` above 0) |
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
+| `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
+| `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
 | `MEAL_WORDS` | `meal;lunch;dinner;breakfast;supper;snack` (translated) | notes containing one of these words (`;`-separated, case ignored) count as meals in the report's *After meals* section |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
 | `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
@@ -165,6 +168,8 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 | High | fresh reading `> GLUCOSE_HIGH` | reading `<= GLUCOSE_HIGH - ALERT_HYST` |
 | Falling (predictive) | the glucose is above `GLUCOSE_LOW` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
 | Rising (predictive) | `ALERT_HIGH_ON` is on, the glucose is below `GLUCOSE_HIGH` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
+| Falling fast | `ALERT_RATE_ON`, `ALERT_LOW_ON`, the value is still above `GLUCOSE_LOW`, the sensor shows a falling arrow and the fit over the last 10 minutes falls by `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
+| Rising fast | `ALERT_RATE_ON`, `ALERT_HIGH_ON`, the value is still below `GLUCOSE_HIGH`, a rising arrow and a rise of `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
 | Sensor ending | `ALERT_SENSOR_HOURS` or less of the sensor's wear time (`SENSOR_DAYS`) is left, or it has run out | once per sensor; follows the snooze, and a failed attempt is retried |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 

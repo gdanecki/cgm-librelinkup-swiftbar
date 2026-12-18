@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Rapid-change alerts** (`ALERT_RATE_ON`, `ALERT_RATE`; default on, 3 mg/dL per minute): "Glucose falling fast" (with the low alert on)
+  and "Glucose rising fast" (with the high alert on), from the same least-squares line, quality checks and arrow as the predictive alerts.
+- **Report**: the **GRI** (glycemia risk index, zone A-E) and the **time in a narrow range** (`NARROW_LOW` / `NARROW_HIGH`, default 80-140 mg/dL) as
+  cards and in the comparison with the previous period, and a **weekdays and weekends** table next to night and day (the narrow range is a column of both).
+- **`NIGHT_START` / `NIGHT_END`**: the hours of the night in the report's *Night and day* table (default 0 to 6, hours 0-23, may span midnight, e.g. 22 and 6).
+
 ## [1.9.0] - 2026-12-17
 
 ### Added

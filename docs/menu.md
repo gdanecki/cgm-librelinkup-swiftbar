@@ -118,8 +118,13 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
 - **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
   very high `>250` mg/dL; shown in your unit).
-- **Night and day**: readings, mean, CV, time in range, below and above for the night (00:00-06:00) and the rest of the day
+- **GRI** (glycemia risk index): the time very low, low, high and very high condensed into one number from 0 (best) to 100 (worst),
+  with its zone A-E, using the consensus limits 54 / 70 / 180 / 250 mg/dL (not your own range), also in the comparison.
+- **Time in narrow range** (80-140 mg/dL by default; `NARROW_LOW` / `NARROW_HIGH`), as a card and in the comparison.
+- **Night and day**: readings, mean, CV, time in range, below and above for the night (00:00-06:00 by default; `NIGHT_START` / `NIGHT_END` change it, and it may span midnight) and the rest of the day
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
+- **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
+  by local date.
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line with the 25-75%
   and 5-95% bands over your target range, an AGP-style chart that shows *when* highs and lows tend to happen.
   Hours with fewer than three readings are left out.

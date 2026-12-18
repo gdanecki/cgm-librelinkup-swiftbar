@@ -32,6 +32,10 @@ ALERT_NODATA_MIN=20
 ALERT_PREDICT_MIN=20
 # Warn once per sensor when this many hours of its wear time are left (0 = off; needs SENSOR_DAYS above 0)
 ALERT_SENSOR_HOURS=24
+# Rapid-change alerts: a fall (needs ALERT_LOW_ON) or a rise (needs ALERT_HIGH_ON) of ALERT_RATE per minute or more, in the selected
+# unit (3 mg/dL = 0.2 mmol/L per minute; the Libre arrows start at 2 mg/dL). ALERT_RATE_ON=0 switches both off.
+ALERT_RATE_ON=1
+ALERT_RATE=3
 # Repeat interval (minutes) and hysteresis (in the selected unit)
 ALERT_REPEAT_MIN=15
 ALERT_HYST=5
@@ -41,6 +45,14 @@ STALE_MIN=10
 
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
+
+# The narrow range of the report ("time in narrow range"), in the selected unit
+# NARROW_LOW=80
+# NARROW_HIGH=140
+
+# The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END, hours 0-23 (it may span midnight, e.g. 22 and 6)
+# NIGHT_START=0
+# NIGHT_END=6
 
 # Notes containing one of these words (separated by ';', case ignored) count as meals in the report's "After meals" section.
 # Unset = meal;lunch;dinner;breakfast;supper;snack (translated)

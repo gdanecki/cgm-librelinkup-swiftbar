@@ -19,6 +19,27 @@ test_report_matches_an_independent_calculation() {
   assert_eq "$rc" "0" "the oracle found no difference"
 }
 
+test_night_can_span_midnight() {
+  have_python || { skip "night settings (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local now line out; now=$(date +%s)
+  plug LOG_ENABLED=1 NOW_FIX=$now NIGHT_START=22 NIGHT_END=6 -- --report 14 >/dev/null
+  assert_contains "$(cat "$BASE/report/report-14d.html")" "Night (22:00-06:00)" "the night starts at 22:00"
+  assert_contains "$(cat "$BASE/report/report-14d.html")" "Day (06:00-22:00)" "and the day is the rest"
+  python3 "$ROOT/tests/oracle/check_report.py" "$BASE/log" "$BASE/report/report-14d.html" 14 "$now" 22 6 > "$SB/oracle.txt"
+  out=$(grep -E 'night|day:' "$SB/oracle.txt")
+  while IFS= read -r line; do case $line in OK*) ok "${line#OK  }" ;; BAD*) fail "${line#BAD }" ;; esac; done <<<"$out"
+  plug LOG_ENABLED=1 NOW_FIX=$now NIGHT_START=1 NIGHT_END=5 LANG_CODE=pl -- --report 14 >/dev/null
+  assert_contains "$(cat "$BASE/report/report-14d.html")" "Noc (01:00-05:00)" "a night inside the day, Polish"
+  assert_contains "$(cat "$BASE/report/report-14d.html")" "Dzień (05:00-01:00)" "its day wraps round midnight"
+  out=$(plug LOG_ENABLED=1 NIGHT_START=6 NIGHT_END=6 -- 2>&1)
+  assert_contains "$out" "invalid value of NIGHT_START ('6-6'), using default 0-6" "start equal to end is refused"
+  out=$(plug LOG_ENABLED=1 NIGHT_END=24 -- 2>&1)
+  assert_contains "$out" "invalid value of NIGHT_START ('0-24'), using default 0-6" "so is an hour above 23"
+  plug LOG_ENABLED=1 NOW_FIX=$now NIGHT_START=6 NIGHT_END=6 -- --report 14 >/dev/null
+  assert_contains "$(cat "$BASE/report/report-14d.html")" "Night (00:00-06:00)" "and the default night is used"
+}
+
 test_report_arguments_and_modes() {
   have_python || { skip "report arguments (python3 not available)"; return; }
   python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
@@ -244,6 +265,55 @@ test_after_meals_section() {
   mknotes "dinner" "Obiad" "kolacja"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
   assert_contains "$html" "Po posiłkach" "Polish"
+}
+
+# --- GRI, narrow range, weekdays and weekends ----------------------------------------------------------------------
+# ten readings of the last hours: 1 below 54, 1 low (54-69), 3 at 120, 3 at 135, 1 high (181-250), 1 very high (>250)
+tenlog() {
+  local now=$1 i v; mkdir -p "$BASE/log"
+  { echo "date,time,value_mg_dl,trend,epoch"
+    i=0; for v in 50 60 120 120 120 135 135 135 200 300; do i=$((i + 1)); local ep=$((now - i * 600)); echo "$(date -r $ep '+%Y-%m-%d,%H:%M'),$v,3,$ep"; done
+  } > "$BASE/log/$(date -r "$now" +%d-%m-%Y).log"
+}
+
+test_gri_follows_the_consensus_formula() {
+  local now html; now=$(date +%s); tenlog "$now"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<b>78.0 <small>(D)</small></b>" "GRI = 3*10 + 2.4*10 + 1.6*10 + 0.8*10 = 78.0, zone D"
+  assert_contains "$html" "glycemia risk index" "with its name"
+  assert_contains "$html" "Zone A: below 20" "and an explanation of the zones"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_LOW=100 GLUCOSE_HIGH=150 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<b>78.0 <small>(D)</small></b>" "it uses the consensus limits, not your own range"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "wskaźnik ryzyka glikemii" "Polish"
+}
+
+test_narrow_range_is_configurable() {
+  local now html; now=$(date +%s); tenlog "$now"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "Time in narrow range (80-140 mg/dL)</span><b>60%</b>" "default 80-140: the six readings of 120 and 135"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now NARROW_LOW=100 NARROW_HIGH=130 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "Time in narrow range (100-130 mg/dL)</span><b>30%</b>" "100-130: only the three of 120"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_UNIT=mmol NARROW_LOW=5.6 NARROW_HIGH=7.2 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "Time in narrow range (5.6-7.2 mmol/L)</span><b>30%</b>" "given in mmol/L"
+  local out; out=$(plug LOG_ENABLED=1 NARROW_LOW=140 NARROW_HIGH=80 -- 2>&1)
+  assert_contains "$out" "invalid value of NARROW_LOW ('140-80'), using default 80-140" "a range the wrong way round is refused"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now NARROW_LOW=140 NARROW_HIGH=80 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "Time in narrow range (80-140 mg/dL)" "and the default is used"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Czas w wąskim zakresie (80-140 mg/dL)" "Polish"
+}
+
+test_weekdays_and_weekends_are_split() {
+  mkdir -p "$BASE/log"
+  # one Saturday and one Wednesday in the past, 3 readings each, at known values (12:00 local)
+  local sat wed; sat=$(date -j -f '%Y-%m-%d %H:%M' '2026-11-14 12:00' +%s); wed=$(date -j -f '%Y-%m-%d %H:%M' '2026-11-18 12:00' +%s)
+  { echo "date,time,value_mg_dl,trend,epoch"
+    local i; for i in 0 1 2; do echo "2026-11-14,12:0$i,200,3,$((sat + i * 60))"; echo "2026-11-18,12:0$i,100,3,$((wed + i * 60))"; done
+  } > "$BASE/log/14-11-2026.log"
+  local html; html=$(plug LOG_ENABLED=1 NOW_FIX=$((wed + 3600)) -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "Weekdays and weekends" "the table is there"
+  assert_contains "$html" "<tr><td>Weekdays (Mon-Fri)</td><td>3</td><td>100</td><td>0%</td><td>100%</td><td>0%</td><td>0%</td><td>100%</td></tr>" "Wednesday: 3 readings of 100 (CV 0, in range 100%, narrow 100%)"
+  assert_contains "$html" "<tr><td>Weekends (Sat-Sun)</td><td>3</td><td>200</td><td>0%</td><td>0%</td><td>0%</td><td>100%</td><td>0%</td></tr>" "Saturday: 3 readings of 200 (above range 100%, not narrow)"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$((wed + 3600)) LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")" "Weekendy (sob-niedz)" "Polish"
 }
 
 run_tests

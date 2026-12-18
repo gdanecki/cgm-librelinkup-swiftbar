@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Independent check of the HTML report: recomputes everything from the CSV logs and compares it with the page.
-usage: check_report.py LOGDIR REPORT.html DAYS   -> prints one line per check, 'OK ...' or 'BAD ...'."""
+usage: check_report.py LOGDIR REPORT.html DAYS NOW [NIGHT_START NIGHT_END]   -> prints one line per check, 'OK ...' or 'BAD ...'."""
 import sys, glob, csv, re, math, datetime as dt
 
 logdir, html, DAYS, NOW = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
@@ -22,6 +22,7 @@ for f in glob.glob(logdir + "/*.log"):
         allrows.append((t, int(r["value_mg_dl"]), int(ep) if ident[0] == "e" else None))
 allrows.sort(key=lambda r: (r[0], r[2] or 0))
 LO, HI = 70, 180
+NLO, NHI = 80, 140            # the default narrow range
 
 def in_period(row, lo_epoch, lo_text, hi_epoch=None, hi_text=None):
     t, _, ep = row
@@ -123,16 +124,50 @@ med = sorted((xx(h), yy(nearest_rank(l, 50))) for h, l in hod.items() if len(l) 
 pl = re.findall(r'<polyline points="([^"]+)" fill="none" stroke="#1b4f9c"', s)
 got = sorted(tuple(map(float, p.split(","))) for seg in pl for p in seg.split())
 check("median line of the daily profile", len(got) == len(med) and all(abs(a[0]-b[0]) < .06 and abs(a[1]-b[1]) < .06 for a, b in zip(got, med)))
-# --- night (00:00-06:00) and day (06:00-24:00)
+# --- night and day (default 00:00-06:00 and the rest; the night may span midnight)
+NS, NE = (int(sys.argv[5]), int(sys.argv[6])) if len(sys.argv) > 6 else (0, 6)
+is_night = lambda t: (NS <= t.hour < NE) if NS < NE else (t.hour >= NS or t.hour < NE)
 currows = [r for r in allrows if in_period(r, e0, t0)]
-for name, label, sel in (("night", "Night \\(00:00-06:00\\)", lambda t: t.hour < 6), ("day", "Day \\(06:00-24:00\\)", lambda t: t.hour >= 6)):
+for name, label, sel in (("night", "Night \\(%02d:00-%02d:00\\)" % (NS, NE), is_night), ("day", "Day \\(%02d:00-%02d:00\\)" % (NE, NS), lambda t: not is_night(t))):
     v = [r[1] for r in currows if sel(r[0])]
     n = len(v); m = sum(v) / n; sd = math.sqrt(sum(x * x for x in v) / n - m * m)
     pc = lambda c: round(100 * c / n)
-    exp = (n, round(m), round(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)))
-    mt = re.search(label + r" (\d+) (\d+) (\d+)% (\d+)% (\d+)% (\d+)%", text)
+    exp = (n, round(m), round(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)),
+           pc(sum(NLO <= x <= NHI for x in v)))
+    mt = re.search(label + r" (\d+) (\d+) (\d+)% (\d+)% (\d+)% (\d+)% (\d+)%", text)
     got = tuple(int(x) for x in mt.groups()) if mt else None
-    check("%s: readings, mean, CV, in range, below, above" % name, got == exp, f"{got} vs {exp}")
+    check("%s: readings, mean, CV, in range, below, above, narrow" % name, got == exp, f"{got} vs {exp}")
+for name, label, sel in (("weekdays", "Weekdays \\(Mon-Fri\\)", lambda t: t.weekday() < 5), ("weekend", "Weekends \\(Sat-Sun\\)", lambda t: t.weekday() >= 5)):
+    v = [r[1] for r in currows if sel(r[0])]
+    if not v:
+        check("%s: no readings, no row" % name, re.search(label, text) is None); continue
+    n = len(v); m = sum(v) / n; sd = math.sqrt(sum(x * x for x in v) / n - m * m)
+    pc = lambda c: round(100 * c / n)
+    exp = (n, round(m), round(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)),
+           pc(sum(NLO <= x <= NHI for x in v)))
+    mt = re.search(label + r" (\d+) (\d+) (\d+)% (\d+)% (\d+)% (\d+)% (\d+)%", text)
+    got = tuple(int(x) for x in mt.groups()) if mt else None
+    check("%s: readings, mean, CV, in range, below, above, narrow" % name, got == exp, f"{got} vs {exp}")
+
+# --- the narrow range and the glycemia risk index (GRI), for the period and the one before it
+def gri_of(rows):
+    v = [r[1] for r in rows]; n = len(v)
+    pcts = lambda f: 100 * sum(f(x) for x in v) / n
+    return min(100.0, 3.0 * pcts(lambda x: x < 54) + 2.4 * pcts(lambda x: 54 <= x < 70) + 1.6 * pcts(lambda x: x > 250) + 0.8 * pcts(lambda x: 180 < x <= 250))
+def narrow_of(rows):
+    v = [r[1] for r in rows]; return round(100 * sum(NLO <= x <= NHI for x in v) / len(v))
+prevrows = [r for r in allrows if in_period(r, e1, t1, e0, t0)]
+g_cur, g_prev = gri_of(currows), gri_of(prevrows)
+mt = re.search(r"Time in narrow range \(%d-%d mg/dL\) (\d+)%%" % (NLO, NHI), text)
+check("time in the narrow range", bool(mt) and int(mt.group(1)) == narrow_of(currows), f"{mt and mt.group(1)} vs {narrow_of(currows)}")
+mt = re.search(r"GRI \(glycemia risk index\) ([\d.]+) \(([A-E])\)", text)
+zone = "ABCDE"[min(4, int(float("%.1f" % g_cur)) // 20)]
+check("GRI and its zone", bool(mt) and mt.group(1) == "%.1f" % g_cur and mt.group(2) == zone, f"{mt and mt.groups()} vs {'%.1f' % g_cur} {zone}")
+rows_ = re.findall(r"<tr><td>(Time in narrow range \([^)]*\)|GRI \(glycemia risk index\))</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td></tr>", s)
+want = {"narrow": (str(narrow_of(prevrows)) + "%", str(narrow_of(currows)) + "%", "%+d" % (narrow_of(currows) - narrow_of(prevrows))),
+        "GRI": ("%.1f" % g_prev, "%.1f" % g_cur, "%+.1f" % (float("%.1f" % g_cur) - float("%.1f" % g_prev)))}
+gotc = {("narrow" if lbl.startswith("Time") else "GRI"): tuple(rest) for lbl, *rest in rows_}
+check("narrow range and GRI in the comparison", gotc == want, f"{gotc} vs {want}")
 
 # --- notes: only those of the current period, each with the reading near it and the extremes of the next 2 hours
 exp_notes = []

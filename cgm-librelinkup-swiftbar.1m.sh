@@ -53,7 +53,7 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 CONF="${LLU_CONFIG:-$BASE/config}"
 if [ -r "$CONF" ]; then
   conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS "
+  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH "
   lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
     lineno=$(( lineno + 1 ))
@@ -135,6 +135,8 @@ num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
 num ALERT_REPEAT_MIN 15
 num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
 LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
+flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
+thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
 num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
 thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
 num STALE_MIN 10            # a reading older than this many minutes is stale
@@ -153,6 +155,18 @@ case ${MENUBAR_STYLE:-text} in
   *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
 esac
 MENUBAR_STYLE=${MENUBAR_STYLE:-text}
+# The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END (hours 0-23; it may span midnight, e.g. 22 to 6).
+num NIGHT_START 0
+num NIGHT_END 6
+if (( NIGHT_START > 23 || NIGHT_END > 23 || NIGHT_START == NIGHT_END )); then
+  cfg_warn invalid NIGHT_START "$NIGHT_START-$NIGHT_END" "0-6"; NIGHT_START=0; NIGHT_END=6
+fi
+# The narrow range of the report ("tight range", default 80-140 mg/dL), in the selected unit.
+thr NARROW_LOW 80
+thr NARROW_HIGH 140
+if (( NARROW_LOW >= NARROW_HIGH )); then
+  cfg_warn invalid NARROW_LOW "$NARROW_LOW-$NARROW_HIGH" "80-140"; NARROW_LOW=80; NARROW_HIGH=140
+fi
 num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
 flag STATS_ENABLED 1
 flag GMI_ENABLED 1
@@ -402,8 +416,8 @@ T_REP_COL_ATNOTE="At note"
 T_REP_COL_HIGHEST2="Highest in 2 h"
 T_REP_COL_LOWEST2="Lowest in 2 h"
 T_REP_PARTS="Night and day"
-T_REP_PART_NIGHT="Night (00:00-06:00)"
-T_REP_PART_DAY="Day (06:00-24:00)"
+T_REP_PART_NIGHT="Night ({a}-{b})"
+T_REP_PART_DAY="Day ({a}-{b})"
 T_REP_COL_HIGH="Above"
 T_NOTE_NOLOG="Logging is off, so notes cannot be saved."
 T_TOOL_NOTE_PRESET="{n}"
@@ -433,6 +447,17 @@ T_REP_MEALS_RISE="Rise to the highest"
 T_REP_MEALS_TIME="Minutes to the highest"
 T_REP_MEALS_2H="Glucose 2 h after"
 T_REP_MEALS_NOTE="Notes containing one of these words count as meals: {w}. Each is compared with the readings around it; an overview of your own notes, not advice."
+T_ALERT_RATE_FALL_TITLE="Glucose falling fast"
+T_ALERT_RATE_FALL_MSG="{v} {u} {a}: dropping about {r} {u} per minute"
+T_ALERT_RATE_RISE_TITLE="Glucose rising fast"
+T_ALERT_RATE_RISE_MSG="{v} {u} {a}: rising about {r} {u} per minute"
+T_REP_NARROW="Time in narrow range ({lo}-{hi} {u})"
+T_REP_COL_NARROW="Narrow {lo}-{hi}"
+T_REP_GRI="GRI (glycemia risk index)"
+T_REP_GRI_NOTE="GRI condenses the time very low, low, high and very high into one number, 0 (best) to 100 (worst), with the consensus limits 54, 70, 180 and 250 mg/dL. Zone A: below 20, B: 20-40, C: 40-60, D: 60-80, E: 80 and more."
+T_REP_WEEK="Weekdays and weekends"
+T_REP_PART_WEEKDAYS="Weekdays (Mon-Fri)"
+T_REP_PART_WEEKEND="Weekends (Sat-Sun)"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -745,6 +770,47 @@ check_predictive_high_alert() {
   show_alert predicthigh "$T_ALERT_PREDICT_HIGH_TITLE" "$(tr_ "$T_ALERT_PREDICT_HIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "m=$eta")"
 }
 
+# --- Rapid-change alert ---------------------------------------------------------------------------------------
+# A fall (or, with the high alert on, a rise) that is fast in itself, wherever the value is: ALERT_RATE mg/dL per minute or
+# more (default 3; the Libre arrows start at 2). The slope is the same least-squares line as above over the last 10 minutes
+# and needs the same quality (4+ readings spanning 4+ minutes, r^2 >= 0.5) plus the sensor's matching arrow. A fall is
+# reported while the value is still above the low threshold (below it the low alert speaks), a rise while still below
+# the high one. Follows the snooze; repeats every ALERT_REPEAT_MIN minutes while the change goes on.
+# rate_slope: prints "TENTHS TEXT": the slope in tenths of mg/dL per minute (signed) and its text in the user's unit.
+rate_slope() {
+  [ -r "$RECENT_FILE" ] || return 1
+  LC_ALL=C awk -v now="$epoch" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" '
+    { if ($1 + 0 >= now - 600) { n++; x[n] = ($1 - now) / 60; y[n] = $2 + 0 } }
+    END {
+      if (n < 4 || x[n] - x[1] < 4) exit
+      for (i = 1; i <= n; i++) { sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; syy += y[i] * y[i]; sxy += x[i] * y[i] }
+      dx = n * sxx - sx * sx; dy = n * syy - sy * sy
+      if (dx <= 0 || dy <= 0) exit
+      slope = (n * sxy - sx * sy) / dx; r2 = (n * sxy - sx * sy) ^ 2 / (dx * dy)
+      if (r2 < 0.5) exit
+      a = (slope < 0 ? -slope : slope)
+      printf "%d %s\n", (slope < 0 ? -1 : 1) * int(a * 10 + 0.5), (mmol ? sprintf("%.2f", a / 18.0182) : sprintf("%.1f", a))
+    }' "$RECENT_FILE" 2>/dev/null
+}
+check_rate_alert() {
+  local dir=0 tenths rtext
+  (( ALERT_RATE_ON )) || return 0
+  if (( ALERT_LOW_ON && val >= GLUCOSE_LOW && (trend == 1 || trend == 2) )); then dir=-1
+  elif (( ALERT_HIGH_ON && val <= GLUCOSE_HIGH && (trend == 4 || trend == 5) )); then dir=1; fi
+  (( dir != 0 )) || return 0
+  snoozed && return 0
+  read -r tenths rtext < <(rate_slope) || return 0
+  [[ $tenths =~ ^-?[0-9]+$ ]] || return 0
+  (( dir * tenths >= ALERT_RATE * 10 )) || return 0
+  if (( dir < 0 )); then
+    alert_due ratefall || return 0
+    show_alert ratefall "$T_ALERT_RATE_FALL_TITLE" "$(tr_ "$T_ALERT_RATE_FALL_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "r=$rtext")"
+  else
+    alert_due riserate || return 0
+    show_alert riserate "$T_ALERT_RATE_RISE_TITLE" "$(tr_ "$T_ALERT_RATE_RISE_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "r=$rtext")"
+  fi
+}
+
 # Threshold alerts; called only for a fresh reading.
 check_alert() {
   local val=$1 arrow=$2 msg quiet=0
@@ -902,7 +968,9 @@ html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf
 #   H|hour|n|p5|p25|p50|p75|p95      (per hour of the day with at least 3 readings)
 #   D|date|n|mean|min|max|%in|%below (per day)       E|start|minutes|lowest   (low episode)
 #   R|rise|when|fall|when            G|<svg element>  (the daily-profile chart)
-#   N|part|n|mean|sd|cv|%in|%below|%above   (part 1 = night 00:00-06:00, 2 = day 06:00-24:00)
+#   N|part|n|mean|sd|cv|%in|%below|%above|%narrow   (part 1 = night, NIGHT_START to NIGHT_END, 2 = the rest of the day,
+#                                     3 = Monday-Friday, 4 = Saturday and Sunday)
+#   S and P end with |%narrow|GRI (GRI: the glycemia risk index, 0-100, with the consensus limits 54 / 70 / 180 / 250 mg/dL)
 #   T|i|at|highest|lowest|minutes-to-highest|after-2h   (for the i-th note given in the environment variable CGM_NOTES,
 #                                     one epoch per line: the reading nearest to it within 10 minutes, the extremes of the next
 #                                     2 hours with the minutes until the highest, and the reading 2 hours after the note)
@@ -934,6 +1002,8 @@ $1 == "date" { next }
     day = dn(D[1] + 0, D[2] + 0, D[3] + 0); tm = day * 1440 + T[1] * 60 + T[2]; h = day * 24 + T[1]
     pn++; psum += v; psq += v * v
     if (v < 54) pvl++; else if (v < lo) plw++; else if (v <= hi) pir++; else if (v <= 250) phg++; else pvh++
+    if (v >= narlo && v <= narhi) pnar++
+    if (v < 54) pg1++; else if (v < 70) pg2++; else if (v > 250) pg5++; else if (v > 180) pg4++
     phs[h] += v; phc[h]++
     if (v < lo) {
       if (pin && tm - pla > 20) { pepm += pla - pst + 1; pin = 0 }
@@ -949,8 +1019,15 @@ $1 == "date" { next }
   if (v < 54) vl++; else if (v < lo) lw++; else if (v <= hi) ir++; else if (v <= 250) hg++; else vh++
   hs[h] += v; hc[h]++
   vv = (v > 600 ? 600 : v); hist[hh, vv]++; hn[hh]++
-  pt = (hh < 6 ? 1 : 2); xn[pt]++; xs[pt] += v; xq[pt] += v * v
-  if (v < lo) xl[pt]++; else if (v <= hi) xi[pt]++; else xh[pt]++
+  if (v >= narlo && v <= narhi) nar++
+  if (v < 54) g1++; else if (v < 70) g2++; else if (v > 250) g5++; else if (v > 180) g4++
+  dow = (day + 3) % 7                                               # 0 = Sunday
+  pt = ((nstart < nend ? (hh >= nstart && hh < nend) : (hh >= nstart || hh < nend)) ? 1 : 2)
+  for (q = 0; q < 2; q++) {                                         # night / day, then weekdays / weekend
+    if (q == 1) pt = (dow == 0 || dow == 6 ? 4 : 3)
+    xn[pt]++; xs[pt] += v; xq[pt] += v * v; if (v >= narlo && v <= narhi) xr[pt]++
+    if (v < lo) xl[pt]++; else if (v <= hi) xi[pt]++; else xh[pt]++
+  }
   if (ep) {                                                         # notes: the readings around each of them
     while (ns <= nn && nep[ns] + 7800 < ep) ns++
     for (i = ns; i <= nn && nep[i] - 600 <= ep; i++) {
@@ -986,18 +1063,20 @@ END {
     pmean = psum / pn; pv = psq / pn - pmean * pmean; if (pv < 0) pv = 0; psd = sqrt(pv)
     for (k in phc) { ptot += phs[k] / phc[k]; pnh++ }
     pgm = ptot / pnh; pcov = 100 * pnh / (days * 24); if (pcov > 100) pcov = 100
-    printf "P|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
+    pgri = (3 * pg1 + 2.4 * pg2 + 1.6 * pg5 + 0.8 * pg4) * 100 / pn; if (pgri > 100) pgri = 100
+    printf "P|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d|%d|%.1f\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
            pvl * 100 / pn + 0.5, plw * 100 / pn + 0.5, pir * 100 / pn + 0.5, phg * 100 / pn + 0.5, pvh * 100 / pn + 0.5, \
-           3.31 + 0.02392 * pgm, pcov + 0.5, pepn + 0, pepm + 0
+           3.31 + 0.02392 * pgm, pcov + 0.5, pepn + 0, pepm + 0, pnar * 100 / pn + 0.5, pgri
   }
   if (n < 1) exit
   if (inep) closeep()
   mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
   for (k in hc) { tot += hs[k] / hc[k]; nh++ }
   gm = tot / nh; cov = 100 * nh / (days * 24); if (cov > 100) cov = 100
-  printf "S|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
+  gri = (3 * g1 + 2.4 * g2 + 1.6 * g5 + 0.8 * g4) * 100 / n; if (gri > 100) gri = 100
+  printf "S|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
          vl * 100 / n + 0.5, lw * 100 / n + 0.5, ir * 100 / n + 0.5, hg * 100 / n + 0.5, vh * 100 / n + 0.5, \
-         3.31 + 0.02392 * gm, cov + 0.5, gm
+         3.31 + 0.02392 * gm, cov + 0.5, gm, nar * 100 / n + 0.5, gri
   for (hh = 0; hh < 24; hh++) if (hn[hh] >= 3) {
     P5[hh] = pct(hh, 5); P25[hh] = pct(hh, 25); P50[hh] = pct(hh, 50); P75[hh] = pct(hh, 75); P95[hh] = pct(hh, 95)
     printf "H|%d|%d|%d|%d|%d|%d|%d\n", hh, hn[hh], P5[hh], P25[hh], P50[hh], P75[hh], P95[hh]
@@ -1005,10 +1084,10 @@ END {
   for (i = 1; i <= nd; i++) { k = dord[i]
     printf "D|%s|%d|%.3f|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5 }
   for (i = 1; i <= epn; i++) printf "E|%s|%d|%d\n", epwhen[i], epm[i], eplo[i]
-  for (pt = 1; pt <= 2; pt++) if (xn[pt] > 0) {
+  for (pt = 1; pt <= 4; pt++) if (xn[pt] > 0) {
     xm = xs[pt] / xn[pt]; xv = xq[pt] / xn[pt] - xm * xm; if (xv < 0) xv = 0; xd = sqrt(xv)
-    printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
-           xi[pt] * 100 / xn[pt] + 0.5, xl[pt] * 100 / xn[pt] + 0.5, xh[pt] * 100 / xn[pt] + 0.5
+    printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
+           xi[pt] * 100 / xn[pt] + 0.5, xl[pt] * 100 / xn[pt] + 0.5, xh[pt] * 100 / xn[pt] + 0.5, xr[pt] * 100 / xn[pt] + 0.5
   }
   for (i = 1; i <= nn; i++) printf "T|%d|%s|%s|%s|%s|%s\n", i, (i in nat ? nat[i] : ""), (i in nhi ? nhi[i] : ""), (i in nlo ? nlo[i] : ""), (i in nht ? nht[i] : ""), (i in n2 ? n2[i] : "")
   printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
@@ -1077,7 +1156,7 @@ generate_report() {
   [ -n "$nrows" ] && nepochs=$(cut -d, -f1 <<<"$nrows")
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
+          -v mmol="$mm" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
           "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -1085,7 +1164,7 @@ generate_report() {
   local n mean sd cv mn mx pvl plw pir phg pvh gmi cov sline rline
   local have=0 rise="" risew="" fall="" fallw=""
   sline=$(grep -m1 '^S|' <<<"$out"); [ -n "$sline" ] && have=1
-  IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov _ <<<"$sline"
+  IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov _ nar gri <<<"$sline"
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
   ensure_dir "$BASE/report" || exit 1
@@ -1121,7 +1200,12 @@ svg{width:100%;height:auto}
       card "$T_REP_SD" "$v2 <small>$u</small>"
       card "$T_REP_CV" "${cv}%"
       card "$T_REP_MINMAX" "$v3 / $v4 <small>$u</small>"
-      echo "</div>"
+      local nlo_t nhi_t gzone gi=${gri%.*}
+      fmt_into nlo_t "$NARROW_LOW"; fmt_into nhi_t "$NARROW_HIGH"
+      if (( gi < 20 )); then gzone=A; elif (( gi < 40 )); then gzone=B; elif (( gi < 60 )); then gzone=C; elif (( gi < 80 )); then gzone=D; else gzone=E; fi
+      card "$(tr_ "$T_REP_NARROW" "lo=$nlo_t" "hi=$nhi_t" "u=$u")" "${nar}%"
+      card "$T_REP_GRI" "$gri <small>($gzone)</small>"
+      echo "</div><p class=\"muted\">$(html_esc "$T_REP_GRI_NOTE")</p>"
       echo "<h2>$(html_esc "$T_REP_TIR")</h2>"
       # one coloured segment per range; labels only on segments wide enough to hold them
       seg() { local lab=""; (( $1 >= 5 )) && lab="$1%"; echo -n "<div style=\"flex:$1;background:$2\">$lab</div>"; }
@@ -1131,7 +1215,7 @@ svg{width:100%;height:auto}
       local pline qn qmean qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm
       pline=$(grep -m1 '^P|' <<<"$out")
       if [ -n "$pline" ]; then
-        IFS='|' read -r k qn qmean _ qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm <<<"$pline"
+        IFS='|' read -r k qn qmean _ qcv qvl qlw qir qhg qvh qgmi qcov qepn qepm qnar qgri <<<"$pline"
         local cepn cepm; cepn=$(grep -c '^E|' <<<"$out"); cepm=$(grep '^E|' <<<"$out" | awk -F'|' '{ s += $3 } END { print s + 0 }')
         local m_p m_c dd
         cmp_row() {   # label previous current change
@@ -1158,21 +1242,32 @@ svg{width:100%;height:auto}
         cmp_row "$T_REP_CMP_TIR" "${qir}%" "${pir}%" "$(sgn $(( pir - qir )))"
         cmp_row "$T_REP_CMP_BELOW" "$(( qvl + qlw ))%" "$(( pvl + plw ))%" "$(sgn $(( pvl + plw - qvl - qlw )))"
         cmp_row "$T_REP_CMP_ABOVE" "$(( qhg + qvh ))%" "$(( phg + pvh ))%" "$(sgn $(( phg + pvh - qhg - qvh )))"
+        cmp_row "$(tr_ "$T_REP_NARROW" "lo=$nlo_t" "hi=$nhi_t" "u=$u")" "${qnar}%" "${nar}%" "$(sgn $(( nar - qnar )))"
+        cmp_row "$T_REP_GRI" "$qgri" "$gri" "$(awk -v a="$gri" -v b="$qgri" 'BEGIN { printf "%+.1f", a - b }')"
         cmp_row "$T_REP_CMP_LOWS" "$qepn" "$cepn" "$(sgn $(( cepn - qepn )))"
         cmp_row "$T_REP_CMP_LOWMIN" "$qepm" "$cepm" "$(sgn $(( cepm - qepm )))"
         echo "</table>"
         (( qcov < 70 )) && echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_CMP_LOWDATA" "c=$qcov")")</p>"
       fi
-      # --- night (00:00-06:00) and day (06:00-24:00), as the numbers differ a lot between them
-      if grep -q '^N|' <<<"$out"; then
-        echo "<h2>$(html_esc "$T_REP_PARTS")</h2><table><tr><th></th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_CV")</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th><th>$(html_esc "$T_REP_COL_HIGH")</th></tr>"
-        grep '^N|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g mm; do
-          local pm pn=$T_REP_PART_DAY; [ "$a" = 1 ] && pn=$T_REP_PART_NIGHT
+      # --- night / day and weekdays / weekends, as the numbers differ a lot between them
+      part_table() {   # part_table TITLE PART1 PART2: a table of two of the N records
+        local pa pb
+        echo "<h2>$(html_esc "$1")</h2><table><tr><th></th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_CV")</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th><th>$(html_esc "$T_REP_COL_HIGH")</th><th>$(html_esc "$(tr_ "$T_REP_COL_NARROW" "lo=$nlo_t" "hi=$nhi_t")")</th></tr>"
+        grep -E "^N\|($2|$3)\|" <<<"$out" | while IFS='|' read -r k a b c d e f2 g mm nr; do
+          local pm pn
+          case $a in
+            1) printf -v pa '%02d:00' "$NIGHT_START"; printf -v pb '%02d:00' "$NIGHT_END"; pn=$(tr_ "$T_REP_PART_NIGHT" "a=$pa" "b=$pb") ;;
+            2) printf -v pa '%02d:00' "$NIGHT_END"; printf -v pb '%02d:00' "$NIGHT_START"; pn=$(tr_ "$T_REP_PART_DAY" "a=$pa" "b=$pb") ;;
+            3) pn=$T_REP_PART_WEEKDAYS ;;
+            *) pn=$T_REP_PART_WEEKEND ;;
+          esac
           printf -v pm '%.0f' "$c"; fmt_into pm "$pm"
-          echo "<tr><td>$(html_esc "$pn")</td><td>$b</td><td>$pm</td><td>${e}%</td><td>${f2}%</td><td>${g}%</td><td>${mm}%</td></tr>"
+          echo "<tr><td>$(html_esc "$pn")</td><td>$b</td><td>$pm</td><td>${e}%</td><td>${f2}%</td><td>${g}%</td><td>${mm}%</td><td>${nr}%</td></tr>"
         done
         echo "</table>"
-      fi
+      }
+      grep -q '^N|[12]|' <<<"$out" && part_table "$T_REP_PARTS" 1 2
+      grep -q '^N|[34]|' <<<"$out" && part_table "$T_REP_WEEK" 3 4
       echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
       echo "<svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
       grep '^G|' <<<"$out" | sed 's/^G|//'
@@ -1823,10 +1918,11 @@ fi
 # is silent) the no-data alert, computed from the age of the last known reading.
 if [ -n "$age" ]; then
   if [ -z "$offline" ] && (( age < STALE_MIN )); then
-    (( (ALERT_LOW_ON || ALERT_HIGH_ON) && ALERT_PREDICT_MIN > 0 )) && [ -n "${epoch:-}" ] && update_recent
+    (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
     check_alert "$val" "$arrow"
     check_predictive_alert
     check_predictive_high_alert
+    check_rate_alert
   else check_nodata_alert "$age"; fi
 fi
 

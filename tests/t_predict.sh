@@ -111,5 +111,50 @@ test_the_two_directions_do_not_mix() {
   assert_eq "$(count 'Glucose falling')" "2" "…and still raises the falling one"
 }
 
+# --- rapid change ---------------------------------------------------------------------------------------------
+test_rapid_fall_alert() {
+  sim 22 '150 - 4*i' 1
+  local log; log=$(log)
+  assert_contains "$log" "4 alert Glucose falling fast | 134 mg/dL ↓: dropping about 4.0 mg/dL per minute" "first alert as soon as the line is reliable"
+  assert_contains "$log" "19 alert Glucose falling fast | 74 mg/dL ↓: dropping about 4.0 mg/dL per minute" "repeats after the cooldown"
+  assert_eq "$(count 'Glucose falling fast')" "2" "no more than that"
+  reset; sim 20 '150 - 2*i' 1
+  assert_eq "$(count 'Glucose falling fast')" "0" "2 mg/dL per minute is below the default of 3"
+  reset; sim 12 '150 - 4*i' 3
+  assert_eq "$(total)" "0" "the sensor calls it steady: ignored"
+  reset; sim 12 '150 - 4*i' 1 ALERT_RATE=5
+  assert_eq "$(count 'Glucose falling fast')" "0" "ALERT_RATE=5: 4 per minute is not enough"
+  reset; sim 12 '150 - 4*i' 1 ALERT_RATE=4
+  assert_eq "$(count 'Glucose falling fast')" "1" "ALERT_RATE=4: exactly 4 per minute is"
+  reset; sim 12 '150 - 4*i' 1 ALERT_RATE_ON=0
+  assert_eq "$(count 'Glucose falling fast')" "0" "ALERT_RATE_ON=0 switches it off"
+  reset; sim 12 '150 - 4*i' 1 ALERT_LOW_ON=0
+  assert_eq "$(total)" "0" "no fall alerts with ALERT_LOW_ON=0"
+  reset; sim 3 '150 - 8*i' 1
+  assert_eq "$(total)" "0" "three readings are not enough"
+  reset; sim 12 '70 - 4*i/2' 1
+  assert_eq "$(count 'Glucose falling fast')" "0" "below the low threshold the low alert handles it, not this one"
+}
+
+test_rapid_fall_alert_follows_the_snooze_and_the_unit() {
+  plug NOW_FIX=$T0 -- --snooze 120
+  sim 12 '150 - 4*i' 1
+  assert_eq "$(count 'Glucose falling fast')" "0" "snoozed: silent"
+  reset; rm -f "$C/snooze"
+  sim 12 '150 - 4*i' 1 GLUCOSE_UNIT=mmol
+  assert_contains "$(log)" "dropping about 0.22 mmol/L per minute" "the rate in mmol/L"
+}
+
+test_rapid_rise_alert_needs_the_high_alert() {
+  sim 12 '100 + 4*i' 5
+  assert_eq "$(total)" "0" "off while ALERT_HIGH_ON is off"
+  reset; sim 12 '100 + 4*i' 5 ALERT_HIGH_ON=1
+  assert_contains "$(log)" "4 alert Glucose rising fast | 116 mg/dL ↑: rising about 4.0 mg/dL per minute" "on with the high alert"
+  reset; sim 12 '100 + 4*i' 4 ALERT_HIGH_ON=1 ALERT_RATE_ON=0
+  assert_eq "$(count 'Glucose rising fast')" "0" "and ALERT_RATE_ON=0 switches it off (the predictive alert still speaks)"
+  reset; sim 12 '178 + 4*i' 5 ALERT_HIGH_ON=1
+  assert_eq "$(count 'Glucose rising fast')" "0" "above the high threshold the high alert handles it"
+}
+
 run_tests
 finish
