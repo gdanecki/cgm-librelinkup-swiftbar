@@ -30,6 +30,7 @@ Informacje                             <- podmenu: czas pomiaru, zmiana, sensor
 - Podmenu **Ostatnie 24 h**: wykres godzinowy, min / maks / średnia, czas w zakresie, zmienność (SD, CV) i epizody niskiej glikemii.
 - **Raporty HTML** (7, 14 lub 30 dni): czas w zakresach, profil dobowy w stylu AGP, porównanie z poprzednim okresem, podział na noc
   i dzień oraz tabela dzień po dniu; **eksport CSV** logu.
+- **Diagnostyka** (`--doctor` albo *Tools → Diagnostics*): sprawdza narzędzia, ustawienia, Pęk kluczy, połączenie, logi i SwiftBar i drukuje raport, który można bezpiecznie udostępnić.
 - **Notatki** (posiłek, insulina, wysiłek) z menu (także jednym kliknięciem); raport pokazuje je razem z glikemią wokół nich.
 - **Drzemka** alarmów z menu (odczyt poniżej 54 mg/dL nadal alarmuje); progi podążają za **zakresem docelowym z aplikacji Libre**,
   chyba że ustawisz własne.

@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.12.0</xbar.version>
+# <xbar.version>v1.13.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.12.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.13.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -517,6 +517,7 @@ T_ERR_DLG_BODY="Server response:"
 T_ERR_DLG_EMPTY="(empty)"
 T_ERR_DLG_NONE="No failed request is recorded: this problem did not come from the server's reply."
 T_ERR_DLG_COPY="Copy"
+T_TOOL_DOCTOR="Diagnostics"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -592,6 +593,19 @@ print_note_undo() {
   (( ${#t} > 30 )) && t="${t:0:29}…"
   echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false"
 }
+# cfg_warn_text I: the text of the I-th configuration warning, in the user's language.
+cfg_warn_text() {
+  local i=$1
+  case ${WK[$i]} in
+    unknown)  tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}" ;;
+    i18n)     tr_ "$T_CFG_I18N" "k=${WKEY[$i]}" ;;
+    line)     tr_ "$T_CFG_LINE" "n=${WKEY[$i]}" ;;
+    adjusted) tr_ "$T_CFG_ADJUSTED" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}" ;;
+    range)    tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}" ;;
+    *)        tr_ "$T_CFG_INVALID" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}" ;;
+  esac
+}
+
 # print_footer: the lower part of the menu. Configuration warnings in one submenu (if any) and the tools submenu.
 # Submenu items carry the "--" prefix. It is also shown on error screens (where the tools are needed most).
 print_footer() {
@@ -600,14 +614,7 @@ print_footer() {
   if (( ${#WK[@]} > 0 )); then
     echo "⚠️ $(tr_ "$T_CFG_TITLE" "n=${#WK[@]}") | color=orange $NOOP"
     for i in "${!WK[@]}"; do
-      case ${WK[$i]} in
-        unknown)  t=$(tr_ "$T_CFG_UNKNOWN" "k=${WKEY[$i]}") ;;
-        i18n)     t=$(tr_ "$T_CFG_I18N" "k=${WKEY[$i]}") ;;
-        line)     t=$(tr_ "$T_CFG_LINE" "n=${WKEY[$i]}") ;;
-        adjusted) t=$(tr_ "$T_CFG_ADJUSTED" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
-        range)    t=$(tr_ "$T_CFG_RANGE" "l=${WVAL[$i]}" "h=${WDEF[$i]}") ;;
-        *)        t=$(tr_ "$T_CFG_INVALID" "k=${WKEY[$i]}" "v=${WVAL[$i]}" "d=${WDEF[$i]}") ;;
-      esac
+      t=$(cfg_warn_text "$i")
       echo "--${t//|/} | $NOOP"
     done
   fi
@@ -655,6 +662,10 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "--$T_TOOL_EXPORT_30 | shell=$SELF param1=--export param2=30 terminal=false"
     echo "--$T_TOOL_EXPORT_ALL | shell=$SELF param1=--export param2=all terminal=false"
+  fi
+  # Diagnostics: a report of the installation and the connection, opened in a text editor.
+  if [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "--$T_TOOL_DOCTOR | shell=$SELF param1=--doctor param2=--open terminal=false"
   fi
   # Forgets the session and the pause after a rejected sign-in: the next refresh signs in from scratch.
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
@@ -1625,6 +1636,138 @@ show_error_cmd() {
   exit 0
 }
 
+# `script --doctor [--open]`: checks the installation and the connection and prints a report (--open writes it to
+# report/doctor.txt and opens it in the default text editor: Tools -> Diagnostics). Every line starts with OK, WARN, FAIL or
+# INFO; the exit status is 1 when something FAILs. The report is meant to be pasted into a bug report: the e-mail is masked
+# and no secret is printed (not the password, not the token). The only request it makes is the one a refresh makes anyway.
+# It is in English whatever the language of the menu is.
+doctor_cmd() {
+  local out="" nfail=0 nwarn=0 p i f d mode sz n ep age t code rc
+  dr_ok()   { out="$out$(printf 'OK    %s' "$1")"$'\n'; }
+  dr_info() { out="$out$(printf 'INFO  %s' "$1")"$'\n'; }
+  dr_warn() { out="$out$(printf 'WARN  %s' "$1")"$'\n'; nwarn=$(( nwarn + 1 )); }
+  dr_fail() { out="$out$(printf 'FAIL  %s' "$1")"$'\n'; nfail=$(( nfail + 1 )); }
+  dr_head() { out="$out"$'\n'"== $1"$'\n'; }
+  dr_age()  { local s=$(( NOW - $1 )); (( s < 0 )) && s=0; if (( s < 3600 )); then printf '%d min ago' $(( s / 60 )); elif (( s < 172800 )); then printf '%d h ago' $(( s / 3600 )); else printf '%d d ago' $(( s / 86400 )); fi; }
+
+  out="cgm-librelinkup-swiftbar $VERSION: diagnostics, $(date '+%Y-%m-%d %H:%M')"$'\n'"(safe to share: the e-mail address is masked and no password or token is shown)"$'\n'
+
+  dr_head "System"
+  dr_info "macOS $(sw_vers -productVersion 2>/dev/null || echo '?') ($(uname -m 2>/dev/null)), bash $BASH_VERSION, language ${LANG_CODE:-?}"
+  [[ $BASH_VERSION == 3.2* ]] && dr_ok "bash 3.2 (the macOS /bin/bash, what SwiftBar uses)" || dr_info "not the macOS bash 3.2: results may differ from what SwiftBar sees"
+  for p in jq curl security osascript shasum; do
+    f=$(command -v "$p" 2>/dev/null) && dr_ok "$p: $f" || dr_fail "$p not found (PATH: $PATH)"
+  done
+  command -v jq >/dev/null 2>&1 && dr_info "$(jq --version 2>&1)"
+  for p in iconv afplay open; do
+    f=$(command -v "$p" 2>/dev/null) && dr_ok "$p: $f" || dr_warn "$p not found: some features will not work"
+  done
+
+  dr_head "Plugin"
+  local me=$SELF; [[ $me == /* ]] || me="$PWD/${me#./}"
+  dr_info "script: $me"
+  [ -x "$me" ] && dr_ok "the script is executable" || dr_warn "the script is not executable (chmod +x)"
+  if safe_path "$me"; then dr_ok "the path is absolute and safe, so the menu actions (snooze, notes, reports) are shown"
+  else dr_warn "the path is relative or contains characters other than letters, digits and ._/~+@-: the menu actions that start the script are hidden"; fi
+  if [ -n "$I18N_DIR" ]; then dr_ok "translations: $I18N_DIR"; else dr_warn "no i18n folder found: English only"; fi
+  if (( ${#WK[@]} == 0 )); then dr_ok "no configuration warnings"
+  else for i in "${!WK[@]}"; do dr_warn "config: $(cfg_warn_text "$i")"; done; fi
+
+  dr_head "Settings"
+  if [ -r "$CONF" ]; then dr_ok "config file: $CONF"; else dr_warn "no config file ($CONF): defaults apply"; fi
+  if [ -z "$EMAIL" ]; then dr_fail "LLU_EMAIL is not set"
+  else dr_ok "LLU_EMAIL is set (${EMAIL:0:1}***@***)"; fi
+  dr_info "region $REGION (API $API), unit $GLUCOSE_UNIT, range $GLUCOSE_LOW-$GLUCOSE_HIGH mg/dL, logging $( ((LOG_ENABLED)) && echo on || echo off)"
+  if [ -n "$EMAIL" ]; then
+    if security find-generic-password -s librelinkup -a "$EMAIL" >/dev/null 2>&1; then dr_ok "the password is in the Keychain (service librelinkup)"
+    else dr_fail "no password in the Keychain: security add-generic-password -s librelinkup -a \"<your e-mail>\" -w"; fi
+  fi
+
+  dr_head "Folders"
+  for d in "$BASE" "$CACHE_DIR" ${LOG_DIR:+"$LOG_DIR"}; do
+    if [ ! -d "$d" ]; then dr_warn "$d does not exist yet (created on first use)"; continue; fi
+    mode=$(stat -f %Lp "$d" 2>/dev/null)
+    if ( : > "$d/.doctor.$$" ) 2>/dev/null; then rm -f "$d/.doctor.$$"; dr_ok "$d is writable (mode ${mode:-?})"; else dr_fail "$d is not writable"; fi
+    [[ ${mode:-700} =~ ..[1-7]|.[1-7]. ]] && dr_warn "$d is readable by others (mode $mode; the plugin creates it as 700)"
+  done
+
+  dr_head "Server"
+  if [ -z "$EMAIL" ]; then dr_info "skipped (no e-mail)"
+  elif command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    if [ -f "$CACHE" ]; then api_get /llu/connections; else http "$API/llu/connections"; fi
+    code=$HTTP_CODE; rc=${CURL_RC:-0}
+    case $code in
+      000) dr_fail "cannot reach $API ($(curl_why "$rc"))" ;;
+      200) n=$(jq -r '.data | if type == "array" then length else 0 end' <<<"$HTTP_BODY" 2>/dev/null)
+           dr_ok "the server answers (HTTP 200): $API"
+           if [ "${n:-0}" = 0 ]; then dr_fail "the account follows nobody: accept the invitation in LibreLinkUp"
+           elif (( n > 1 )); then
+             if [ -n "$LLU_PATIENT" ]; then dr_info "the account follows $n people; LLU_PATIENT is '$LLU_PATIENT'"; else dr_warn "the account follows $n people and LLU_PATIENT is not set: the first one is shown"; fi
+           else dr_ok "the account follows one person"; fi ;;
+      401|403) if [ -f "$CACHE" ]; then dr_warn "the session was refused (HTTP $code): the next refresh signs in again"
+               else dr_ok "the server answers (HTTP $code without a session: the next refresh signs in)"; fi ;;
+      429) dr_warn "too many requests (HTTP 429): wait a few minutes" ;;
+      *)   dr_fail "unexpected answer (HTTP $code)" ;;
+    esac
+  else dr_info "skipped (curl or jq missing)"; fi
+
+  dr_head "Session and state"
+  if [ -f "$CACHE" ]; then dr_ok "a session token is stored (cache/token, $(dr_age "$(stat -f %m "$CACHE" 2>/dev/null || echo "$NOW")"))"; else dr_info "no session token yet"; fi
+  if [ -f "$LOGIN_FAIL" ]; then read -r t i code < "$LOGIN_FAIL"; dr_warn "the last sign-in was rejected ($i, HTTP $code, $(dr_age "${t:-$NOW}")): sign-in is paused for $LOGIN_BACKOFF_MIN min"; fi
+  if [ -r "$LASTERR" ]; then { IFS= read -r ep; IFS= read -r t; IFS= read -r code; } < "$LASTERR"; dr_warn "the last failed request: ${t#https://} HTTP ${code:-?} ($(dr_age "${ep:-$NOW}")), see Tools / click the error line"; fi
+  if [ -r "$LAST" ]; then dr_ok "a last reading is cached"; else dr_info "no cached reading yet"; fi
+  snoozed && dr_info "alerts are snoozed until $(date -r "$snooze_until" +%H:%M)"
+  [ -f "$CACHE_DIR/gmi.lock" ] && [ -n "$(find "$CACHE_DIR/gmi.lock" -mmin +10 2>/dev/null)" ] && dr_warn "a GMI lock older than 10 minutes is left over: rm cache/gmi.lock"
+
+  dr_head "Logs"
+  if [ -z "$LOG_DIR" ]; then dr_info "logging is off (LOG_ENABLED=0)"
+  elif [ ! -d "$LOG_DIR" ]; then dr_info "no log folder yet"
+  else
+    local -a files=(); local old=0 total=0 newest=""
+    while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' 2>/dev/null)
+    for f in "${files[@]}"; do
+      sz=$(wc -c < "$f" 2>/dev/null); total=$(( total + ${sz:-0} ))
+      [ "$(head -n 1 "$f" 2>/dev/null)" = "$LOG_HEADER" ] || old=$(( old + 1 ))
+      [ -z "$newest" ] || [ "$f" -nt "$newest" ] && newest=$f
+    done
+    if (( ${#files[@]} == 0 )); then dr_info "the log folder holds no logs yet"
+    else
+      dr_ok "${#files[@]} log files, $(( total / 1024 )) KB"
+      (( old > 0 )) && dr_info "$old log file(s) in an older format (upgraded in place when next written)"
+      ep=$(tail -n 1 "$newest" 2>/dev/null | cut -d, -f5)
+      if [[ $ep =~ ^[0-9]{9,11}$ ]]; then age=$(( (NOW - ep) / 60 ))
+        if (( age > 30 )); then dr_warn "the last logged reading is $(dr_age "$ep")"; else dr_ok "the last logged reading is $(dr_age "$ep")"; fi
+      fi
+    fi
+    [ -f "$LOG_DIR/notes.csv" ] && dr_info "$(( $(wc -l < "$LOG_DIR/notes.csv") - 1 )) notes"
+    [ -f "$LOG_DIR/events.csv" ] && dr_info "$(( $(wc -l < "$LOG_DIR/events.csv") - 1 )) sensor starts recorded"
+  fi
+
+  dr_head "SwiftBar"
+  if pgrep -x SwiftBar >/dev/null 2>&1; then dr_ok "SwiftBar is running"; else dr_warn "SwiftBar is not running"; fi
+  d=$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null)
+  if [ -n "$d" ] && [ -d "$d" ]; then
+    dr_info "plugin folder: $d"
+    n=0; local others=""
+    while IFS= read -r f; do
+      case ${f##*/} in
+        cgm-librelinkup-swiftbar.*) n=$(( n + 1 )) ;;
+        *.lang|config|i18n|cache|log|*.csv) others="$others ${f##*/}" ;;
+      esac
+    done < <(find "$d" -maxdepth 1 -mindepth 1 2>/dev/null)
+    (( n > 1 )) && dr_warn "$n copies of the plugin in the folder: each one fetches and alerts on its own (fine only for two different people)"
+    [ -n "$others" ] && dr_warn "files that are not plugins in the plugin folder (SwiftBar treats every file there as a plugin):$others"
+    [ -z "$others" ] && dr_ok "the plugin folder holds no stray files"
+  else dr_info "the SwiftBar plugin folder could not be read from its preferences"; fi
+
+  out="$out"$'\n'"Result: $nfail problems, $nwarn warnings"$'\n'
+  if [ "${1:-}" = --open ]; then
+    ensure_dir "$BASE/report" && printf '%s' "$out" > "$BASE/report/doctor.txt" 2>/dev/null && open -t "$BASE/report/doctor.txt" 2>/dev/null
+    echo "$BASE/report/doctor.txt"
+  else printf '%s' "$out"; fi
+  (( nfail == 0 )); exit
+}
+
 # --- the one-shot command line modes ---------------------------------------------------------------------------
 # dispatch_mode ARGS: `script --report DAYS`, `--export DAYS|all`, `--snooze MINUTES|morning|off` and `--note ...` are started
 # from the Tools / Notes / Alerts / Reports menus (or a terminal). Each mode does its job and ends the script; any other
@@ -1636,6 +1779,7 @@ dispatch_mode() {
     --snooze) snooze_cmd "${2:-}" ;;
     --note)   shift; note_cmd "$@" ;;
     --show-error) show_error_cmd ;;
+    --doctor) doctor_cmd "${2:-}" ;;
   esac
 }
 

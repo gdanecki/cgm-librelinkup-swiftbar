@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake pgrep: SwiftBar "is running" unless FK_NO_SWIFTBAR is set.
+[ -n "${FK_NO_SWIFTBAR:-}" ] && exit 1
+exit 0

@@ -7,9 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-18
+
 ## [1.12.0] - 2026-12-18
 
 ### Added
+- **Diagnostics**: `--doctor` (and *Tools → Diagnostics*, which opens the report in a text editor) checks the tools the plugin needs, the settings and
+  their warnings, the Keychain password, the folders and their permissions, the connection to the server, the session and the last failed
+  request, the logs and SwiftBar itself (running, stray files and duplicate copies in its plugin folder). Lines are `OK`, `WARN`, `FAIL` or `INFO`; the
+  exit status is 1 when something fails. The e-mail is masked and no secret is shown, so the report can be shared.
 - **Click an error line to see the server's reply.** A reason line that comes from an exchange with the server (sign-in rejected, cannot
   reach the server, server error, rate limit, unexpected reply, an account that follows nobody) opens a window with the time, the request, the
   HTTP status and the reply, or curl's exit status in words when there was no reply, with a *Copy* button. The reply is cut and token-like
@@ -285,7 +291,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.9.0...v1.10.0

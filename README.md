@@ -30,6 +30,7 @@ Info                                   <- submenu: time of the measurement, chan
 - **HTML reports** (7, 14 or 30 days): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
   day-by-day table; **CSV export** of the log.
 - **Several people**: an account that follows more than one person can choose whom to show (`LLU_PATIENT`).
+- **Diagnostics** (`--doctor`, or *Tools → Diagnostics*): checks the tools, settings, Keychain, connection, logs and SwiftBar, and prints a report that is safe to share.
 - **Notes** (meal, insulin, exercise) from the menu, with one-click presets; the report shows them with the glucose around them, plus a night / day split.
 - **Snooze** for alerts from the menu (a reading below 54 mg/dL still alerts); thresholds follow the **target range from
   the Libre app** unless you set your own.
