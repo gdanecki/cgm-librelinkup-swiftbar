@@ -211,5 +211,78 @@ if len(meals) >= 3:
 else:
     check("after meals: fewer than three meals, no section", sec is None)
 check("notes of the period with the glucose around them (%d)" % len(exp_notes), len(exp_notes) >= 3 and got_notes == exp_notes, f"{got_notes} vs {exp_notes}")
+# --- the heat map (every date x hour), the time in ranges by hour, the best and the hardest day
+cells = {}
+for r in currows:
+    cells.setdefault((r[0].strftime("%Y-%m-%d"), r[0].hour), []).append(r[1])
+exp_cells = {(d, h): (int(sum(v) / len(v) + 0.5), len(v)) for (d, h), v in cells.items()}
+got_cells = {(a, int(b)): (int(c), int(n)) for a, b, c, n in re.findall(r"<title>(\d{4}-\d\d-\d\d) (\d\d):00: (\d+) mg/dL, (\d+)</title>", s)}
+check("heat map: the mean and the number of readings of every hour of every date (%d cells)" % len(exp_cells), got_cells == exp_cells,
+      f"{len(got_cells)} cells, e.g. missing {list(set(exp_cells) - set(got_cells))[:3]}, different {[k for k in exp_cells if k in got_cells and got_cells[k] != exp_cells[k]][:3]}")
+byhour = {}
+for r in currows:
+    byhour.setdefault(r[0].hour, []).append(r[1])
+exp_h = {h: (int(100 * sum(x < LO for x in v) / len(v) + 0.5), int(100 * sum(LO <= x <= HI for x in v) / len(v) + 0.5),
+             int(100 * sum(x > HI for x in v) / len(v) + 0.5), len(v)) for h, v in byhour.items()}
+got_h = {int(h): tuple(map(int, rest)) for h, *rest in re.findall(r"<title>(\d\d):00: (\d+)% below, (\d+)% in range, (\d+)% above \((\d+)\)</title>", s)}
+check("time in ranges by hour of the day", got_h == exp_h, f"{got_h} vs {exp_h}")
+bydate = {}
+for r in currows:
+    bydate.setdefault(r[0].strftime("%Y-%m-%d"), []).append(r)
+days_ = []
+for d in sorted(bydate):
+    v = [x[1] for x in bydate[d]]; n = len(v)
+    days_.append((d, int(100 * sum(LO <= x <= HI for x in v) / n + 0.5), int(100 * sum(x < LO for x in v) / n + 0.5), len({x[0].hour for x in bydate[d]})))
+cand = [x for x in days_ if x[3] >= 12]
+best = worst = None
+for d, tin, below, hrs in cand:
+    if best is None or tin > best[1] or (tin == best[1] and below < best[2]): best = (d, tin, below)
+    if worst is None or tin < worst[1] or (tin == worst[1] and below >= worst[2]): worst = (d, tin, below)
+mb = re.search(r"Best day: (\d{4}-\d\d-\d\d) (?:&middot;|·) in range (\d+)%, below (\d+)%", text)
+check("best day (the most time in range, days with 12+ hours of readings)", bool(mb) and (mb.group(1), int(mb.group(2)), int(mb.group(3))) == best, f"{mb and mb.groups()} vs {best}")
+mw = re.search(r"Hardest day: (\d{4}-\d\d-\d\d) (?:&middot;|·) in range (\d+)%, below (\d+)%", text)
+if worst and worst[0] != best[0]:
+    check("hardest day (the least time in range)", bool(mw) and (mw.group(1), int(mw.group(2)), int(mw.group(3))) == worst, f"{mw and mw.groups()} vs {worst}")
+else:
+    check("hardest day: none when it is the best day", mw is None)
+def marks_on(date):
+    n = 0
+    for r in csv.DictReader(open(logdir + "/notes.csv")):
+        if r["date"] == date and e0 <= int(r["epoch"]) <= NOW: n += 1
+    return n
+svgs = re.findall(r"<h3>(Best|Hardest) day: (\d{4}-\d\d-\d\d).*?(<svg.*?</svg>)", s, flags=re.S)
+okm = all(sv.count('r="7"') == marks_on(d) and "<polyline" in sv for _, d, sv in svgs)
+check("day charts: a line and one marker per note of that day", bool(svgs) and okm, str([(k, d, sv.count('r="7"'), marks_on(d)) for k, d, sv in svgs]))
+
+# --- the change after a meal: mean change from the glucose at the meal, every 15 minutes from -30 to +180
+curves = {}
+for r in csv.DictReader(open(logdir + "/notes.csv")):
+    ep = int(r["epoch"]); txt = r["note"].lower()
+    if not (e0 <= ep <= NOW): continue
+    word = next((w for w in MEAL_WORDS if w in txt), None)
+    if word is None: continue
+    near = sorted((abs(x[2] - ep), x[2], x[1]) for x in rowsep if abs(x[2] - ep) <= 600)
+    if not near or not [x for x in rowsep if 0 <= x[2] - ep <= 7200]: continue
+    at = near[0][2]
+    ser = []
+    for k in range(15):
+        c = [(abs(x[2] - ep - (k - 2) * 900), i, x[1]) for i, x in enumerate(rowsep) if abs(x[2] - ep - (k - 2) * 900) <= 450]
+        ser.append(min(c)[2] - at if c else None)
+    curves[(word, ep)] = ser
+def fdv(v): t = int(v + 0.5) if v >= 0 else int(v - 0.5); return "0" if t == 0 else "%+d" % t
+def curve_of(sers):
+    out = []
+    for k in range(15):
+        vals = [x[k] for x in sers if x[k] is not None]
+        if len(vals) >= 2: out.append(fdv(sum(vals) / len(vals)))
+    return ", ".join(out)
+exp_curves = {}
+words_seen = {}
+for (w, ep), ser in curves.items(): words_seen.setdefault(w, []).append(ser)
+for w, sers in words_seen.items():
+    if len(sers) >= 2: exp_curves["%s (%d)" % (w, len(sers))] = curve_of(sers)
+if len(curves) >= 3: exp_curves["All meals (%d)" % len(curves)] = curve_of(list(curves.values()))
+got_curves = {a: b for a, b in re.findall(r"<title>([A-Za-z ]+ \(\d+\)): ([^<]*)</title></polyline>", s)}
+check("change after a meal: the mean curve of every meal word and of all meals", got_curves == exp_curves, f"{got_curves} vs {exp_curves}")
 check("print stylesheet", "@media print" in s)
 sys.exit(1 if bad else 0)

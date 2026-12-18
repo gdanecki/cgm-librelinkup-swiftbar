@@ -48,6 +48,8 @@ The picture above is the dropdown (the *Last 24 h* submenu is open); below is th
 *Reports → Last 14 days* (summary, time in ranges, comparison with the previous period, daily profile; the page goes on
 with a day-by-day table, the low episodes and the fastest changes). Both are made from **synthetic** data, not from a real person.
 
+**A complete sample report** (14 days, with the heat map, the best and hardest day, notes, the analysis) is in [docs/examples/report-14d.pdf](docs/examples/report-14d.pdf), which GitHub shows in the browser; the page itself, as the plugin writes it, is [docs/examples/report-14d.html](docs/examples/report-14d.html) (download it and open it in a browser to see the tooltips).
+
 <p align="center"><img src="docs/images/report.png" alt="The HTML report: summary, time in ranges, comparison and daily profile" width="560"></p>
 
 ## Requirements

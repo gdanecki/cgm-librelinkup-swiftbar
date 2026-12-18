@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes 34 days of calm, realistic-looking SYNTHETIC glucose logs (meal bumps, a few night lows, the older period a bit
-higher) for the screenshots in docs/images. No personal data. usage: demo_logs.py LOGDIR"""
+higher) and some notes for the screenshots in docs/images and the sample report in docs/examples. No personal data. usage: demo_logs.py LOGDIR"""
 import sys, os, math, random, datetime as dt
 
 logdir = sys.argv[1]
@@ -29,6 +29,15 @@ for day in range(0, 34):
         noise = 0.9 * noise + random.gauss(0, 1.4)
         rows.append((t, int(max(45, min(300, v + noise)))))
     with open(os.path.join(logdir, d0.strftime("%d-%m-%Y") + ".log"), "w") as f:
-        f.write("date,time,value_mg_dl,trend\n")
+        f.write("date,time,value_mg_dl,trend,epoch\n")
         for t, v in rows:
-            f.write(f"{t:%Y-%m-%d},{t:%H:%M},{v},3\n")
+            f.write(f"{t:%Y-%m-%d},{t:%H:%M},{v},3,{int(t.timestamp())}\n")
+
+# a few notes (meals and a walk), as the Notes menu would write them: they feed the notes table, the "After meals" section and the charts
+with open(os.path.join(logdir, "notes.csv"), "w") as f:
+    f.write("epoch,date,time,note\n")
+    for day in range(11, 0, -1):
+        d0 = (now - dt.timedelta(days=day)).replace(hour=0, minute=0)
+        for hh, mm, text in ((6, 40, "Breakfast"), (11, 55, "Lunch"), (18, 5, "Dinner")) + (((20, 10, "Walk 30 min"),) if day % 3 == 0 else ()):
+            t = d0 + dt.timedelta(hours=hh, minutes=mm)
+            f.write(f"{int(t.timestamp())},{t:%Y-%m-%d,%H:%M},{text}\n")

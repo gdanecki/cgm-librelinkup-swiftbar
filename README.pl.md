@@ -48,6 +48,8 @@ Obrazek powyżej to rozwinięte menu (podmenu *Last 24 h* jest otwarte); poniże
 *Reports → Last 14 days* (podsumowanie, czas w zakresach, porównanie z poprzednim okresem, profil dobowy; dalej
 tabela dzień po dniu, epizody niskiej glikemii i najszybsze zmiany). Oba obrazki powstały z **danych syntetycznych**, nie od prawdziwej osoby.
 
+**Pełny przykładowy raport** (14 dni, z mapą cieplną, najlepszym i najtrudniejszym dniem, notatkami i analizą) to [docs/examples/report-14d.pdf](docs/examples/report-14d.pdf), który GitHub pokazuje w przeglądarce; sama strona, tak jak zapisuje ją wtyczka, to [docs/examples/report-14d.html](docs/examples/report-14d.html) (pobierz ją i otwórz w przeglądarce, żeby zobaczyć podpowiedzi).
+
 <p align="center"><img src="docs/images/report.png" alt="Raport HTML: podsumowanie, czas w zakresach, porównanie i profil dobowy" width="560"></p>
 
 ## Wymagania

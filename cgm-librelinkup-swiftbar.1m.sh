@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.13.0</xbar.version>
+# <xbar.version>v1.14.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.13.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.14.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -518,6 +518,23 @@ T_ERR_DLG_EMPTY="(empty)"
 T_ERR_DLG_NONE="No failed request is recorded: this problem did not come from the server's reply."
 T_ERR_DLG_COPY="Copy"
 T_TOOL_DOCTOR="Diagnostics"
+T_REP_WD_SHORT="Mon;Tue;Wed;Thu;Fri;Sat;Sun"
+T_REP_HEATMAP="Heat map: every hour of every day"
+T_REP_HEATMAP_WEEK="Heat map: every hour by weekday"
+T_REP_HEATMAP_NOTE="Average glucose of each hour (hover for the value and the number of readings); grey = no readings. A column that stays one colour is a steady hour of the day, a row that changes colour is an unsteady day."
+T_REP_HOURLY="Time in ranges by hour of the day"
+T_REP_HQ_BELOW="below"
+T_REP_HQ_IN="in range"
+T_REP_HQ_ABOVE="above"
+T_REP_BESTWORST="Best and hardest day"
+T_REP_BESTWORST_NOTE="The day with the most and the day with the least time in range (days with readings in at least 12 hours). Dashed grey lines are your notes (numbered below the chart), an orange one is a new sensor, red dots are readings below the range."
+T_REP_BEST_DAY="Best day: {d}"
+T_REP_HARD_DAY="Hardest day: {d}"
+T_REP_DAY_STATS="in range {t}%, below {b}%, mean {m} {u}"
+T_REP_SENSOR_START="new sensor"
+T_REP_ALLMEALS="All meals"
+T_REP_MEALS_CURVE="Change after a meal ({u}), by minutes from the note"
+T_REP_MEALS_CURVE_NOTE="Each line is the average change from the glucose at the meal, for notes with the same meal word (at least two) and for all meals (black). Hover a line for its numbers."
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -1084,7 +1101,12 @@ html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf
 #                                     one epoch per line: the reading nearest to it within 10 minutes, the extremes of the next
 #                                     2 hours with the minutes until the highest, and the reading 2 hours after the note)
 REPORT_AWK='
-BEGIN { nn = split(ENVIRON["CGM_NOTES"], nep, "\n"); for (i = 1; i <= nn; i++) nep[i] += 0; ns = 1 }
+BEGIN { nn = split(ENVIRON["CGM_NOTES"], nep, "\n"); for (i = 1; i <= nn; i++) nep[i] += 0; ns = 1
+  split("#a0151b #e5322d #8fd19e #4fb76a #2e9b4a #f0a020 #c76a00", hcol, " ")
+  nwd = split(wdnames, wdn, ";")                                   # Mon;Tue;... (the rows of the weekday heat map)
+  hr3 = (hi - lo) / 3
+  hlab[1] = "<" fv(54); hlab[2] = "<" fv(lo); hlab[3] = fv(lo) "-" fv(lo + hr3); hlab[4] = fv(lo + hr3) "-" fv(lo + 2 * hr3)
+  hlab[5] = fv(lo + 2 * hr3) "-" fv(hi); hlab[6] = ">" fv(hi); hlab[7] = ">" fv(250) }
 function dn(y, m, d,   era, yoe, doy) {
   if (m <= 2) y--
   era = int(y / 400); yoe = y - era * 400
@@ -1100,6 +1122,13 @@ function pct(h, p,   tot, target, cum, v) {          # nearest-rank percentile f
 }
 function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (300 - v) / 260 }
 function xx(h) { return left + pw * (h + 0.5) / 24 }
+function heatcolor(v) {
+  if (v < 54) return hcol[1]; if (v < lo) return hcol[2]
+  r3 = (hi - lo) / 3
+  if (v < lo + r3) return hcol[3]; if (v < lo + 2 * r3) return hcol[4]; if (v <= hi) return hcol[5]
+  if (v <= 250) return hcol[6]
+  return hcol[7]
+}
 function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
 $1 == "date" { next }
 { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0         # epoch when the row has one
@@ -1137,9 +1166,17 @@ $1 == "date" { next }
     xn[pt]++; xs[pt] += v; xq[pt] += v * v; if (v >= narlo && v <= narhi) xr[pt]++
     if (v < lo) xl[pt]++; else if (v <= hi) xi[pt]++; else xh[pt]++
   }
+  mhk = $1 SUBSEP hh; mhs[mhk] += v; mhc[mhk]++; wks[dow, hh] += v; wkc[dow, hh]++     # heat maps: date x hour, weekday x hour
+  hb[hh, (v < 54 ? 0 : (v < lo ? 1 : (v <= hi ? 2 : (v <= 250 ? 3 : 4))))]++                  # time in ranges by hour of the day
+  if (!(mhk in dhseen)) { dhseen[mhk] = 1; dhrs[$1]++ }                                       # hours of the day with any reading, per date
   if (ep) {                                                         # notes: the readings around each of them
-    while (ns <= nn && nep[ns] + 7800 < ep) ns++
-    for (i = ns; i <= nn && nep[i] - 600 <= ep; i++) {
+    while (ns <= nn && nep[ns] + 11400 < ep) ns++
+    for (i = ns; i <= nn && nep[i] - 2250 <= ep; i++) {
+      for (k = 0; k <= 14; k++) {                                   # the curve around the note: every 15 minutes from -30 to +180
+        e3 = ep - nep[i] - (k - 2) * 900; if (e3 < 0) e3 = -e3
+        if (e3 <= 450 && (!((i, k) in nc) || e3 < ncd[i, k])) { nc[i, k] = v; ncd[i, k] = e3 }
+      }
+      if (ep < nep[i] - 600) continue
       d = ep - nep[i]; ad = (d < 0 ? -d : d)
       if (ad <= 600 && (!(i in nat) || ad < nad[i])) { nat[i] = v; nad[i] = ad }
       if (d >= 0 && d <= 7200) {
@@ -1191,14 +1228,56 @@ END {
     printf "H|%d|%d|%d|%d|%d|%d|%d\n", hh, hn[hh], P5[hh], P25[hh], P50[hh], P75[hh], P95[hh]
   }
   for (i = 1; i <= nd; i++) { k = dord[i]
-    printf "D|%s|%d|%.3f|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5 }
+    printf "D|%s|%d|%.3f|%d|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5, dhrs[k] }
   for (i = 1; i <= epn; i++) printf "E|%s|%d|%d\n", epwhen[i], epm[i], eplo[i]
   for (pt = 1; pt <= 4; pt++) if (xn[pt] > 0) {
     xm = xs[pt] / xn[pt]; xv = xq[pt] / xn[pt] - xm * xm; if (xv < 0) xv = 0; xd = sqrt(xv)
     printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
            xi[pt] * 100 / xn[pt] + 0.5, xl[pt] * 100 / xn[pt] + 0.5, xh[pt] * 100 / xn[pt] + 0.5, xr[pt] * 100 / xn[pt] + 0.5
   }
-  for (i = 1; i <= nn; i++) printf "T|%d|%s|%s|%s|%s|%s\n", i, (i in nat ? nat[i] : ""), (i in nhi ? nhi[i] : ""), (i in nlo ? nlo[i] : ""), (i in nht ? nht[i] : ""), (i in n2 ? n2[i] : "")
+  for (i = 1; i <= nn; i++) {
+    printf "T|%d|%s|%s|%s|%s|%s", i, (i in nat ? nat[i] : ""), (i in nhi ? nhi[i] : ""), (i in nlo ? nlo[i] : ""), (i in nht ? nht[i] : ""), (i in n2 ? n2[i] : "")
+    for (k = 0; k <= 14; k++) printf "|%s", ((i, k) in nc ? nc[i, k] : "")
+    printf "\n"
+  }
+  # --- heat map (SVG): every date x hour for a period of up to 31 days, otherwise weekday x hour; time in ranges by hour
+  Wd = 720; hl = 62; hcw = (Wd - hl - 8) / 24; hch = 14; htop = 16
+  nrow = (days <= 31 ? nd : 7)
+  printf "HM|%d\n", htop + nrow * hch + 34
+  for (hh = 0; hh <= 21; hh += 3) printf "HM|<text x=\"%.1f\" y=\"11\" font-size=\"10\" fill=\"#666\">%02d</text>\n", hl + hh * hcw, hh
+  for (r = 1; r <= nrow; r++) {
+    if (days <= 31) { rk = dord[r]; lab = substr(rk, 9, 2) "-" substr(rk, 6, 2) }
+    else { rd = (r % 7); rk = rd; lab = wdn[r] }                       # Monday .. Sunday = weekday 1 .. 6, 0
+    printf "HM|<text x=\"%d\" y=\"%.1f\" font-size=\"10\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", hl - 4, htop + (r - 1) * hch + 11, lab
+    for (hh = 0; hh < 24; hh++) {
+      if (days <= 31) { c = mhc[rk, hh]; s = mhs[rk, hh]; tl = rk " " sprintf("%02d", hh) ":00" }
+      else { c = wkc[rk, hh]; s = wks[rk, hh]; tl = lab " " sprintf("%02d", hh) ":00" }
+      if (c > 0) printf "HM|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"%s\"><title>%s: %s %s, %d</title></rect>\n", hl + hh * hcw, htop + (r - 1) * hch, hcw - 1, hch - 1, heatcolor(s / c), tl, fv(s / c), unit, c
+      else printf "HM|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#eee\"/>\n", hl + hh * hcw, htop + (r - 1) * hch, hcw - 1, hch - 1
+    }
+  }
+  lx = hl; ly = htop + nrow * hch + 8
+  for (b = 1; b <= 7; b++) {
+    printf "HM|<rect x=\"%d\" y=\"%d\" width=\"14\" height=\"10\" fill=\"%s\"/>\n", lx, ly, hcol[b]
+    printf "HM|<text x=\"%d\" y=\"%d\" font-size=\"10\" fill=\"#444\">%s</text>\n", lx + 18, ly + 9, hlab[b]
+    lx += 88
+  }
+  qh = 130; qt = 8; ql = 40; qbw = (720 - ql - 8) / 24
+  for (g = 0; g <= 100; g += 25) {
+    printf "HQ|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"#ddd\"/>\n", ql, qt + qh * (100 - g) / 100, 712, qt + qh * (100 - g) / 100
+    printf "HQ|<text x=\"%d\" y=\"%.1f\" font-size=\"10\" text-anchor=\"end\" fill=\"#666\">%d%%</text>\n", ql - 4, qt + qh * (100 - g) / 100 + 3, g
+  }
+  for (hh = 0; hh < 24; hh++) if (hn[hh] > 0) {
+    ytop = qt; split("#c76a00 #f0a020 #2e9b4a #e5322d #a0151b", qc, " ")
+    for (b = 4; b >= 0; b--) {                                         # very high on top ... very low at the bottom
+      ph0 = qh * hb[hh, b] / hn[hh]
+      if (ph0 > 0) printf "HQ|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"%s\"/>\n", ql + hh * qbw, ytop, qbw - 1, ph0, qc[5 - b]
+      ytop += ph0
+    }
+    printf "HQ|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#000\" fill-opacity=\"0\"><title>%02d:00: %d%% %s, %d%% %s, %d%% %s (%d)</title></rect>\n", ql + hh * qbw, qt, qbw - 1, qh, hh, \
+           (hb[hh, 0] + hb[hh, 1]) * 100 / hn[hh] + 0.5, tbelow, hb[hh, 2] * 100 / hn[hh] + 0.5, tin, (hb[hh, 3] + hb[hh, 4]) * 100 / hn[hh] + 0.5, tabove, hn[hh]
+  }
+  for (hh = 0; hh <= 21; hh += 3) printf "HQ|<text x=\"%.1f\" y=\"%d\" font-size=\"10\" text-anchor=\"middle\" fill=\"#666\">%02d:00</text>\n", ql + hh * qbw + qbw / 2, qt + qh + 14, hh
   printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
   # --- daily-profile chart (SVG), y axis fixed to 40-300 mg/dL
   W = 720; Hh = 300; left = 46; top = 10; pw = W - left - 12; ph = Hh - top - 30
@@ -1234,6 +1313,118 @@ END {
   }
 }'
 
+# DAY_AWK: the 24-hour chart of one day for the report (SVG elements, one per line, prefixed DC|). Input: the day's CSV log file;
+# -v d=DATE; the marks (notes and sensor starts) come in the environment variable CGM_DAYMARK, one per line: "N|index|HH:MM|text"
+# or "S|HH:MM". The readings are averaged in 5-minute buckets and the line breaks where there is a gap of over 30 minutes.
+DAY_AWK='
+function fv(v) { return mmol ? sprintf("%.1f", v / 18.0182) : sprintf("%d", v + 0.5) }
+function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (300 - v) / 260 }
+function xm(m) { return left + pw * m / 1440 }
+function flush(   k) { if (pts != "" && np > 1) printf "DC|<polyline points=\"%s\" fill=\"none\" stroke=\"#2563b0\" stroke-width=\"1.6\"/>\n", pts
+                       else if (np == 1) printf "DC|<circle cx=\"%s\" cy=\"%s\" r=\"1.6\" fill=\"#2563b0\"/>\n", lastx, lasty
+                       pts = ""; np = 0 }
+BEGIN { W = 720; H = 256; left = 46; top = 24; pw = W - left - 12; ph = H - top - 30; FS = "," }
+$1 == d { split($2, T, ":"); m = T[1] * 60 + T[2]; v = $3 + 0; if (v <= 0) next
+  b = int(m / 5); bs[b] += v; bc[b]++ }
+END {
+  printf "DC|<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"#fafafa\"/>\n", left, top, pw, ph
+  printf "DC|<rect x=\"%d\" y=\"%.1f\" width=\"%d\" height=\"%.1f\" fill=\"#dff3e1\"/>\n", left, yy(hi), pw, yy(lo) - yy(hi)
+  for (g = 50; g <= 300; g += 50) {
+    printf "DC|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"#ddd\"/>\n", left, yy(g), left + pw, yy(g)
+    printf "DC|<text x=\"%d\" y=\"%.1f\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", left - 5, yy(g) + 4, fv(g)
+  }
+  for (hh = 0; hh <= 24; hh += 3) printf "DC|<text x=\"%.1f\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\" fill=\"#666\">%02d:00</text>\n", xm(hh * 60), H - 10, hh
+  lastb = -99
+  for (b = 0; b < 288; b++) if (bc[b] > 0) {
+    v = bs[b] / bc[b]; x = xm(b * 5 + 2.5); y = yy(v)
+    if (b - lastb > 6) flush()
+    pts = pts sprintf("%.1f,%.1f ", x, y); np++; lastx = sprintf("%.1f", x); lasty = sprintf("%.1f", y); lastb = b
+    if (v < lo) low[++nl] = sprintf("%.1f,%.1f", x, y)
+  }
+  flush()
+  for (i = 1; i <= nl; i++) { split(low[i], xy, ","); printf "DC|<circle cx=\"%s\" cy=\"%s\" r=\"2.2\" fill=\"#e5322d\"/>\n", xy[1], xy[2] }
+  nmk = split(ENVIRON["CGM_DAYMARK"], mk, "\n")
+  for (i = 1; i <= nmk; i++) if (mk[i] != "") {
+    kind = substr(mk[i], 1, 1)
+    if (kind == "N") { rest = substr(mk[i], 3); idx = substr(rest, 1, index(rest, "|") - 1); rest = substr(rest, index(rest, "|") + 1)
+                       tm = substr(rest, 1, index(rest, "|") - 1); txt = substr(rest, index(rest, "|") + 1); col = "#666" }
+    else { idx = "S"; tm = substr(mk[i], 3); txt = sensor; col = "#c76a00" }
+    split(tm, T, ":"); x = xm(T[1] * 60 + T[2])
+    printf "DC|<line x1=\"%.1f\" y1=\"%d\" x2=\"%.1f\" y2=\"%d\" stroke=\"%s\" stroke-dasharray=\"3 3\"/>\n", x, top, x, top + ph, col
+    printf "DC|<circle cx=\"%.1f\" cy=\"%d\" r=\"7\" fill=\"%s\"><title>%s %s</title></circle>\n", x, top + 8, col, tm, txt
+    printf "DC|<text x=\"%.1f\" y=\"%d\" font-size=\"9\" text-anchor=\"middle\" fill=\"#fff\">%s</text>\n", x, top + 11, idx
+  }
+}'
+
+# render_day_chart DATE: the chart of one day (the log file of that date, its notes and the sensor starts) and the numbered notes.
+render_day_chart() {
+  local date=$1 f marks="" i=0 nd nt nx list="" ln
+  f="$LOG_DIR/${date:8:2}-${date:5:2}-${date:0:4}.log"
+  [ -r "$f" ] || return 0
+  while IFS=, read -r _ nd nt nx; do
+    [ "$nd" = "$date" ] || continue
+    i=$(( i + 1 )); marks="${marks}N|$i|$nt|$(html_esc "$nx")"$'\n'; list="$list$i $nt $(html_esc "$nx"); "
+  done <<<"$nrows"
+  if [ -r "$LOG_DIR/events.csv" ]; then
+    while IFS= read -r ln; do marks="${marks}S|$ln"$'\n'; done < <(awk -F, -v d="$date" '$4 == "sensor_start" && $2 == d { print $3 }' "$LOG_DIR/events.csv" 2>/dev/null)
+  fi
+  echo "<svg viewBox=\"0 0 720 256\" xmlns=\"http://www.w3.org/2000/svg\">"
+  CGM_DAYMARK="$marks" LC_ALL=C awk -v d="$date" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" \
+    -v sensor="$(html_esc "$T_REP_SENSOR_START")" "$DAY_AWK" "$f" 2>/dev/null | sed 's/^DC|//'
+  echo "<text x=\"41\" y=\"16\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">$UNIT_TXT</text></svg>"
+  [ -n "$list" ] && echo "<p class=\"muted\">${list%; }</p>"
+  return 0
+}
+
+# MEAL_AWK: the "change after a meal" chart of the report (SVG elements, prefixed MC|). Input: one line per meal note,
+# "at|highest|minutes|after2h|word|c0|...|c14" (the readings every 15 minutes from 30 minutes before to 180 after the note), -F'|'.
+# Every curve is the mean CHANGE from the glucose at the meal, so meals that started at different levels can be compared; there is
+# one curve per meal word with at least two meals (up to six) and a thick black one for all meals.
+MEAL_AWK='
+function fdv(v,   t) { t = mmol ? sprintf("%+.1f", v / 18.0182) : sprintf("%+d", (v < 0 ? v - 0.5 : v + 0.5)); return (t == "+0" || t == "-0" || t == "+0.0" || t == "-0.0") ? "0" : t }
+function xk(k) { return left + pw * k / 14 }
+function yv(v) { return top + ph * (ymax - v) / (ymax - ymin) }
+BEGIN { W = 720; H = 300; left = 46; top = 10; pw = W - left - 14; ph = 210
+  split("#0b6fa4 #c76a00 #2e9b4a #8e44ad #16a085 #d35400", pal, " ") }
+NF >= 20 && $1 != "" {
+  w = tolower($5); if (!(w in seen)) { seen[w] = ++ng; gname[ng] = $5 }
+  g = seen[w]; gn[g]++; an++
+  for (k = 0; k <= 14; k++) { c = $(6 + k); if (c != "") { dl = c - $1; gs[g, k] += dl; gc[g, k]++; as[k] += dl; ac[k]++ } }
+}
+END {
+  if (an < 3) exit
+  ymin = 0; ymax = 0; nshow = 0
+  for (g = 1; g <= ng; g++) if (gn[g] >= 2 && nshow < 6) { show[++nshow] = g }
+  for (k = 0; k <= 14; k++) {
+    if (ac[k] >= 2) { m = as[k] / ac[k]; if (m < ymin) ymin = m; if (m > ymax) ymax = m }
+    for (i = 1; i <= nshow; i++) { g = show[i]; if (gc[g, k] >= 2) { m = gs[g, k] / gc[g, k]; if (m < ymin) ymin = m; if (m > ymax) ymax = m } }
+  }
+  ymin = (int(ymin / 20) - (ymin < 0 ? 1 : 0)) * 20 - 10; ymax = (int(ymax / 20) + 1) * 20 + 10
+  if (ymax - ymin < 80) ymax = ymin + 80
+  printf "MC|<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"#fafafa\"/>\n", left, top, pw, ph
+  step = ((ymax - ymin) > 200 ? 50 : ((ymax - ymin) > 100 ? 20 : 10))
+  for (v = int(ymin / step) * step; v <= ymax; v += step) if (v >= ymin) {
+    printf "MC|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"%s\"/>\n", left, yv(v), left + pw, yv(v), (v == 0 ? "#888" : "#ddd")
+    printf "MC|<text x=\"%d\" y=\"%.1f\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", left - 5, yv(v) + 4, fdv(v)
+  }
+  for (k = 0; k <= 14; k += 2) printf "MC|<text x=\"%.1f\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\" fill=\"#666\">%d</text>\n", xk(k), top + ph + 16, (k - 2) * 15
+  printf "MC|<line x1=\"%.1f\" y1=\"%d\" x2=\"%.1f\" y2=\"%d\" stroke=\"#888\" stroke-dasharray=\"3 3\"/>\n", xk(2), top, xk(2), top + ph
+  for (i = 1; i <= nshow; i++) {
+    g = show[i]; pts = ""; tl = ""
+    for (k = 0; k <= 14; k++) if (gc[g, k] >= 2) { m = gs[g, k] / gc[g, k]; pts = pts sprintf("%.1f,%.1f ", xk(k), yv(m)); tl = tl (tl == "" ? "" : ", ") fdv(m) }
+    printf "MC|<polyline points=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.8\"><title>%s (%d): %s</title></polyline>\n", pts, pal[i], gname[g], gn[g], tl
+    lx = left + (i - 1) * 118
+    printf "MC|<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"%s\" stroke-width=\"2\"/>\n", lx, top + ph + 36, lx + 18, top + ph + 36, pal[i]
+    printf "MC|<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"#444\">%s (%d)</text>\n", lx + 22, top + ph + 40, gname[g], gn[g]
+  }
+  pts = ""; tl = ""
+  for (k = 0; k <= 14; k++) if (ac[k] >= 2) { m = as[k] / ac[k]; pts = pts sprintf("%.1f,%.1f ", xk(k), yv(m)); tl = tl (tl == "" ? "" : ", ") fdv(m) }
+  printf "MC|<polyline points=\"%s\" fill=\"none\" stroke=\"#000\" stroke-width=\"3\"><title>%s (%d): %s</title></polyline>\n", pts, allname, an, tl
+  lx = left + nshow * 118
+  printf "MC|<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"#000\" stroke-width=\"3\"/>\n", lx, top + ph + 36, lx + 18, top + ph + 36
+  printf "MC|<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"#444\">%s (%d)</text>\n", lx + 22, top + ph + 40, allname, an
+}'
+
 # is_meal_note TEXT: succeeds when the note contains one of the MEAL_WORDS (";"-separated, default from the translation),
 # ignoring case (letters outside ASCII only where the system locale knows their case, so list both spellings if in doubt).
 is_meal_note() {
@@ -1242,7 +1433,7 @@ is_meal_note() {
   shopt -s nocasematch
   for w in "${words[@]}"; do
     w=${w#"${w%%[![:space:]]*}"}; w=${w%"${w##*[![:space:]]}"}
-    [ -n "$w" ] && [[ $1 == *"$w"* ]] && { r=0; break; }
+    [ -n "$w" ] && [[ $1 == *"$w"* ]] && { r=0; MEAL_HIT=$w; break; }
   done
   shopt -u nocasematch
   return $r
@@ -1335,7 +1526,7 @@ generate_report() {
   [ -n "$nrows" ] && nepochs=$(cut -d, -f1 <<<"$nrows")
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" -v wdnames="$T_REP_WD_SHORT" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v thr2="$t1" -v thre="$(( NOW - days * 86400 ))" -v thre2="$(( NOW - 2 * days * 86400 ))" \
           "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -1354,7 +1545,7 @@ generate_report() {
     echo '<!DOCTYPE html><html><head><meta charset="utf-8">'
     echo "<title>$(html_esc "$T_REP_TITLE")</title>"
     echo '<style>body{font:14px -apple-system,Helvetica,Arial,sans-serif;margin:24px auto;max-width:780px;color:#222;padding:0 12px}
-h1{font-size:22px;margin-bottom:2px}h2{font-size:16px;margin:26px 0 8px;border-bottom:1px solid #ddd;padding-bottom:3px}
+h1{font-size:22px;margin-bottom:2px}h2{font-size:16px;margin:26px 0 8px;border-bottom:1px solid #ddd;padding-bottom:3px}h3{font-size:14px;margin:14px 0 4px}h3 small{font-weight:normal;color:#666}
 .muted{color:#666;font-size:12px}table{border-collapse:collapse;width:100%}td,th{padding:3px 8px;text-align:right;border-bottom:1px solid #eee}
 th{background:#f5f5f5}td:first-child,th:first-child{text-align:left}.cards{display:flex;flex-wrap:wrap;gap:10px}
 .card{border:1px solid #ddd;border-radius:6px;padding:8px 12px;min-width:120px}.card b{display:block;font-size:20px}
@@ -1452,12 +1643,40 @@ svg{width:100%;height:auto}
       grep '^G|' <<<"$out" | sed 's/^G|//'
       echo "<text x=\"6\" y=\"290\" font-size=\"11\" fill=\"#666\">$u</text></svg>"
       echo "<p class=\"muted\">$(html_esc "$T_REP_PROFILE_NOTE")</p>"
+      # --- the heat map of every hour (or weekday x hour for a long period) and the time in ranges by hour
+      local hmh; hmh=$(grep -m1 '^HM|[0-9]' <<<"$out"); hmh=${hmh#HM|}
+      if [ -n "$hmh" ]; then
+        if (( days <= 31 )); then echo "<h2>$(html_esc "$T_REP_HEATMAP")</h2>"; else echo "<h2>$(html_esc "$T_REP_HEATMAP_WEEK")</h2>"; fi
+        echo "<svg viewBox=\"0 0 720 $hmh\" xmlns=\"http://www.w3.org/2000/svg\">"
+        grep '^HM|<' <<<"$out" | sed 's/^HM|//'
+        echo "</svg><p class=\"muted\">$(html_esc "$T_REP_HEATMAP_NOTE")</p>"
+        echo "<h2>$(html_esc "$T_REP_HOURLY")</h2><svg viewBox=\"0 0 720 170\" xmlns=\"http://www.w3.org/2000/svg\">"
+        grep '^HQ|<' <<<"$out" | sed 's/^HQ|//'
+        echo "</svg>"
+      fi
       echo "<h2>$(html_esc "$T_REP_DAYS")</h2><table><tr><th>$(html_esc "$T_REP_COL_DATE")</th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_COL_RANGE") ($u)</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th></tr>"
-      grep '^D|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g; do
+      grep '^D|' <<<"$out" | while IFS='|' read -r k a b c d e f2 g _; do
         local m1 a1 b1; printf -v m1 '%.0f' "$c"; fmt_into m1 "$m1"; fmt_into a1 "$d"; fmt_into b1 "$e"
         echo "<tr><td>$a</td><td>$b</td><td>$m1</td><td>$a1 &ndash; $b1</td><td>${f2}%</td><td>${g}%</td></tr>"
       done
       echo "</table>"
+      # --- the best and the hardest day: the chart of each, with its notes and sensor starts
+      local bwd
+      bwd=$(grep '^D|' <<<"$out" | awk -F'|' '$9 + 0 >= 12 { if (bi == "" || $7 > bi_v || ($7 == bi_v && $8 < bi_b)) { bi = $2; bi_v = $7; bi_b = $8; bi_m = $4 }
+                                 if (wi == "" || $7 < wi_v || ($7 == wi_v && $8 >= wi_b)) { wi = $2; wi_v = $7; wi_b = $8; wi_m = $4 } }
+                               END { if (bi != "") printf "%s|%d|%d|%.0f|%s|%d|%d|%.0f\n", bi, bi_v, bi_b, bi_m, wi, wi_v, wi_b, wi_m }')
+      if [ -n "$bwd" ]; then
+        local bd bv bb bm wd wv wb wm bmt wmt
+        IFS='|' read -r bd bv bb bm wd wv wb wm <<<"$bwd"
+        fmt_into bmt "$bm"; fmt_into wmt "$wm"
+        echo "<h2>$(html_esc "$T_REP_BESTWORST")</h2><p class=\"muted\">$(html_esc "$T_REP_BESTWORST_NOTE")</p>"
+        echo "<h3>$(html_esc "$(tr_ "$T_REP_BEST_DAY" "d=$bd")") <small>&middot; $(html_esc "$(tr_ "$T_REP_DAY_STATS" "t=$bv" "b=$bb" "m=$bmt" "u=$u")")</small></h3>"
+        render_day_chart "$bd"
+        if [ "$wd" != "$bd" ]; then
+          echo "<h3>$(html_esc "$(tr_ "$T_REP_HARD_DAY" "d=$wd")") <small>&middot; $(html_esc "$(tr_ "$T_REP_DAY_STATS" "t=$wv" "b=$wb" "m=$wmt" "u=$u")")</small></h3>"
+          render_day_chart "$wd"
+        fi
+      fi
       echo "<h2>$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")</h2>"
       if grep -q '^E|' <<<"$out"; then
         echo "<table><tr><th>$(html_esc "$T_REP_COL_START")</th><th>$(html_esc "$T_REP_COL_DUR")</th><th>$(html_esc "$T_REP_COL_LOWEST") ($u)</th></tr>"
@@ -1477,9 +1696,9 @@ svg{width:100%;height:auto}
         echo "<h2>$(html_esc "$T_REP_NOTES")</h2><table><tr><th>$(html_esc "$T_REP_COL_TIME")</th><th>$(html_esc "$T_REP_COL_NOTE")</th><th>$(html_esc "$T_REP_COL_ATNOTE") ($u)</th><th>$(html_esc "$T_REP_COL_HIGHEST2") ($u)</th><th>$(html_esc "$T_REP_COL_LOWEST2") ($u)</th></tr>"
         local ni=0 nd nt nx meals=""
         while IFS=, read -r _ nd nt nx; do
-          ni=$(( ni + 1 )); local nat nhi nlo nht n2h
-          IFS='|' read -r _ _ nat nhi nlo nht n2h <<<"$(grep -m1 "^T|$ni|" <<<"$out")"
-          if [ -n "$nat" ] && [ -n "$nhi" ] && is_meal_note "$nx"; then meals="$meals$nat|$nhi|$nht|$n2h"$'\n'; fi
+          ni=$(( ni + 1 )); local nat nhi nlo nht n2h ncur
+          IFS='|' read -r _ _ nat nhi nlo nht n2h ncur <<<"$(grep -m1 "^T|$ni|" <<<"$out")"
+          if [ -n "$nat" ] && [ -n "$nhi" ] && is_meal_note "$nx"; then meals="$meals$nat|$nhi|$nht|$n2h|$MEAL_HIT|$ncur"$'\n'; fi
           [ -n "$nat" ] && fmt_into nat "$nat" || nat="&ndash;"
           [ -n "$nhi" ] && fmt_into nhi "$nhi" || nhi="&ndash;"
           [ -n "$nlo" ] && fmt_into nlo "$nlo" || nlo="&ndash;"
@@ -1500,7 +1719,14 @@ svg{width:100%;height:auto}
           echo "<tr><td>$(html_esc "$T_REP_MEALS_RISE") ($u)</td><td>$m_sgn$m_rise</td></tr>"
           echo "<tr><td>$(html_esc "$T_REP_MEALS_TIME")</td><td>$m_hit</td></tr>"
           if (( m_n2 > 0 )); then fmt_into m_v2 "$m_v2"; echo "<tr><td>$(html_esc "$T_REP_MEALS_2H") ($u)</td><td>$m_v2</td></tr>"; fi
-          echo "</table><p class=\"muted\">$(html_esc "$(tr_ "$T_REP_MEALS_NOTE" "w=$mw")")</p>"
+          echo "</table>"
+          local mcurve; mcurve=$(printf '%s' "$meals" | LC_ALL=C awk -F'|' -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" -v allname="$(html_esc "$T_REP_ALLMEALS")" "$MEAL_AWK" 2>/dev/null)
+          if [ -n "$mcurve" ]; then
+            echo "<h3>$(html_esc "$(tr_ "$T_REP_MEALS_CURVE" "u=$u")")</h3><svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
+            sed 's/^MC|//' <<<"$mcurve"
+            echo "</svg><p class=\"muted\">$(html_esc "$T_REP_MEALS_CURVE_NOTE")</p>"
+          fi
+          echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_MEALS_NOTE" "w=$mw")")</p>"
         fi
       fi
       if [ -n "$risew" ]; then

@@ -164,5 +164,16 @@ no" "is_meal_note is case-insensitive"
 bad" "note_preset_ok refuses a pipe"
 }
 
+test_the_sample_report_is_self_contained_and_synthetic() {
+  local h="$ROOT/docs/examples/report-14d.html" p="$ROOT/docs/examples/report-14d.pdf"
+  assert_file "$h" "the sample report page"
+  assert_file "$p" "and its PDF"
+  assert_eq "$(head -c 5 "$p")" "%PDF-" "the PDF is a PDF"
+  assert_eq "$(( $(wc -c < "$h") < 400000 && $(wc -c < "$p") < 900000 ))" "1" "neither is huge"
+  assert_contains "$(cat "$h")" "<h2>Heat map" "the page has the new sections"
+  assert_not_contains "$(sed 's#http://www.w3.org/2000/svg##g' "$h")" "http" "it loads nothing from the internet"
+  assert_not_contains "$(cat "$h")" "<script" "and runs no script"
+}
+
 run_tests
 finish

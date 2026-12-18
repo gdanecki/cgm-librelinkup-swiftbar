@@ -1,6 +1,6 @@
 #!/bin/bash
 # Regenerates docs/images/*.png from SYNTHETIC data (nothing personal): a simulated LibreLinkUp API and generated logs,
-# the same sandbox the tests use. Needs Google Chrome (headless screenshots) and python3.
+# the same sandbox the tests use. Also writes the sample report to docs/examples. Needs Google Chrome (headless screenshots) and python3.
 #   tools/make-docs-images.sh
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
@@ -32,4 +32,17 @@ shot "$SB/menu.html" "$OUT/menu.png" 900 320
 plug LOG_ENABLED=1 -- --report 14 >/dev/null
 cp "$BASE/report/report-14d.html" "$SB/report.html"
 shot "$SB/report.html" "$OUT/report.png" 900 1100
+# --- the charts further down the same report: the heat map, the time in ranges by hour, the best and the hardest day
+python3 - "$SB/report.html" "$SB/charts.html" <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+a, b = s.index("<h2>Heat map"), s.index("<h2>Low episodes (")
+open(sys.argv[2], "w").write(s[:s.index("<body>") + 6] + s[a:b] + "</body></html>")
+PY
+shot "$SB/charts.html" "$OUT/report-charts.png" 900 1500
+# --- the sample report itself (docs/examples): the page as the plugin wrote it, and a PDF of it that GitHub can show
+EX="$ROOT/docs/examples"; mkdir -p "$EX"
+cp "$SB/report.html" "$EX/report-14d.html"
+"$CHROME" --headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf="$EX/report-14d.pdf" "file://$SB/report.html" >/dev/null 2>&1
+ls -l "$EX" | awk 'NR>1{print $5, $NF}'
 ls -l "$OUT" | awk 'NR>1{print $5, $NF}'

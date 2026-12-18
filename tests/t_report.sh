@@ -246,7 +246,7 @@ test_notes_menu_has_earlier_note_and_undo() {
 
 test_after_meals_section() {
   have_python || { skip "after meals (python3 not available)"; return; }
-  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  python3 "$ROOT/tests/oracle/gen_pattern.py" "$BASE/log" flat 5      # dense, gap-free readings: every note finds the readings around it
   local now html; now=$(date +%s)
   mknotes() { { echo "epoch,date,time,note"; local i=0 t; for t in "$@"; do i=$((i + 1)); local ep=$((now - i * 86400 + 20)); echo "$ep,$(date -r $ep '+%Y-%m-%d,%H:%M'),$t"; done; } > "$BASE/log/notes.csv"; }
   mknotes "Curry" "CURRY night" "curry again" "insulin"
@@ -367,6 +367,75 @@ test_analysis_with_too_little_data_and_in_polish() {
   assert_not_contains "$html" "Variability is" "and no findings"
   local a; a=$(analysis noisy LANG_CODE=pl)
   assert_contains "$a" "Zmienność jest raczej wysoka" "Polish"
+}
+
+# --- heat maps, best and hardest day, the curves after meals ----------------------------------------------------------
+test_heat_map_by_weekday_for_a_long_period() {
+  have_python || { skip "heat map (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local html; html=$(plug LOG_ENABLED=1 -- --report 60 >/dev/null; cat "$BASE/report/report-60d.html")
+  assert_contains "$html" "Heat map: every hour by weekday" "over 31 days the heat map is by weekday"
+  assert_not_contains "$html" "Heat map: every hour of every day" "not by date"
+  local d n=0; for d in Mon Tue Wed Thu Fri Sat Sun; do [[ $html == *"<title>$d 05:00: "* ]] && n=$(( n + 1 )); done
+  assert_eq "$n" "7" "all seven weekdays have a cell"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")" "Mapa cieplna: każda godzina każdego dnia" "Polish, by date"
+}
+
+test_best_and_hardest_day() {
+  have_python || { skip "best and hardest day (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" html now
+  python3 "$g" "$BASE/log" 2026-11-14 100; python3 "$g" "$BASE/log" 2026-11-15 250; python3 "$g" "$BASE/log" 2026-11-16 120 dip
+  now=$(date -j -f '%Y-%m-%d %H:%M' '2026-11-17 00:30' +%s)
+  echo "$(date -j -f '%Y-%m-%d %H:%M' '2026-11-14 12:30' +%s),2026-11-14,12:30,lunch" > "$BASE/log/notes.csv"; sed -i '' '1i\
+epoch,date,time,note
+' "$BASE/log/notes.csv"
+  echo "$(date -j -f '%Y-%m-%d %H:%M' '2026-11-16 08:00' +%s),2026-11-16,08:00,sensor_start" > "$BASE/log/events.csv"; sed -i '' '1i\
+epoch,date,time,event
+' "$BASE/log/events.csv"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<h3>Best day: 2026-11-14 " "the day entirely in range is the best"
+  assert_contains "$html" "<h3>Hardest day: 2026-11-15 " "the day entirely above range is the hardest"
+  local best hard; best=$(sed -n '/<h3>Best day/,/<\/svg>/p' <<<"$html"); hard=$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")
+  assert_contains "$best" '<circle cx=' "the chart has points"
+  assert_eq "$(grep -c 'r="7"' <<<"$best")" "1" "the best day shows its note"
+  assert_contains "$best" "12:30 lunch" "and lists it under the chart"
+  assert_eq "$(grep -c 'r="7"' <<<"$hard")" "0" "the hardest day has no note"
+  assert_not_contains "$hard" 'fill="#e5322d"' "no reading of it is below the range"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_LOW=125 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<h3>Hardest day: 2026-11-16 " "with a higher low threshold the day of 120 mg/dL is the hardest (all below)"
+  assert_contains "$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")" 'fill="#e5322d"' "and its readings below the range are red dots"
+  assert_contains "$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")" "new sensor" "with the new sensor marked"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_UNIT=mmol -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" ">mmol/L</text>" "the charts are labelled in mmol/L"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Najtrudniejszy dzień: 2026-11-15" "Polish"
+}
+
+test_a_single_day_is_only_the_best_day() {
+  have_python || { skip "best day (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" 2026-11-14 100
+  local now html; now=$(date -j -f '%Y-%m-%d %H:%M' '2026-11-15 00:30' +%s)
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "<h3>Best day: 2026-11-14 " "the one day is the best"
+  assert_not_contains "$html" "Hardest day" "and not also the hardest"
+}
+
+test_meal_curves() {
+  have_python || { skip "meal curves (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_pattern.py" "$BASE/log" flat 5
+  local now html i; now=$(date +%s)
+  { echo "epoch,date,time,note"; for i in 1 2 3; do local ep=$((now - i * 86400 + 20)); echo "$ep,$(date -r $ep '+%Y-%m-%d,%H:%M'),Curry $i"; done; } > "$BASE/log/notes.csv"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=curry -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "Change after a meal (mg/dL), by minutes from the note" "three meals: the chart is there"
+  assert_contains "$html" "<title>curry (3): " "a curve for the meal word"
+  assert_contains "$html" "<title>All meals (3): " "and one for all meals"
+  assert_contains "$html" "stroke-width=\"3\"" "the all-meals curve is the thick one"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=curry GLUCOSE_UNIT=mmol -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "Change after a meal (mmol/L), by minutes from the note" "in mmol/L the chart says so"
+  { echo "epoch,date,time,note"; for i in 1 2; do local ep=$((now - i * 86400 + 20)); echo "$ep,$(date -r $ep '+%Y-%m-%d,%H:%M'),Curry $i"; done; } > "$BASE/log/notes.csv"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=curry -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_not_contains "$html" "Change after a meal" "two meals: no chart"
+  { echo "epoch,date,time,note"; for i in 1 2 3; do local ep=$((now - i * 86400 + 20)); echo "$ep,$(date -r $ep '+%Y-%m-%d,%H:%M'),Curry $i"; done; } > "$BASE/log/notes.csv"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=curry LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")" "Zmiana po posiłku (mg/dL)" "Polish"
 }
 
 run_tests

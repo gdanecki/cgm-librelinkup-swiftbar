@@ -47,7 +47,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.13.0)
+  About / documentation (v1.14.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -117,7 +117,8 @@ they are passed to SwiftBar's `shell=` without quoting. Texts are in `i18n/*.lan
 
 *Reports → Last 7 / 14 / 30 days* builds a self-contained HTML page from the CSV log and opens it in the default
 browser (`~/.cgm-librelinkup-swiftbar/report/report-7d.html`, mode `600`, overwritten each time). Nothing is sent
-anywhere; it is computed locally in a fraction of a second. It contains:
+anywhere; it is computed locally in a fraction of a second. A complete sample made from synthetic data is in
+[examples/report-14d.pdf](examples/report-14d.pdf) (and the page itself: [examples/report-14d.html](examples/report-14d.html)). It contains:
 
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
 - **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
@@ -127,6 +128,11 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **Time in narrow range** (80-140 mg/dL by default; `NARROW_LOW` / `NARROW_HIGH`), as a card and in the comparison.
 - **Night and day**: readings, mean, CV, time in range, below and above for the night (00:00-06:00 by default; `NIGHT_START` / `NIGHT_END` change it, and it may span midnight) and the rest of the day
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
+![The heat map, the time in ranges by hour and the best and the hardest day](images/report-charts.png)
+
+- **Heat map**: every hour of every day as a coloured cell (average glucose of that hour; hover for the value and the number of readings), so a
+  steady hour shows as a column of one colour and an unsteady day as a row that changes colour; for periods over 31 days it is weekday × hour instead.
+  Below it, the **time in ranges by hour of the day** as stacked bars.
 - **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
   by local date.
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line with the 25-75%
@@ -136,6 +142,8 @@ anywhere; it is computed locally in a fraction of a second. It contains:
   GMI, CV, time in range / below / above, number and total minutes of low episodes, each with the change. It appears when
   the previous period has data; with less than 70% coverage there, a note says the comparison is rough.
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
+- **Best and hardest day**: a 24-hour chart of the day with the most and the day with the least time in range (days with readings in at least 12
+  hours), with your notes (numbered under the chart), new sensors and the readings below the range marked.
 - **Low episodes** (the last 25): start, minutes and lowest value.
 - **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day.
 - **Notes** you added (the last 100 of the period), each with the reading nearest to it (within 10 minutes) and the highest and
@@ -143,7 +151,9 @@ anywhere; it is computed locally in a fraction of a second. It contains:
 - **After meals**, when at least three notes of the period contain a meal word (`MEAL_WORDS`: *meal, lunch, dinner, breakfast, supper,
   snack* by default, case ignored, outside ASCII only as far as the system locale knows case): the average glucose at the
   meal, the highest value in the next two hours, the rise to it, the minutes until it and the value two hours after. It averages your
-  own notes against the readings around them, which shows how a typical meal goes; it is not advice.
+  own notes against the readings around them, which shows how a typical meal goes; it is not advice. A chart shows the **change after a meal**: the
+  mean change from the glucose at the meal every 15 minutes from 30 minutes before to 3 hours after, one line for each meal word with at least two meals and
+  a thick black one for all meals (hover a line for its numbers).
 - **Fastest rise and fall** over about 15 minutes.
 - **Analysis and gentle suggestions** at the bottom: plain observations made by fixed rules from the numbers above, each with a general, non-binding
   idea for a steadier (more linear) curve. It covers variability (CV against the 36% consensus target), time in range, below and above range,
