@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.18.0</xbar.version>
+# <xbar.version>v1.19.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.18.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.19.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -534,7 +534,7 @@ T_REP_HQ_BELOW="below"
 T_REP_HQ_IN="in range"
 T_REP_HQ_ABOVE="above"
 T_REP_BESTWORST="Best and hardest day"
-T_REP_BESTWORST_NOTE="The day with the most and the day with the least time in range (days with readings in at least 12 hours). Dashed grey lines are your notes (numbered below the chart), an orange one is a new sensor, red dots are readings below the range."
+T_REP_BESTWORST_NOTE="The day with the most and the day with the least time in range (days with readings in at least 12 hours). Dashed grey lines are your notes (numbered below the chart) and an orange one is a new sensor. The curve takes the colour of the glucose: green in range, amber above it, red below it, melting into each other around the limits."
 T_REP_BEST_DAY="Best day: {d}"
 T_REP_HARD_DAY="Hardest day: {d}"
 T_REP_DAY_STATS="in range {t}%, below {b}%, mean {m} {u}"
@@ -1155,6 +1155,23 @@ backfill_log() {
 # locally by one sort + one awk; the HTML is written to $BASE/report/ (mode 600) and nothing is sent anywhere.
 html_esc() { local t=$1; t=${t//&/&amp;}; t=${t//</&lt;}; t=${t//>/&gt;}; printf '%s' "$t"; }
 
+# SMOOTH_AWK: awk code shared by the report's charts, put in front of their programs.
+SMOOTH_AWK='
+# smoothpath(n, first): the curve through the n points (Mx[i], My[i]) as SVG path data: a monotone cubic (Fritsch-Carlson), so the line is
+# smooth but never swings above a peak or below a trough of the data. first: "M" starts a new path, "L" continues one (for the band outlines).
+function smoothpath(n, first,   i, d1, d2, h, s) {
+  for (i = 1; i < n; i++) { dx[i] = Mx[i + 1] - Mx[i]; dy[i] = (My[i + 1] - My[i]) / (dx[i] == 0 ? 1 : dx[i]) }
+  for (i = 2; i < n; i++) mk[i] = (dy[i - 1] * dy[i] <= 0) ? 0 : 2 * dy[i - 1] * dy[i] / (dy[i - 1] + dy[i])
+  mk[1] = dy[1]; mk[n] = dy[n - 1]
+  s = sprintf("%s%.1f,%.1f", first, Mx[1], My[1])
+  for (i = 1; i < n; i++) {
+    h = dx[i] / 3
+    s = s sprintf(" C%.1f,%.1f %.1f,%.1f %.1f,%.1f", Mx[i] + h, My[i] + mk[i] * h, Mx[i + 1] - h, My[i + 1] - mk[i + 1] * h, Mx[i + 1], My[i + 1])
+  }
+  return s
+}
+'
+
 # The awk program of the report. Input: log lines sorted by date and time. Output records, one per line:
 #   S|n|mean|sd|cv|min|max|%<54|%low|%in|%high|%>250|gmi|coverage|mean-of-hourly-means
 #   H|hour|n|p5|p25|p50|p75|p95      (per hour of the day with at least 3 readings)
@@ -1195,19 +1212,6 @@ function heatcolor(v) {
   if (v < lo + r3) return hcol[3]; if (v < lo + 2 * r3) return hcol[4]; if (v <= hi) return hcol[5]
   if (v <= 250) return hcol[6]
   return hcol[7]
-}
-# smoothpath(n, first): the curve through the n points (Mx[i], My[i]) as SVG path data: a monotone cubic (Fritsch-Carlson), so the line is
-# smooth but never swings above a peak or below a trough of the data. first: "M" starts a new path, "L" continues one (for the band outlines).
-function smoothpath(n, first,   i, d1, d2, h, s) {
-  for (i = 1; i < n; i++) { dx[i] = Mx[i + 1] - Mx[i]; dy[i] = (My[i + 1] - My[i]) / (dx[i] == 0 ? 1 : dx[i]) }
-  for (i = 2; i < n; i++) mk[i] = (dy[i - 1] * dy[i] <= 0) ? 0 : 2 * dy[i - 1] * dy[i] / (dy[i - 1] + dy[i])
-  mk[1] = dy[1]; mk[n] = dy[n - 1]
-  s = sprintf("%s%.1f,%.1f", first, Mx[1], My[1])
-  for (i = 1; i < n; i++) {
-    h = dx[i] / 3
-    s = s sprintf(" C%.1f,%.1f %.1f,%.1f %.1f,%.1f", Mx[i] + h, My[i] + mk[i] * h, Mx[i + 1] - h, My[i + 1] - mk[i + 1] * h, Mx[i + 1], My[i + 1])
-  }
-  return s
 }
 function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
 $1 == "date" { next }
@@ -1311,7 +1315,7 @@ END {
     for (k in phc) { ptot += phs[k] / phc[k]; pnh++ }
     pgm = ptot / pnh; pcov = 100 * pnh / phrs; if (pcov > 100) pcov = 100
     pgri = (3 * pg1 + 2.4 * pg2 + 1.6 * pg5 + 0.8 * pg4) * 100 / pn; if (pgri > 100) pgri = 100
-    printf "P|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d|%d|%.1f\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
+    printf "P|%d|%.9f|%.9f|%d|%d|%d|%d|%d|%d|%.1f|%d|%d|%d|%d|%.1f\n", pn, pmean, psd, (pmean > 0 ? 100 * psd / pmean + 0.5 : 0), \
            pvl * 100 / pn + 0.5, plw * 100 / pn + 0.5, pir * 100 / pn + 0.5, phg * 100 / pn + 0.5, pvh * 100 / pn + 0.5, \
            3.31 + 0.02392 * pgm, pcov + 0.5, pepn + 0, pepm + 0, pnar * 100 / pn + 0.5, pgri
   }
@@ -1321,7 +1325,7 @@ END {
   for (k in hc) { tot += hs[k] / hc[k]; nh++ }
   gm = tot / nh; cov = 100 * nh / hrs; if (cov > 100) cov = 100
   gri = (3 * g1 + 2.4 * g2 + 1.6 * g5 + 0.8 * g4) * 100 / n; if (gri > 100) gri = 100
-  printf "S|%d|%.3f|%.3f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
+  printf "S|%d|%.9f|%.9f|%d|%d|%d|%d|%d|%d|%d|%d|%.1f|%d|%.1f|%d|%.1f\n", n, mean, sd, (mean > 0 ? 100 * sd / mean + 0.5 : 0), min, max, \
          vl * 100 / n + 0.5, lw * 100 / n + 0.5, ir * 100 / n + 0.5, hg * 100 / n + 0.5, vh * 100 / n + 0.5, \
          3.31 + 0.02392 * gm, cov + 0.5, gm, nar * 100 / n + 0.5, gri
   for (hh = 0; hh < 24; hh++) if (hn[hh] >= 3) {
@@ -1329,7 +1333,7 @@ END {
     printf "H|%d|%d|%d|%d|%d|%d|%d\n", hh, hn[hh], P5[hh], P25[hh], P50[hh], P75[hh], P95[hh]
   }
   for (i = 1; i <= nd; i++) { k = dord[i]
-    printf "D|%s|%d|%.3f|%d|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5, dhrs[k] }
+    printf "D|%s|%d|%.9f|%d|%d|%d|%d|%d\n", k, dcnt[k], dsum[k] / dcnt[k], dmin[k], dmax[k], dir[k] * 100 / dcnt[k] + 0.5, dlow[k] * 100 / dcnt[k] + 0.5, dhrs[k] }
   for (i = 1; i <= epn; i++) printf "E|%s|%d|%d|%s|%s\n", epwhen[i], epm[i], eplo[i], epf[i], epse[i] + 0
   # time in ranges against the consensus targets (fixed limits 54 / 70 / 180 / 250), how fast the glucose changes, the excursions
   printf "TG|%.1f|%.1f|%.1f|%.1f|%.1f\n", 100 - (g1 + g2 + g4 + g5) * 100 / n, (g1 + g2) * 100 / n, g1 * 100 / n, (g4 + g5) * 100 / n, g5 * 100 / n
@@ -1353,14 +1357,14 @@ END {
     }
     mdsum = 0; mdn = 0
     for (i = 1; i <= nmq; i++) if (mqc[mql[i] - 96] > 0) { dd = qm[i] - mqs[mql[i] - 96] / mqc[mql[i] - 96]; mdsum += (dd < 0 ? -dd : dd); mdn++ }
-    printf "V|%.3f|%d|%.3f|%d\n", (nex > 0 ? exsum / nex : -1), nex, (mdn > 0 ? mdsum / mdn : -1), mdn
+    printf "V|%.9f|%d|%.9f|%d\n", (nex > 0 ? exsum / nex : -1), nex, (mdn > 0 ? mdsum / mdn : -1), mdn
   }
   for (i = 1; i <= nsn; i++) if (szn[i] > 0) {
     sm = szs[i] / szn[i]; sv = szq[i] / szn[i] - sm * sm; if (sv < 0) sv = 0; sdd = sqrt(sv)
-    printf "Z|%d|%d|%d|%.3f|%d|%d|%d|%d|%s\n", i, sen[i], szn[i], sm, (sm > 0 ? 100 * sdd / sm + 0.5 : 0), szi[i] * 100 / szn[i] + 0.5, szl[i] * 100 / szn[i] + 0.5, szfn[i] + 0, (szfn[i] > 0 ? sprintf("%.3f", szfs[i] / szfn[i]) : "")
+    printf "Z|%d|%d|%d|%.9f|%d|%d|%d|%d|%s\n", i, sen[i], szn[i], sm, (sm > 0 ? 100 * sdd / sm + 0.5 : 0), szi[i] * 100 / szn[i] + 0.5, szl[i] * 100 / szn[i] + 0.5, szfn[i] + 0, (szfn[i] > 0 ? sprintf("%.9f", szfs[i] / szfn[i]) : "")
   }
   for (i = 1; i <= nwk; i++) { w = wkl[i]; wm = wksum[w] / wkn[w]; wv = wksq[w] / wkn[w] - wm * wm; if (wv < 0) wv = 0
-    printf "K|%s|%d|%d|%.3f|%d|%d|%d|%d\n", wkfirst[w], wkd[w], wkn[w], wm, wkin[w] * 100 / wkn[w] + 0.5, wklo[w] * 100 / wkn[w] + 0.5, wkhi[w] * 100 / wkn[w] + 0.5, (wm > 0 ? 100 * sqrt(wv) / wm + 0.5 : 0) }
+    printf "K|%s|%d|%d|%.9f|%d|%d|%d|%d\n", wkfirst[w], wkd[w], wkn[w], wm, wkin[w] * 100 / wkn[w] + 0.5, wklo[w] * 100 / wkn[w] + 0.5, wkhi[w] * 100 / wkn[w] + 0.5, (wm > 0 ? 100 * sqrt(wv) / wm + 0.5 : 0) }
   printf "YS|%d|%d\n", gapn + 0, gaptot + 0
   for (t5 = 1; t5 <= 5 && t5 <= gapn; t5++) {                              # the five longest gaps
     bi = 0; for (i = 1; i <= gapn; i++) if (!(i in gused) && (bi == 0 || glen[i] > glen[bi])) bi = i
@@ -1368,7 +1372,7 @@ END {
   }
   for (pt = 1; pt <= 4; pt++) if (xn[pt] > 0) {
     xm = xs[pt] / xn[pt]; xv = xq[pt] / xn[pt] - xm * xm; if (xv < 0) xv = 0; xd = sqrt(xv)
-    printf "N|%d|%d|%.3f|%.3f|%d|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
+    printf "N|%d|%d|%.9f|%.9f|%d|%d|%d|%d|%d\n", pt, xn[pt], xm, xd, (xm > 0 ? 100 * xd / xm + 0.5 : 0), \
            xi[pt] * 100 / xn[pt] + 0.5, xl[pt] * 100 / xn[pt] + 0.5, xh[pt] * 100 / xn[pt] + 0.5, xr[pt] * 100 / xn[pt] + 0.5
   }
   for (i = 1; i <= nn; i++) {
@@ -1381,15 +1385,30 @@ END {
   nrow = (days <= 31 ? nd : 7)
   printf "HM|%d\n", htop + nrow * hch + 34
   for (hh = 0; hh <= 21; hh += 3) printf "HM|<text x=\"%.1f\" y=\"11\" font-size=\"10\" fill=\"#666\">%02d</text>\n", hl + hh * hcw, hh
+  # The cells are drawn without gaps and blurred a little, so every hour melts into its neighbours (a gradient between the colours); the cells at
+  # the edges are drawn a few pixels beyond the grid and everything is clipped to it, so the blur does not fade the outer edges. The numbers of
+  # every hour are in tooltips of transparent cells drawn on top.
+  hpad = 12
+  printf "HM|<defs><clipPath id=\"hmclip\"><rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"/></clipPath><filter id=\"hmsoft\" filterUnits=\"userSpaceOnUse\" x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"><feGaussianBlur stdDeviation=\"%.1f %.1f\"/></filter></defs>\n", hl, htop, 24 * hcw, nrow * hch, hl - hpad - 6, htop - hpad - 6, 24 * hcw + 2 * hpad + 12, nrow * hch + 2 * hpad + 12, hcw * 0.22, hch * 0.25
+  printf "HM|<g clip-path=\"url(#hmclip)\"><g filter=\"url(#hmsoft)\">\n"
+  for (r = 1; r <= nrow; r++) {
+    if (days <= 31) rk = dord[r]; else rk = (r % 7)                    # Monday .. Sunday = weekday 1 .. 6, 0
+    for (hh = 0; hh < 24; hh++) {
+      if (days <= 31) { c = mhc[rk, hh]; s = mhs[rk, hh] } else { c = wkc[rk, hh]; s = wks[rk, hh] }
+      x0 = hl + hh * hcw - (hh == 0 ? hpad : 0); w0 = hcw + (hh == 0 ? hpad : 0) + (hh == 23 ? hpad : 0)
+      y0 = htop + (r - 1) * hch - (r == 1 ? hpad : 0); h0 = hch + (r == 1 ? hpad : 0) + (r == nrow ? hpad : 0)
+      printf "HM|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"%s\"/>\n", x0, y0, w0, h0, (c > 0 ? heatcolor(s / c) : "#eee")
+    }
+  }
+  printf "HM|</g></g>\n"
   for (r = 1; r <= nrow; r++) {
     if (days <= 31) { rk = dord[r]; lab = substr(rk, 9, 2) "-" substr(rk, 6, 2) }
-    else { rd = (r % 7); rk = rd; lab = wdn[r] }                       # Monday .. Sunday = weekday 1 .. 6, 0
+    else { rk = (r % 7); lab = wdn[r] }
     printf "HM|<text x=\"%d\" y=\"%.1f\" font-size=\"10\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", hl - 4, htop + (r - 1) * hch + 11, lab
     for (hh = 0; hh < 24; hh++) {
       if (days <= 31) { c = mhc[rk, hh]; s = mhs[rk, hh]; tl = rk " " sprintf("%02d", hh) ":00" }
       else { c = wkc[rk, hh]; s = wks[rk, hh]; tl = lab " " sprintf("%02d", hh) ":00" }
-      if (c > 0) printf "HM|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"%s\"><title>%s: %s %s, %d</title></rect>\n", hl + hh * hcw, htop + (r - 1) * hch, hcw - 1, hch - 1, heatcolor(s / c), tl, fv(s / c), unit, c
-      else printf "HM|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#eee\"/>\n", hl + hh * hcw, htop + (r - 1) * hch, hcw - 1, hch - 1
+      if (c > 0) printf "HM|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#000\" fill-opacity=\"0\"><title>%s: %s %s, %d</title></rect>\n", hl + hh * hcw, htop + (r - 1) * hch, hcw, hch, tl, fv(s / c), unit, c
     }
   }
   lx = hl; ly = htop + nrow * hch + 8
@@ -1513,9 +1532,14 @@ DAY_AWK='
 function fv(v) { return mmol ? sprintf("%.1f", v / 18.0182) : sprintf("%d", v + 0.5) }
 function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (300 - v) / 260 }
 function xm(m) { return left + pw * m / 1440 }
-function flush(   k) { if (pts != "" && np > 1) printf "DC|<polyline points=\"%s\" fill=\"none\" stroke=\"#2563b0\" stroke-width=\"1.6\"/>\n", pts
-                       else if (np == 1) printf "DC|<circle cx=\"%s\" cy=\"%s\" r=\"1.6\" fill=\"#2563b0\"/>\n", lastx, lasty
-                       pts = ""; np = 0 }
+function flush(   i) {                       # one run of readings (no gap of more than 30 minutes): the area under it and the curve, both coloured by the glucose
+  if (np > 1) {
+    printf "DC|<path d=\"%s L%.1f,%.1f L%.1f,%.1f Z\" fill=\"url(#%s)\" fill-opacity=\"0.2\"/>\n", smoothpath(np, "M"), Mx[np], yy(40), Mx[1], yy(40), gid
+    printf "DC|<path d=\"%s\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", smoothpath(np, "M"), gid
+  } else if (np == 1) printf "DC|<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.2\" fill=\"url(#%s)\"/>\n", Mx[1], My[1], gid
+  np = 0 }
+# gradstop(v, colour): a stop of the colour gradient at the glucose value v (the gradient runs from 300 mg/dL at the top to 40 at the bottom)
+function gradstop(v, col) { return sprintf("<stop offset=\"%.4f\" stop-color=\"%s\"/>", (300 - v) / 260, col) }
 BEGIN { W = 720; H = 256; left = 46; top = 24; pw = W - left - 12; ph = H - top - 30; FS = "," }
 $1 == d { split($2, T, ":"); m = T[1] * 60 + T[2]; v = $3 + 0; if (v <= 0) next
   b = int(m / 5); bs[b] += v; bc[b]++ }
@@ -1527,15 +1551,20 @@ END {
     printf "DC|<text x=\"%d\" y=\"%.1f\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", left - 5, yy(g) + 4, fv(g)
   }
   for (hh = 0; hh <= 24; hh += 3) printf "DC|<text x=\"%.1f\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\" fill=\"#666\">%02d:00</text>\n", xm(hh * 60), H - 10, hh
-  lastb = -99
+  # The colour of the curve follows the glucose: very high, high, in range, low and very low, melting into each other around the limits (a gradient
+  # in the coordinates of the chart, so the line changes colour at the right height whatever the shape of the curve).
+  tz = 6                                        # half the width, in mg/dL, of the blend around a limit
+  printf "DC|<defs><linearGradient id=\"%s\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"%.1f\" x2=\"0\" y2=\"%.1f\">", gid, yy(300), yy(40)
+  printf "%s%s%s%s", gradstop(300, "#c76a00"), gradstop(250 + tz, "#c76a00"), gradstop(250 - tz, "#f0a020"), gradstop(hi + tz, "#f0a020")
+  printf "%s%s%s%s", gradstop(hi - tz, "#2e9b4a"), gradstop(lo + tz, "#2e9b4a"), gradstop(lo - tz, "#e5322d"), gradstop(54 + tz, "#e5322d")
+  printf "%s%s</linearGradient></defs>\n", gradstop(54 - tz, "#a0151b"), gradstop(40, "#a0151b")
+  lastb = -99; np = 0
   for (b = 0; b < 288; b++) if (bc[b] > 0) {
-    v = bs[b] / bc[b]; x = xm(b * 5 + 2.5); y = yy(v)
+    v = bs[b] / bc[b]
     if (b - lastb > 6) flush()
-    pts = pts sprintf("%.1f,%.1f ", x, y); np++; lastx = sprintf("%.1f", x); lasty = sprintf("%.1f", y); lastb = b
-    if (v < lo) low[++nl] = sprintf("%.1f,%.1f", x, y)
+    np++; Mx[np] = xm(b * 5 + 2.5); My[np] = yy(v); lastb = b
   }
   flush()
-  for (i = 1; i <= nl; i++) { split(low[i], xy, ","); printf "DC|<circle cx=\"%s\" cy=\"%s\" r=\"2.2\" fill=\"#e5322d\"/>\n", xy[1], xy[2] }
   nmk = split(ENVIRON["CGM_DAYMARK"], mk, "\n")
   for (i = 1; i <= nmk; i++) if (mk[i] != "") {
     kind = substr(mk[i], 1, 1)
@@ -1549,9 +1578,9 @@ END {
   }
 }'
 
-# render_day_chart DATE: the chart of one day (the log file of that date, its notes and the sensor starts) and the numbered notes.
+# render_day_chart DATE ID: the chart of one day (the log file of that date, its notes and the sensor starts) and the numbered notes.
 render_day_chart() {
-  local date=$1 f marks="" i=0 nd nt nx list="" ln
+  local date=$1 gid=$2 f marks="" i=0 nd nt nx list="" ln
   f="$LOG_DIR/${date:8:2}-${date:5:2}-${date:0:4}.log"
   [ -r "$f" ] || return 0
   while IFS=, read -r _ nd nt nx; do
@@ -1563,7 +1592,7 @@ render_day_chart() {
   fi
   echo "<svg viewBox=\"0 0 720 256\" xmlns=\"http://www.w3.org/2000/svg\">"
   CGM_DAYMARK="$marks" LC_ALL=C awk -v d="$date" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" \
-    -v sensor="$(html_esc "$T_REP_SENSOR_START")" "$DAY_AWK" "$f" 2>/dev/null | sed 's/^DC|//'
+    -v sensor="$(html_esc "$T_REP_SENSOR_START")" -v gid="$gid" "$SMOOTH_AWK"$'\n'"$DAY_AWK" "$f" 2>/dev/null | sed 's/^DC|//'
   echo "<text x=\"41\" y=\"16\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">$UNIT_TXT</text></svg>"
   [ -n "$list" ] && echo "<p class=\"muted\">${list%; }</p>"
   return 0
@@ -1784,6 +1813,7 @@ svg [fill="#f0a020"],[style*="background:#f0a020"]{fill:var(--high);background:v
 svg [fill="#c76a00"],[style*="background:#c76a00"]{fill:var(--vhigh);background:var(--vhigh)!important}
 svg [stroke="#c76a00"]{stroke:var(--vhigh)}
 svg [fill="#8fd19e"]{fill:var(--heat3)}svg [fill="#4fb76a"]{fill:var(--heat4)}
+svg [stop-color="#a0151b"]{stop-color:var(--vlow)}svg [stop-color="#e5322d"]{stop-color:var(--low)}svg [stop-color="#2e9b4a"]{stop-color:var(--in)}svg [stop-color="#f0a020"]{stop-color:var(--high)}svg [stop-color="#c76a00"]{stop-color:var(--vhigh)}
 [style*="background:#3b6fb6"]{background:var(--rff)!important}[style*="background:#9db9e0"]{background:var(--rf)!important}[style*="background:#cfcfcf"]{background:var(--rs)!important}
 [style*="background:#f2c28b"]{background:var(--rr)!important}[style*="background:#d9822b"]{background:var(--rrf)!important}
 svg [stroke="#0b6fa4"]{stroke:var(--m1)}svg [stroke="#8e44ad"]{stroke:var(--m4)}svg [stroke="#16a085"]{stroke:var(--m5)}svg [stroke="#d35400"]{stroke:var(--m6)}
@@ -1884,7 +1914,7 @@ generate_report() {
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
           -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
-          "$REPORT_AWK" 2>/dev/null)
+          "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
   # --- parse the summary and the rates records
@@ -2068,10 +2098,10 @@ generate_report() {
         fmt_into bmt "$bm"; fmt_into wmt "$wm"
         echo "<h2>$(html_esc "$T_REP_BESTWORST")</h2><p class=\"muted\">$(html_esc "$T_REP_BESTWORST_NOTE")</p>"
         echo "<h3>$(html_esc "$(tr_ "$T_REP_BEST_DAY" "d=$bd")") <small>&middot; $(html_esc "$(tr_ "$T_REP_DAY_STATS" "t=$bv" "b=$bb" "m=$bmt" "u=$u")")</small></h3>"
-        render_day_chart "$bd"
+        render_day_chart "$bd" dcbest
         if [ "$wd" != "$bd" ]; then
           echo "<h3>$(html_esc "$(tr_ "$T_REP_HARD_DAY" "d=$wd")") <small>&middot; $(html_esc "$(tr_ "$T_REP_DAY_STATS" "t=$wv" "b=$wb" "m=$wmt" "u=$u")")</small></h3>"
-          render_day_chart "$wd"
+          render_day_chart "$wd" dchard
         fi
       fi
       echo "<h2>$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")</h2>"

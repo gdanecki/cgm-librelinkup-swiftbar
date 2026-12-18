@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.18.0)
+  About / documentation (v1.19.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -135,7 +135,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Time in narrow range** (80-140 mg/dL by default; `NARROW_LOW` / `NARROW_HIGH`), as a card and in the comparison.
 - **Night and day**: readings, mean, CV, time in range, below and above for the night (00:00-06:00 by default; `NIGHT_START` / `NIGHT_END` change it, and it may span midnight) and the rest of the day
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
-- **Heat map**: every hour of every day as a coloured cell (average glucose of that hour; hover for the value and the number of readings), so a
+- **Heat map**: every hour of every day as a coloured cell (average glucose of that hour, the cells melting into each other with a soft gradient; hover for the value and the number of readings), so a
   steady hour shows as a column of one colour and an unsteady day as a row that changes colour; for periods over 31 days it is weekday × hour instead.
   Below it, the **time in ranges by hour of the day** as a smooth stacked area (the colours melt into each other along the day; hover over an hour for its shares).
 - **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
@@ -149,7 +149,8 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   the previous period has data; with less than 70% coverage there, a note says the comparison is rough.
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Best and hardest day**: a 24-hour chart of the day with the most and the day with the least time in range (days with readings in at least 12
-  hours), with your notes (numbered under the chart), new sensors and the readings below the range marked.
+  hours): a smooth curve whose colour follows the glucose (green in range, amber above, red below, melting into each other around the limits) over a
+  softly tinted area, with your notes (numbered under the chart) and new sensors marked.
 - **Low episodes** (the last 25): start, minutes, lowest value, the change in the 30 minutes before (a fall is a minus) and your notes from the three hours
   before, with how many started at night (`NIGHT_START` to `NIGHT_END`) and how many by day.
 - **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day. When two or more sensors

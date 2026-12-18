@@ -265,7 +265,7 @@ def marks_on(date):
         if r["date"] == date and e0 <= int(r["epoch"]) <= NEND: n += 1
     return n
 svgs = re.findall(r"<h3>(Best|Hardest) day: (\d{4}-\d\d-\d\d).*?(<svg.*?</svg>)", s, flags=re.S)
-okm = all(sv.count('r="7"') == marks_on(d) and "<polyline" in sv for _, d, sv in svgs)
+okm = all(sv.count('r="7"') == marks_on(d) and 'stroke="url(#' in sv for _, d, sv in svgs)
 check("day charts: a line and one marker per note of that day", bool(svgs) and okm, str([(k, d, sv.count('r="7"'), marks_on(d)) for k, d, sv in svgs]))
 
 # --- the change after a meal: mean change from the glucose at the meal, every 15 minutes from -30 to +180

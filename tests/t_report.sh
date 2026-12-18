@@ -504,14 +504,17 @@ epoch,date,time,event
   assert_contains "$html" "<h3>Best day: 2026-11-14 " "the day entirely in range is the best"
   assert_contains "$html" "<h3>Hardest day: 2026-11-15 " "the day entirely above range is the hardest"
   local best hard; best=$(sed -n '/<h3>Best day/,/<\/svg>/p' <<<"$html"); hard=$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")
-  assert_contains "$best" '<circle cx=' "the chart has points"
+  assert_eq "$(grep -c 'stroke="url(#dcbest)"' <<<"$best")" "1" "the best day: one curve, with the colour of the glucose (a gradient)"
+  assert_eq "$(grep -c 'fill="url(#dcbest)" fill-opacity' <<<"$best")" "1" "and a tinted area under it"
+  assert_contains "$best" 'id="dcbest" gradientUnits="userSpaceOnUse"' "the gradient is in the coordinates of the chart"
+  assert_contains "$hard" 'stroke="url(#dchard)"' "the hardest day has its own (the ids must differ)"
+  assert_contains "$best" '<stop offset="0.1692" stop-color="#c76a00"/><stop offset="0.2154" stop-color="#f0a020"/><stop offset="0.4385" stop-color="#f0a020"/><stop offset="0.4846" stop-color="#2e9b4a"/><stop offset="0.8615" stop-color="#2e9b4a"/><stop offset="0.9077" stop-color="#e5322d"/>' "above 250 very high, 180-250 high, in range, below 70 low: the colours melt into each other around the limits"
   assert_eq "$(grep -c 'r="7"' <<<"$best")" "1" "the best day shows its note"
   assert_contains "$best" "12:30 lunch" "and lists it under the chart"
   assert_eq "$(grep -c 'r="7"' <<<"$hard")" "0" "the hardest day has no note"
-  assert_not_contains "$hard" 'fill="#e5322d"' "no reading of it is below the range"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_LOW=125 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   assert_contains "$html" "<h3>Hardest day: 2026-11-16 " "with a higher low threshold the day of 120 mg/dL is the hardest (all below)"
-  assert_contains "$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")" 'fill="#e5322d"' "and its readings below the range are red dots"
+  assert_contains "$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")" '<stop offset="0.6500" stop-color="#2e9b4a"/><stop offset="0.6962" stop-color="#e5322d"/>' "and the colour of the curve turns red at the new limit"
   assert_contains "$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")" "new sensor" "with the new sensor marked"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_UNIT=mmol -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   assert_contains "$html" ">mmol/L</text>" "the charts are labelled in mmol/L"
@@ -640,10 +643,10 @@ bad = []
 for f in sorted(glob.glob(sys.argv[1] + "/report-*.html")):
     s = open(f).read()
     css, body = s[s.index("<style>"):s.index("</style>")], s[s.index("</style>"):]
-    found = set(re.findall(r'(fill|stroke)="(#[0-9a-fA-F]{3,6})"', body)) | {("background", c) for c in re.findall(r"background:(#[0-9a-fA-F]{3,6})", body)} \
+    found = set(re.findall(r'(fill|stroke|stop-color)="(#[0-9a-fA-F]{3,6})"', body)) | {("background", c) for c in re.findall(r"background:(#[0-9a-fA-F]{3,6})", body)} \
           | {("color", c) for c in re.findall(r"[^-]color:(#[0-9a-fA-F]{3,6})", body)}
     for kind, c in found:
-        ok = (f'[{kind}="{c}"]' in css) if kind in ("fill", "stroke") else (f"{kind}:{c}" in css)
+        ok = (f'[{kind}="{c}"]' in css) if kind in ("fill", "stroke", "stop-color") else (f"{kind}:{c}" in css)
         if not ok: bad.append((f.rsplit("/", 1)[1], kind, c))
 print("unmapped:", sorted(set(bad)) if bad else "none")
 PY
@@ -719,6 +722,21 @@ test_time_in_ranges_by_hour_is_a_smooth_area() {
   assert_not_contains "$chart" 'fill="#f0a020"' "and there is no high area for a day with no highs"
   assert_eq "$(grep -c '<title>' <<<"$chart")" "24" "the numbers of each of the 24 hours are in tooltips"
   assert_contains "$chart" '<title>03:00: 58% below, 42% in range, 0% above (12)</title>' "03:00: 7 of 12 readings are 55 mg/dL: the shares are those of the hour, not of the curve"
+}
+
+test_heat_map_cells_melt_into_each_other() {
+  have_python || { skip "heat map (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" now html map; now=$(ep_of '2026-11-16 00:30')
+  python3 "$g" "$BASE/log" 2026-11-14 100; python3 "$g" "$BASE/log" 2026-11-15 200
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  map=$(sed -n '/<h2>Heat map: every hour of every day<\/h2>/,/<\/svg>/p' <<<"$html")
+  assert_contains "$map" '<filter id="hmsoft"' "a small blur melts the cells into each other"
+  assert_contains "$map" '<clipPath id="hmclip">' "and the picture is clipped to the grid"
+  assert_eq "$(grep -c 'fill="#8fd19e"' <<<"$map")" "25" "two days: one coloured cell per hour of the first day (mean 100 mg/dL), and the swatch of the legend..."
+  assert_eq "$(grep -c 'fill="#f0a020"' <<<"$map")" "25" "...and of the second (200 mg/dL)"
+  assert_eq "$(grep -c '<title>' <<<"$map")" "48" "every hour has its tooltip (two days of 24 hours)"
+  assert_contains "$map" '<title>2026-11-15 13:00: 200 mg/dL, 12</title>' "with the mean and the number of readings"
+  assert_contains "$map" 'x="50.0" y="' "the cells at the left edge run beyond the grid, so the blur does not fade the edge"
 }
 
 run_tests

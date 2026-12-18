@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-18
+
+### Changed
+- **The best and the hardest day have a gradient too**: the curve is smooth and its colour follows the glucose (green in range, amber above, red below, blending
+  around the limits, with the limits you set), over a softly tinted area; the red dots below the range are gone because the line itself turns red.
+- **The heat map has gradient transitions**: the cells are drawn without gaps and blurred a little, so every hour melts into its neighbours; the tooltips
+  (value and number of readings) stay on transparent cells on top.
+- The means of the report are computed with more digits before they are rounded, so a mean that is almost exactly x.5 is no longer rounded twice (the independent
+  check found one such case, depending on the time of day it ran).
+- Tests: the alert tests no longer wait a fixed time for the background jobs that show the alert windows (which failed now and then on a busy machine) but
+  until the fake programs of the sandbox have finished (`settle` in `tests/lib.sh`).
+
 ## [1.18.0] - 2026-12-18
 
 ### Fixed
@@ -349,7 +361,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.18.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.16.0...v1.17.0

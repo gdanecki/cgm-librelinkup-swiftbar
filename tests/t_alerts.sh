@@ -7,9 +7,9 @@ T0=$(( $(date +%s) - 7200 ))
 at() { local m=$1 v=$2; shift 2; plug NOW_FIX=$((T0 + 60 * m)) MINUTE=$m FK_VAL=$v "$@" >/dev/null; }
 # count alert windows (not notifications) whose title matches
 # (the alert window is shown from a background job, hence the short wait)
-count() { local n; sleep 0.4; n=$(grep -c " alert $1" "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
-total() { local n; sleep 0.4; n=$(grep -c ' alert ' "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
-log()   { sleep 0.4; cat "$SB/alerts.log" 2>/dev/null; }
+count() { local n; settle; n=$(grep -c " alert $1" "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
+total() { local n; settle; n=$(grep -c ' alert ' "$SB/alerts.log" 2>/dev/null || true); echo "${n:-0}"; }
+log()   { settle; cat "$SB/alerts.log" 2>/dev/null; }
 
 test_low_alert_once_then_cooldown() {
   at 0 60; at 1 60; at 5 60
@@ -65,7 +65,7 @@ test_notification_when_the_window_cannot_be_shown() {
 
 test_alert_state_is_dropped_when_nothing_works() {
   at 0 60 FK_OSA=fail_all
-  sleep 0.4
+  settle
   assert_no_file "$C/alert.low" "no delivery at all: the cooldown is not started"
   rm -f "$SB/alerts.log"; at 1 60
   assert_eq "$(count 'Low glucose')" "1" "so the next refresh tries again"
@@ -173,7 +173,7 @@ test_sensor_alert_settings_and_snooze() {
 test_sensor_alert_for_an_expired_sensor_and_a_new_sensor() {
   local D=1440 T; T=$(date +%s)
   plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((14*D + 120)) >/dev/null
-  assert_contains "$(sleep 0.5; cat "$SB/alerts.log")" "The sensor's wear time ended 2 h 0 min ago. Replace it." "an expired sensor"
+  assert_contains "$(settle; cat "$SB/alerts.log")" "The sensor's wear time ended 2 h 0 min ago. Replace it." "an expired sensor"
   plug NOW_FIX=$((T + 60)) FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
   assert_eq "$(alerts)" "2" "a different (newer) sensor that is ending alerts again"
 }
