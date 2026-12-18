@@ -34,9 +34,9 @@ T=$(date +%s)
 mkdir -p "$BASE/log"; printf 'epoch,date,time,event\n%s,%s,sensor_start\n' "$(( T - 15660 * 60 - 14 * 86400 ))" "$(date -r $(( T - 15660 * 60 - 14 * 86400 )) '+%Y-%m-%d,%H:%M')" > "$BASE/log/events.csv"
 plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 FK_VAL=108 FK_TREND=4 NOW_FIX=$((T - 60)) FK_SENSOR_AGE_MIN=15659 >/dev/null
 # GMI is computed by a background job (the first run shows "calculating..."), so run once, wait for it, and take the real run.
-plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 FK_TREND=4 NOW_FIX=$T FK_SENSOR_AGE_MIN=15660 >/dev/null
+plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 FK_TREND=4 NOW_FIX="$T" FK_SENSOR_AGE_MIN=15660 >/dev/null
 wait_for "$C/gmi" 30 || echo "warning: GMI was not computed in time" >&2
-plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 FK_TREND=4 NOW_FIX=$T FK_SENSOR_AGE_MIN=15660 > "$SB/menu.txt"
+plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 GMI_ENABLED=1 FK_VAL=112 FK_TREND=4 NOW_FIX="$T" FK_SENSOR_AGE_MIN=15660 > "$SB/menu.txt"
 python3 "$ROOT/tools/render_menu.py" "$SB/menu.html" "Last 24 h" < "$SB/menu.txt"
 shot "$SB/menu.html" "$OUT/menu.png" 900 320
 
@@ -54,5 +54,4 @@ cp "$BASE/report/report-7d.html" "$EX/report-7d.html"
 plug LOG_ENABLED=1 REPORT_THEME=dark -- --report 7 >/dev/null
 cp "$BASE/report/report-7d.html" "$EX/report-7d-dark.html"; chmod 644 "$EX/report-7d-dark.html" "$EX/report-7d.html"
 shot "$EX/report-7d-dark.html" "$OUT/report-dark.png" 900 1100
-ls -l "$EX" | awk 'NR>1{print $5, $NF}'
-ls -l "$OUT" | awk 'NR>1{print $5, $NF}'
+wc -c "$EX"/* "$OUT"/*.png | sed '$d' | awk '{ n = split($2, p, "/"); print $1, p[n] }'

@@ -16,7 +16,7 @@ test_all_scripts_parse_under_bash_3_2() {
 test_scripts_are_executable() {
   local f
   for f in cgm-librelinkup-swiftbar.1m.sh install.sh tools/sync-en-lang.sh tests/run.sh; do
-    [ -x "$ROOT/$f" ] && ok "$f is executable" || fail "$f is not executable"
+    if [ -x "$ROOT/$f" ]; then ok "$f is executable"; else fail "$f is not executable"; fi
   done
 }
 

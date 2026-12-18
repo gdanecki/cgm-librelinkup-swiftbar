@@ -92,8 +92,8 @@ if (( uninstall )); then
       info "removed the plugin data from $BASE"
       if [ -n "$em" ] && valid_email "$em"; then
         if (( purge )) || ask "Delete the Keychain item for $em?" n; then
-          security delete-generic-password -s "$KEYCHAIN_SERVICE" -a "$em" >/dev/null 2>&1 \
-            && info "removed the Keychain item" || info "no Keychain item found for $em"
+          if security delete-generic-password -s "$KEYCHAIN_SERVICE" -a "$em" >/dev/null 2>&1; then info "removed the Keychain item"
+          else info "no Keychain item found for $em"; fi
         fi
       fi
     else
@@ -160,8 +160,8 @@ if (( offer_password )) && [ -n "$email" ] && valid_email "$email"; then
   if security find-generic-password -s "$KEYCHAIN_SERVICE" -a "$email" >/dev/null 2>&1; then
     info "a Keychain password for $email already exists"
   elif [ -t 0 ] && ask "Store the LibreLinkUp password for $email in the Keychain now?" y; then
-    security add-generic-password -s "$KEYCHAIN_SERVICE" -a "$email" -w \
-      && info "password stored" || warn "could not store the password; do it later (see README)"
+    if security add-generic-password -s "$KEYCHAIN_SERVICE" -a "$email" -w; then info "password stored"
+    else warn "could not store the password; do it later (see README)"; fi
   else
     echo "    Later: security add-generic-password -s $KEYCHAIN_SERVICE -a \"$email\" -w"
   fi

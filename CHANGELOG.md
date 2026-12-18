@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-18
+
+### Fixed
+- **Translation texts and meal words could inject markup into the report.** Several texts went into the charts unescaped (the hour tooltips, the labels of
+  the time-in-ranges bars, the weekday names, the "not available" cells of the comparison, a meal word in the meal chart); a third-party language file is
+  untrusted, so all of them are escaped now. A test puts markup into every text of a language file and checks three reports (14, 30 and 60 days).
+- **The account hash of an old-format token file was recomputed on every refresh** (an extra `shasum` process). The token file is now rewritten once with the
+  hash (only when the token and the user id contain nothing unsafe).
+- **Every `A && B || C` of the plugin, the installer and the tools** (13 places, where `C` could also run when `B` failed) is now a plain `if`; the plugin
+  is clean under ShellCheck down to the style level, and CI checks that.
+- The README, CONTRIBUTING and tests/README no longer say that the test-suite has about 450 checks and takes a minute (about a thousand, two to three).
+
 ## [1.17.1] - 2026-12-18
 
 ### Fixed
@@ -14,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   colour of green *fills* also matched green *lines* and filled them. A test now checks that no rule aimed at a line sets a fill.
 
 ### Changed
+- **"Time in ranges by hour of the day" is a smooth stacked area** instead of 24 separate bars: the boundaries between the ranges are smooth curves through
+  the hourly shares and a small blur softens the transitions between the colours; hovering over an hour still gives its shares.
 - **The documentation shows a whole 7-day report**: `docs/images/report.png` is the full page (it used to be only the top) and the sample page and PDF in
   `docs/examples/` are the same 7-day report (`report-7d.html`, `report-7d-dark.html`, `report-7d.pdf`); the separate picture of the charts is gone because the
   whole page now shows them. All of it is made from synthetic data by `tools/make-docs-images.sh`.
@@ -335,7 +349,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.15.0...v1.16.0

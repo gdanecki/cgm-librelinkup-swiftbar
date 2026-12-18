@@ -684,5 +684,42 @@ PY
   assert_eq "$res" "a stroke rule that sets a fill: none" "no theme rule that targets a stroke sets a fill (it would fill a line drawn with fill=none: a green area under a meal curve)"
 }
 
+test_translations_and_words_cannot_inject_markup_into_the_report() {
+  have_python || { skip "markup (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local now k html page n; now=$(date +%s)
+  { echo "epoch,date,time,event"; echo "$((now - 20 * 86400)),x,x,sensor_start"; echo "$((now - 6 * 86400)),x,x,sensor_start"; } > "$BASE/log/events.csv"
+  # a translation file in which EVERY text is markup (a third-party language file is untrusted)
+  cp "$ROOT/i18n/pl.lang" "$BASE/i18n/pl.lang"
+  for k in $(sed -n 's/^\(T_[A-Z0-9_]*\)=.*/\1/p' "$ROOT/i18n/en.lang"); do printf '%s="<img src=x onerror=alert(1)>"\n' "$k" >> "$BASE/i18n/pl.lang"; done
+  for page in 14 60 30; do
+    plug LOG_ENABLED=1 LANG_CODE=pl NOW_FIX=$now GLUCOSE_UNIT=mmol -- --report $page >/dev/null
+    n=$(grep -c '<img' "$BASE/report/report-${page}d.html")
+    assert_eq "$n" "0" "the ${page} day report has no raw markup from a translation file"
+  done
+  # words of the user's own: a meal word and a note
+  { echo "epoch,date,time,note"; for k in 1 2 3; do echo "$((now - k * 86400 + 20)),x,x,<b>x</b> soup $k <script>y</script>"; done; } > "$BASE/log/notes.csv"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS='<b>x</b>' -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_not_contains "$html" "<b>x</b>" "a meal word with markup is escaped"
+  assert_not_contains "$html" "<script>y" "and so is a note"
+  assert_contains "$html" "&lt;b&gt;x&lt;/b&gt; (3)" "and shows as text in the meal chart"
+}
+
+test_time_in_ranges_by_hour_is_a_smooth_area() {
+  have_python || { skip "hourly chart (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" now html chart; now=$(ep_of '2026-11-15 00:30')
+  python3 "$g" "$BASE/log" 2026-11-14 100 dip
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  chart=$(sed -n '/<h2>Time in ranges by hour of the day<\/h2>/,/<\/svg>/p' <<<"$html")
+  assert_contains "$chart" '<filter id="hqsoft"' "a small blur softens the boundaries between the colours"
+  assert_contains "$chart" '<clipPath id="hqclip">' "and the picture is clipped to the plot"
+  assert_eq "$(grep -c '<path d=' <<<"$chart")" "2" "one area per range that has readings (in range and low; 55 mg/dL is not very low) for the one run of hours"
+  assert_contains "$chart" 'fill="#2e9b4a"/>' "the in-range area is green"
+  assert_contains "$chart" 'fill="#e5322d"/>' "the low one red"
+  assert_not_contains "$chart" 'fill="#f0a020"' "and there is no high area for a day with no highs"
+  assert_eq "$(grep -c '<title>' <<<"$chart")" "24" "the numbers of each of the 24 hours are in tooltips"
+  assert_contains "$chart" '<title>03:00: 58% below, 42% in range, 0% above (12)</title>' "03:00: 7 of 12 readings are 55 mg/dL: the shares are those of the hour, not of the curve"
+}
+
 run_tests
 finish

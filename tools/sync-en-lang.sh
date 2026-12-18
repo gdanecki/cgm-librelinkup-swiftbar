@@ -15,8 +15,9 @@ SRC="$ROOT/i18n/en.lang"
 DELIM="__EN_LANG__"
 
 [ -f "$SCRIPT" ] && [ -f "$SRC" ] || { echo "error: plugin script or i18n/en.lang not found" >&2; exit 2; }
-grep -q "^# BEGIN EMBEDDED en.lang" "$SCRIPT" && grep -q "^# END EMBEDDED en.lang" "$SCRIPT" \
-  || { echo "error: markers not found in the plugin script" >&2; exit 2; }
+if ! grep -q "^# BEGIN EMBEDDED en.lang" "$SCRIPT" || ! grep -q "^# END EMBEDDED en.lang" "$SCRIPT"; then
+  echo "error: markers not found in the plugin script" >&2; exit 2
+fi
 grep -q "^$DELIM\$" "$SRC" && { echo "error: en.lang contains the delimiter line $DELIM" >&2; exit 2; }
 
 tmp=$(mktemp) || exit 2

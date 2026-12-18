@@ -38,7 +38,7 @@ sb_new() {
   cp -R "$ROOT/i18n" "$BASE/i18n"
   cp "$ROOT"/tests/fakes/* "$SB/bin/"; chmod +x "$SB"/bin/*
   sed -e 's#^export PATH=.*#:#' -e 's#^NOW=\$(date +%s)#NOW=${NOW_FIX:-$(date +%s)}#' "$PLUGIN" > "$SB/plugin.sh"
-  grep -q '^NOW=${NOW_FIX:-' "$SB/plugin.sh" && grep -q '^:$' "$SB/plugin.sh" || { echo "sandbox: the plugin patch did not apply" >&2; exit 2; }
+  if ! grep -q '^NOW=${NOW_FIX:-' "$SB/plugin.sh" || ! grep -q '^:$' "$SB/plugin.sh"; then echo "sandbox: the plugin patch did not apply" >&2; exit 2; fi
   chmod +x "$SB/plugin.sh"
   echo "tok.en-1 u" > "$C/token"
 }

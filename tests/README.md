@@ -4,8 +4,8 @@ A black-box test-suite for the plugin, written in plain bash (no frameworks), ru
 exactly like SwiftBar runs the plugin.
 
 ```bash
-tests/run.sh                      # everything, four files at a time (about a minute)
-tests/run.sh -j 1                 # one file at a time (about two minutes; or CGM_TEST_JOBS=N)
+tests/run.sh                      # everything, four files at a time (about two to three minutes)
+tests/run.sh -j 1                 # one file at a time (several times longer; or CGM_TEST_JOBS=N)
 tests/run.sh alerts login         # only tests/t_alerts.sh and tests/t_login.sh
 CGM_TEST_ONLY=snooze tests/run.sh alerts     # only tests whose name contains "snooze"
 CGM_PLUGIN=/path/to/other.sh tests/run.sh    # test another copy of the script (handy for mutation checks)
@@ -44,16 +44,19 @@ Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for
 | `t_stats.sh` | "Last 24 h" and GMI against independently computed numbers |
 | `t_menu.sh` | the sensor line, the image mode, safety of menu actions |
 | `t_report.sh` | the HTML report and the CSV export |
+| `t_doctor.sh` | `--doctor`: a healthy installation and one broken thing at a time |
 | `t_install.sh` | `install.sh`: install, upgrade, symlink mode, uninstall and its safety checks |
 | `t_meta.sh` | repository consistency (see above) |
 
 ## Lint
 
-The scripts are kept clean under [ShellCheck](https://www.shellcheck.net/) at warning level (`.shellcheckrc` sets the dialect and
-source-following; CI installs ShellCheck and fails on any warning or error):
+The plugin, `install.sh` and `tools/` are kept clean under [ShellCheck](https://www.shellcheck.net/) down to the *style* level (a few checks that
+do not apply are switched off in `.shellcheckrc`, each with its reason), the tests at warning level. CI installs ShellCheck and fails on anything it
+reports:
 
 ```bash
-shellcheck -S warning cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh tests/*.sh tests/fakes/*
+shellcheck -S style cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh
+shellcheck -S warning tests/*.sh tests/fakes/*
 ```
 
 Style-level notes are intentionally not enforced (for example `A && B || C` used as a cheap `if`, or single-quoted `awk`

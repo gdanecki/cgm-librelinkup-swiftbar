@@ -117,7 +117,7 @@ Szczegółowa dokumentacja jest po angielsku.
 
 ## Rozwój
 
-`tests/run.sh` uruchamia cały zestaw testów (ok. 450 sprawdzeń, minuta; zwykły bash, nic się nie instaluje, a Twoje prawdziwe
+`tests/run.sh` uruchamia cały zestaw testów (ok. tysiąca sprawdzeń, dwie do trzech minut; zwykły bash, nic się nie instaluje, a Twoje prawdziwe
 ustawienia nie są ruszane). Wtyczka jest uruchamiana jako czarna skrzynka na symulowanym API LibreLinkUp, a raport i statystyki są
 weryfikowane niezależnym obliczeniem w Pythonie. Zobacz [tests/README.md](tests/README.md). GitHub Actions uruchamia testy przy
 każdym pushu. Po edycji `i18n/en.lang` uruchom `tools/sync-en-lang.sh` (angielskie teksty są też wbudowane w skrypt).

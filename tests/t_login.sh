@@ -174,5 +174,29 @@ test_show_error_without_a_record() {
   assert_contains "$(cat "$SB/errdialog.log")" "No failed request is recorded" "a plain message"
 }
 
+test_an_old_format_token_gets_its_account_hash_once() {
+  local want; want=$(printf %s u | /usr/bin/shasum -a 256 | cut -d' ' -f1)
+  echo "tok.en-1 u" > "$C/token"
+  plug >/dev/null
+  assert_eq "$(awk '{print NF}' "$C/token")" "3" "the token file now has three fields"
+  assert_eq "$(awk '{print $3}' "$C/token")" "$want" "the third is the account hash"
+  assert_eq "$(awk '{print $1, $2}' "$C/token")" "tok.en-1 u" "the token and the user id are untouched"
+  assert_eq "$(stat -f %Lp "$C/token")" "600" "and it is still private"
+  assert_eq "$(grep -c . "$SB/shasum.log")" "1" "the hash was computed this once"
+  plug >/dev/null; plug >/dev/null
+  assert_eq "$(grep -c . "$SB/shasum.log")" "1" "and never again on the next refreshes"
+  assert_contains "$(cat "$SB/curl.log")" "k=1 authargv=0" "the requests still carry the token (and not in the arguments)"
+}
+
+test_a_damaged_token_is_not_rewritten() {
+  echo 'tok;en u' > "$C/token"
+  local out; out=$(plug FK_MODE=good 2>&1)
+  assert_not_contains "$(cat "$C/token")" "$(printf %s u | /usr/bin/shasum -a 256 | cut -c1-16)" "a token with unsafe characters is not given a hash"
+  assert_contains "$(cat "$SB/curl.log")" "/llu/auth/login" "it is not used: the plugin signs in again"
+  echo 'tok.en-1 u$(touch x)' > "$C/token"; plug >/dev/null 2>&1
+  assert_eq "$(awk '{print $1}' "$C/token")" "NEWTOKEN.abc-1" "nor is a user id with unsafe characters: the plugin signs in again instead"
+  assert_no_file "$SB/x" "and nothing in it was executed"
+}
+
 run_tests
 finish

@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.17.1)
+  About / documentation (v1.18.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -137,7 +137,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
 - **Heat map**: every hour of every day as a coloured cell (average glucose of that hour; hover for the value and the number of readings), so a
   steady hour shows as a column of one colour and an unsteady day as a row that changes colour; for periods over 31 days it is weekday × hour instead.
-  Below it, the **time in ranges by hour of the day** as stacked bars.
+  Below it, the **time in ranges by hour of the day** as a smooth stacked area (the colours melt into each other along the day; hover over an hour for its shares).
 - **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
   by local date.
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line over a shading that

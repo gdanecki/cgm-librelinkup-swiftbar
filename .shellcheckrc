@@ -1,3 +1,9 @@
 # Used by `shellcheck` run from the repository root and by CI (see .github/workflows/ci.yml, which also passes -S warning).
 shell=bash
 external-sources=true
+
+# Deliberate, for the "style" level that CI also runs on the plugin, install.sh and tools/:
+#   SC1003  a backslash inside single quotes is meant literally (the characters a menu preset must not contain)
+#   SC2016  awk programs are single-quoted on purpose: the $1, $2 inside are awk's, not the shell's
+#   SC2153  ALERT_HYST is a real setting; the check mistakes it for a typo of ALERT_LAST
+disable=SC1003,SC2016,SC2153

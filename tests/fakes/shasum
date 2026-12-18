@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake shasum: logs the call and does the real work, so that tests can tell whether (and how often) a hash was computed.
+echo "shasum $*" >> "$SB/shasum.log"
+exec /usr/bin/shasum "$@"

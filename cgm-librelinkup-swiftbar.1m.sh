@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.17.1</xbar.version>
+# <xbar.version>v1.18.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.17.1"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.18.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -649,7 +649,7 @@ print_note_presets() {
   local presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p cnt=0 IFS=';'
   for p in $presets; do
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
-    [ -n "$p" ] && (( ${#p} <= 30 )) && note_preset_ok "$p" || continue
+    if [ -z "$p" ] || (( ${#p} > 30 )) || ! note_preset_ok "$p"; then continue; fi
     echo "--$(tr_ "$T_TOOL_NOTE_PRESET" "n=$p") | shell=$SELF param1=--note param2=\"$p\" terminal=false"
     (( ++cnt >= 6 )) && break
   done
@@ -781,8 +781,9 @@ log_prepare() {
       "date,time,value_mg_dl,trend") pad="," ;;
     esac
     if [ -n "$pad" ]; then
-      awk -v h="$LOG_HEADER" -v pad="$pad" 'NR == 1 { print h; next } { print $0 pad }' "$1" > "$1.tmp.$$" 2>/dev/null \
-        && mv "$1.tmp.$$" "$1" 2>/dev/null || rm -f "$1.tmp.$$"
+      if awk -v h="$LOG_HEADER" -v pad="$pad" 'NR == 1 { print h; next } { print $0 pad }' "$1" > "$1.tmp.$$" 2>/dev/null; then
+        mv "$1.tmp.$$" "$1" 2>/dev/null || rm -f "$1.tmp.$$"
+      else rm -f "$1.tmp.$$"; fi
     fi
   else
     echo "$LOG_HEADER" > "$1"
@@ -1098,7 +1099,12 @@ login() {
 api_get() {
   local token uid aid safe='^[A-Za-z0-9._~+/=-]+$'
   read -r token uid aid < "$CACHE"
-  [ -n "$aid" ] || aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)   # file in the old format
+  if [ -z "$aid" ]; then                    # a file in the old format (token and user id only): add the account hash once, so that
+    aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)       # the next runs do not start shasum again
+    if [[ $token =~ $safe && $uid =~ ^[A-Za-z0-9-]+$ && $aid =~ ^[0-9a-f]{64}$ ]]; then
+      { printf '%s %s %s\n' "$token" "$uid" "$aid" > "$CACHE.tmp.$$" && mv "$CACHE.tmp.$$" "$CACHE"; } 2>/dev/null || rm -f "$CACHE.tmp.$$"
+    fi
+  fi
   if ! [[ $token =~ $safe && $aid =~ ^[0-9a-f]{64}$ ]]; then HTTP_CODE=401; HTTP_BODY=""; return 1; fi   # damaged file => sign in again
   http -K <(printf 'header = "Authorization: Bearer %s"\nheader = "Account-Id: %s"\n' "$token" "$aid") "$API$1"
 }
@@ -1164,7 +1170,7 @@ REPORT_AWK='
 BEGIN { nn = split(ENVIRON["CGM_NOTES"], nep, "\n"); for (i = 1; i <= nn; i++) nep[i] += 0; ns = 1
   nsn = split(ENVIRON["CGM_SENSORS"], sen, "\n"); for (i = 1; i <= nsn; i++) sen[i] += 0; snp = 0     # sensor start epochs, ascending
   split("#a0151b #e5322d #8fd19e #4fb76a #2e9b4a #f0a020 #c76a00", hcol, " ")
-  nwd = split(wdnames, wdn, ";")                                   # Mon;Tue;... (the rows of the weekday heat map)
+  nwd = split(wdnames, wdn, "|")                                   # Mon|Tue|... (the rows of the weekday heat map)
   hr3 = (hi - lo) / 3
   hlab[1] = "<" fv(54); hlab[2] = "<" fv(lo); hlab[3] = fv(lo) "-" fv(lo + hr3); hlab[4] = fv(lo + hr3) "-" fv(lo + 2 * hr3)
   hlab[5] = fv(lo + 2 * hr3) "-" fv(hi); hlab[6] = ">" fv(hi); hlab[7] = ">" fv(250) }
@@ -1397,16 +1403,41 @@ END {
     printf "HQ|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"#ddd\"/>\n", ql, qt + qh * (100 - g) / 100, 712, qt + qh * (100 - g) / 100
     printf "HQ|<text x=\"%d\" y=\"%.1f\" font-size=\"10\" text-anchor=\"end\" fill=\"#666\">%d%%</text>\n", ql - 4, qt + qh * (100 - g) / 100 + 3, g
   }
-  for (hh = 0; hh < 24; hh++) if (hn[hh] > 0) {
-    ytop = qt; split("#c76a00 #f0a020 #2e9b4a #e5322d #a0151b", qc, " ")
-    for (b = 4; b >= 0; b--) {                                         # very high on top ... very low at the bottom
-      ph0 = qh * hb[hh, b] / hn[hh]
-      if (ph0 > 0) printf "HQ|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"%s\"/>\n", ql + hh * qbw, ytop, qbw - 1, ph0, qc[5 - b]
-      ytop += ph0
+  # The time in ranges by hour as a smooth stacked area: for every run of hours the five boundaries between the ranges are smooth curves through the
+  # hourly shares (the ends of a run repeat its first and last hour), so the colours melt into each other along the day, and a small blur softens the
+  # boundaries between the colours. The boundaries that sit at 0% or at 100% run a few pixels beyond them and are clipped, so the blur does not fade
+  # the bottom and top edges (and a range with no readings in that hour stays a line of no thickness).
+  split("#a0151b #e5322d #2e9b4a #f0a020 #c76a00", qcol, " ")          # bottom to top: very low, low, in range, high, very high
+  printf "HQ|<defs><clipPath id=\"hqclip\"><rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\"/></clipPath><filter id=\"hqsoft\" x=\"-2%%\" y=\"-10%%\" width=\"104%%\" height=\"120%%\"><feGaussianBlur stdDeviation=\"1.3\"/></filter></defs>\n", ql, qt, 712 - ql, qh
+  printf "HQ|<g clip-path=\"url(#hqclip)\"><g filter=\"url(#hqsoft)\">\n"
+  hh = 0
+  while (hh < 24) {
+    if (hn[hh] <= 0) { hh++; continue }
+    s0 = hh; while (hh < 24 && hn[hh] > 0) hh++
+    e0 = hh - 1; nkn = 0
+    for (qk = s0 - 1; qk <= e0 + 1; qk++) {
+      qh2 = (qk < s0 ? s0 : (qk > e0 ? e0 : qk)); nkn++
+      KX[nkn] = (qk < s0 ? ql + s0 * qbw : (qk > e0 ? ql + (e0 + 1) * qbw : ql + qk * qbw + qbw / 2))
+      qcum = 0
+      for (qi = 0; qi <= 5; qi++) {
+        if (qi > 0) qcum += hb[qh2, qi - 1] * 100 / hn[qh2]
+        KC[nkn, qi] = qcum
+        KY[nkn, qi] = qt + qh * (100 - qcum) / 100 + (qcum < 0.001 ? 8 : (qcum > 99.999 ? -8 : 0))
+      }
     }
+    for (qi = 0; qi < 5; qi++) {                                           # one area per range, between two boundaries
+      thick = 0; for (qk = 1; qk <= nkn; qk++) thick += KC[qk, qi + 1] - KC[qk, qi]
+      if (thick < 0.05) continue
+      for (qk = 1; qk <= nkn; qk++) { Mx[qk] = KX[qk]; My[qk] = KY[qk, qi + 1] }
+      pts = smoothpath(nkn, "M")
+      for (qk = 1; qk <= nkn; qk++) { Mx[qk] = KX[nkn + 1 - qk]; My[qk] = KY[nkn + 1 - qk, qi] }
+      printf "HQ|<path d=\"%s %s Z\" fill=\"%s\"/>\n", pts, smoothpath(nkn, "L"), qcol[qi + 1]
+    }
+  }
+  printf "HQ|</g></g>\n"
+  for (hh = 0; hh < 24; hh++) if (hn[hh] > 0)
     printf "HQ|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#000\" fill-opacity=\"0\"><title>%02d:00: %d%% %s, %d%% %s, %d%% %s (%d)</title></rect>\n", ql + hh * qbw, qt, qbw - 1, qh, hh, \
            (hb[hh, 0] + hb[hh, 1]) * 100 / hn[hh] + 0.5, tbelow, hb[hh, 2] * 100 / hn[hh] + 0.5, tin, (hb[hh, 3] + hb[hh, 4]) * 100 / hn[hh] + 0.5, tabove, hn[hh]
-  }
   for (hh = 0; hh <= 21; hh += 3) printf "HQ|<text x=\"%.1f\" y=\"%d\" font-size=\"10\" text-anchor=\"middle\" fill=\"#666\">%02d:00</text>\n", ql + hh * qbw + qbw / 2, qt + qh + 14, hh
   printf "R|%d|%s|%d|%s\n", rise, risew, fall, fallw
   # --- daily-profile chart (SVG), y axis fixed to 40-300 mg/dL
@@ -1837,6 +1868,11 @@ generate_report() {
     while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
   fi
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
+  # The texts that go into the charts through awk are escaped first: a translation file is untrusted, and so is any text that ends up in an
+  # SVG title (the weekday names are joined with "|", which load_lang_text removes from every text, so it cannot occur inside a name).
+  local e_below e_in e_above e_tipm e_tipr e_wd
+  e_below=$(html_esc "$T_REP_HQ_BELOW"); e_in=$(html_esc "$T_REP_HQ_IN"); e_above=$(html_esc "$T_REP_HQ_ABOVE")
+  e_tipm=$(html_esc "$T_REP_TIP_MEDIAN"); e_tipr=$(html_esc "$T_REP_TIP_READINGS"); e_wd=$(html_esc "${T_REP_WD_SHORT//;/|}")
   # notes of the period (notes.csv: epoch,date,time,text), oldest first, at most the last 100; awk gets their epochs
   local nf="$LOG_DIR/notes.csv" nrows="" nepochs="" nend_ep=$NOW; (( P_E > 0 && P_E < NOW )) && nend_ep=$(( P_E - 1 ))
   [ -r "$nf" ] && nrows=$(awk -F, -v t="$P_S" -v n="$nend_ep" \
@@ -1847,7 +1883,7 @@ generate_report() {
   [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" -v tipmedian="$T_REP_TIP_MEDIAN" -v tipreadings="$T_REP_TIP_READINGS" -v wdnames="$T_REP_WD_SHORT" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -1939,7 +1975,7 @@ generate_report() {
         local cepn cepm; cepn=$(grep -c '^E|' <<<"$out"); cepm=$(grep '^E|' <<<"$out" | awk -F'|' '{ s += $3 } END { print s + 0 }')
         local m_p m_c dd
         cmp_row() {   # label previous current change
-          echo "<tr><td>$(html_esc "$1")</td><td>$2</td><td>$3</td><td>$4</td></tr>"
+          echo "<tr><td>$(html_esc "$1")</td><td>$(html_esc "$2")</td><td>$(html_esc "$3")</td><td>$(html_esc "$4")</td></tr>"
         }
         sgn() { local d=$1; if (( d > 0 )); then printf '+%d' "$d"; else printf '%d' "$d"; fi; }   # 0 and negatives as they are
         local cmp_h cmp_p cmp_c pa pb
@@ -2012,7 +2048,7 @@ generate_report() {
       # --- week by week, for a period of three weeks or more
       if (( days >= 21 )) && [ "$(grep -c '^K|' <<<"$out")" -ge 3 ]; then
         echo "<h2>$(html_esc "$T_REP_WEEKS")</h2><svg viewBox=\"0 0 720 170\" xmlns=\"http://www.w3.org/2000/svg\">"
-        grep '^K|' <<<"$out" | LC_ALL=C awk -F'|' -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" "$WEEK_AWK" | sed 's/^WK|//'
+        grep '^K|' <<<"$out" | LC_ALL=C awk -F'|' -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" "$WEEK_AWK" | sed 's/^WK|//'
         echo "</svg><p class=\"muted\">$(html_esc "$T_REP_WEEKS_NOTE")</p>"
       fi
       echo "<h2>$(html_esc "$T_REP_DAYS")</h2><table><tr><th>$(html_esc "$T_REP_COL_DATE")</th><th>$(html_esc "$T_REP_COL_N")</th><th>$(html_esc "$T_REP_COL_MEAN") ($u)</th><th>$(html_esc "$T_REP_COL_RANGE") ($u)</th><th>$(html_esc "$T_REP_COL_TIR")</th><th>$(html_esc "$T_REP_COL_LOW")</th></tr>"
@@ -2090,7 +2126,7 @@ generate_report() {
         while IFS=, read -r _ nd nt nx; do
           ni=$(( ni + 1 )); local nat nhi nlo nht n2h ncur
           IFS='|' read -r _ _ nat nhi nlo nht n2h ncur <<<"$(grep -m1 "^T|$ni|" <<<"$out")"
-          if [ -n "$nat" ] && [ -n "$nhi" ] && is_meal_note "$nx"; then meals="$meals$nat|$nhi|$nht|$n2h|$MEAL_HIT|$ncur"$'\n'; fi
+          if [ -n "$nat" ] && [ -n "$nhi" ] && is_meal_note "$nx"; then meals="$meals$nat|$nhi|$nht|$n2h|$(html_esc "$MEAL_HIT")|$ncur"$'\n'; fi
           [ -n "$nat" ] && fmt_into nat "$nat" || nat="&ndash;"
           [ -n "$nhi" ] && fmt_into nhi "$nhi" || nhi="&ndash;"
           [ -n "$nlo" ] && fmt_into nlo "$nlo" || nlo="&ndash;"
@@ -2115,7 +2151,7 @@ generate_report() {
           local mcurve; mcurve=$(printf '%s' "$meals" | LC_ALL=C awk -F'|' -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" -v allname="$(html_esc "$T_REP_ALLMEALS")" "$MEAL_AWK" 2>/dev/null)
           if [ -n "$mcurve" ]; then
             echo "<h3>$(html_esc "$(tr_ "$T_REP_MEALS_CURVE" "u=$u")")</h3><svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
-            sed 's/^MC|//' <<<"$mcurve"
+            printf '%s\n' "${mcurve//MC|/}"
             echo "</svg><p class=\"muted\">$(html_esc "$T_REP_MEALS_CURVE_NOTE")</p>"
           fi
           echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_MEALS_NOTE" "w=$mw")")</p>"
@@ -2137,7 +2173,8 @@ generate_report() {
       report_analysis
       echo "<p class=\"muted\">$(html_esc "$T_REP_DISCLAIMER")</p></body></html>"
     fi
-  } > "$dest.tmp.$$" 2>/dev/null && mv "$dest.tmp.$$" "$dest" 2>/dev/null || { rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; }
+  } > "$dest.tmp.$$" 2>/dev/null
+  if ! mv "$dest.tmp.$$" "$dest" 2>/dev/null; then rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; fi
   echo "$dest"
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open "$dest" 2>/dev/null
   exit 0
@@ -2169,8 +2206,8 @@ generate_export() {
     { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0
       id = (ep ? "e" ep : "k" key); if (id == lastkey || (ep ? ep < thre : key < thr)) next; lastkey = id
       v = $3 + 0; if (v <= 0) next
-      printf "%s,%s,%d,%s,%s%s\n", $1, $2, v, $4, (ep ? ep : ""), (mmol ? sprintf(",%.1f", v / 18.0182) : "") }' > "$dest.tmp.$$" 2>/dev/null \
-    && mv "$dest.tmp.$$" "$dest" 2>/dev/null || { rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; }
+      printf "%s,%s,%d,%s,%s%s\n", $1, $2, v, $4, (ep ? ep : ""), (mmol ? sprintf(",%.1f", v / 18.0182) : "") }' > "$dest.tmp.$$" 2>/dev/null
+  if ! mv "$dest.tmp.$$" "$dest" 2>/dev/null; then rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; fi
   echo "$dest"
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open -R "$dest" 2>/dev/null
   exit 0
@@ -2183,7 +2220,7 @@ snooze_cmd() {
   case $arg in
     off) rm -f "$SNOOZE_FILE"; exit 0 ;;
     morning) until=$(date -v7H -v0M -v0S +%s 2>/dev/null) || exit 1; (( until > NOW )) || until=$(( until + 86400 )) ;;
-    *) [[ $arg =~ ^[0-9]{1,4}$ ]] && (( 10#$arg >= 1 && 10#$arg <= 1440 )) || { echo "usage: --snooze MINUTES|morning|off" >&2; exit 1; }
+    *) if ! [[ $arg =~ ^[0-9]{1,4}$ ]] || (( 10#$arg < 1 || 10#$arg > 1440 )); then echo "usage: --snooze MINUTES|morning|off" >&2; exit 1; fi
        until=$(( NOW + 10#$arg * 60 )) ;;
   esac
   ensure_dir "${SNOOZE_FILE%/*}"; echo "$until" > "$SNOOZE_FILE" && exit 0
@@ -2213,10 +2250,10 @@ note_cmd() {
         if [ "${2:-}" = ask ]; then
           ago=$(note_dialog "$T_NOTE_AGO_PROMPT" "$T_NOTE_TITLE" 30) || exit 0
           ago=${ago//[[:space:]]/}
-          [[ $ago =~ ^[0-9]{1,4}$ ]] && (( 10#$ago >= 1 && 10#$ago <= 1440 )) || { echo "$T_NOTE_BAD_AGO" >&2; exit 1; }
+          if ! [[ $ago =~ ^[0-9]{1,4}$ ]] || (( 10#$ago < 1 || 10#$ago > 1440 )); then echo "$T_NOTE_BAD_AGO" >&2; exit 1; fi
           ago=$(( 10#$ago )); shift 2
         else
-          [[ ${2:-} =~ ^[0-9]{1,4}$ ]] && (( 10#$2 >= 1 && 10#$2 <= 1440 )) || { echo "usage: --note [--ago MINUTES] TEXT" >&2; exit 1; }
+          if ! [[ ${2:-} =~ ^[0-9]{1,4}$ ]] || (( 10#$2 < 1 || 10#$2 > 1440 )); then echo "usage: --note [--ago MINUTES] TEXT" >&2; exit 1; fi
           ago=$(( 10#$2 )); shift 2
         fi ;;
       --) shift; break ;;
@@ -2281,19 +2318,20 @@ doctor_cmd() {
 
   dr_head "System"
   dr_info "macOS $(sw_vers -productVersion 2>/dev/null || echo '?') ($(uname -m 2>/dev/null)), bash $BASH_VERSION, language ${LANG_CODE:-?}"
-  [[ $BASH_VERSION == 3.2* ]] && dr_ok "bash 3.2 (the macOS /bin/bash, what SwiftBar uses)" || dr_info "not the macOS bash 3.2: results may differ from what SwiftBar sees"
+  if [[ $BASH_VERSION == 3.2* ]]; then dr_ok "bash 3.2 (the macOS /bin/bash, what SwiftBar uses)"
+  else dr_info "not the macOS bash 3.2: results may differ from what SwiftBar sees"; fi
   for p in jq curl security osascript shasum; do
-    f=$(command -v "$p" 2>/dev/null) && dr_ok "$p: $f" || dr_fail "$p not found (PATH: $PATH)"
+    if f=$(command -v "$p" 2>/dev/null); then dr_ok "$p: $f"; else dr_fail "$p not found (PATH: $PATH)"; fi
   done
   command -v jq >/dev/null 2>&1 && dr_info "$(jq --version 2>&1)"
   for p in iconv afplay open; do
-    f=$(command -v "$p" 2>/dev/null) && dr_ok "$p: $f" || dr_warn "$p not found: some features will not work"
+    if f=$(command -v "$p" 2>/dev/null); then dr_ok "$p: $f"; else dr_warn "$p not found: some features will not work"; fi
   done
 
   dr_head "Plugin"
   local me=$SELF; [[ $me == /* ]] || me="$PWD/${me#./}"
   dr_info "script: $me"
-  [ -x "$me" ] && dr_ok "the script is executable" || dr_warn "the script is not executable (chmod +x)"
+  if [ -x "$me" ]; then dr_ok "the script is executable"; else dr_warn "the script is not executable (chmod +x)"; fi
   if safe_path "$me"; then dr_ok "the path is absolute and safe, so the menu actions (snooze, notes, reports) are shown"
   else dr_warn "the path is relative or contains characters other than letters, digits and ._/~+@-: the menu actions that start the script are hidden"; fi
   if [ -n "$I18N_DIR" ]; then dr_ok "translations: $I18N_DIR"; else dr_warn "no i18n folder found: English only"; fi
@@ -2649,7 +2687,8 @@ gmi_compute() {
           printf "%d|%d|%.1f|%d\n", DD[w], mean + 0.5, 3.31 + 0.02392 * mean, cov + 0.5
         }
       }' "${files[@]}" 2>/dev/null
-  } > "$GMI_FILE.tmp.$$" 2>/dev/null && mv "$GMI_FILE.tmp.$$" "$GMI_FILE" 2>/dev/null || rm -f "$GMI_FILE.tmp.$$"
+  } > "$GMI_FILE.tmp.$$" 2>/dev/null
+  mv "$GMI_FILE.tmp.$$" "$GMI_FILE" 2>/dev/null || rm -f "$GMI_FILE.tmp.$$"
 }
 # gmi_refresh: when the cached result is older than an hour, recompute it in a BACKGROUND job (with a lock, so only one
 # runs), and keep showing the previous result meanwhile. With a long log history the computation takes a couple of
@@ -2764,7 +2803,7 @@ print_sensor() {
 # print_patient: only when the account follows several people, so it is clear whose glucose this is.
 print_patient() {
   (( patient_n > 1 && patient_i > 0 )) || return 0
-  if [ -n "$LLU_PATIENT" ]; then echo "$(tr_ "$T_PATIENT" "n=$patient_name" "i=$patient_i" "c=$patient_n")"
+  if [ -n "$LLU_PATIENT" ]; then tr_ "$T_PATIENT" "n=$patient_name" "i=$patient_i" "c=$patient_n"; echo
   else echo "$(tr_ "$T_PATIENT_HINT" "n=$patient_name" "c=$patient_n") | color=orange"; echo "--$patient_list"; fi
 }
 
