@@ -7,13 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-18
+
 ### Changed
 - Internal: the four one-shot command line modes (`--report`, `--export`, `--snooze`, `--note`) are started from one `dispatch_mode` function
   instead of four separate checks, the first step towards a `main` function. No change in behaviour.
+- Internal: reading and checking the settings, the API host, the client version, the language, the log folder and the snooze state now happen
+  in named functions (`parse_config_file`, `apply_settings`, `init_api`, `init_client_version`, `find_i18n_dir`, `choose_language`, `load_texts`,
+  `init_log_dir`, `load_snooze`) called in the same order as before, with their scratch variables local. No change in behaviour.
 
 ## [1.10.0] - 2026-12-18
 
 ### Added
+- **Analysis and gentle suggestions** at the bottom of the report (English and Polish): observations from the report's numbers by fixed rules
+  (variability, time in and out of range, the hours of the highest, lowest and least predictable glucose, nights and weekends against the rest,
+  low episodes at one time of day, the rise after meals, change since the previous period), each with a general, non-binding idea for a
+  steadier curve and a pointer to the care team. No dosing advice; needs 30% data coverage.
 - **Rapid-change alerts** (`ALERT_RATE_ON`, `ALERT_RATE`; default on, 3 mg/dL per minute): "Glucose falling fast" (with the low alert on)
   and "Glucose rising fast" (with the high alert on), from the same least-squares line, quality checks and arrow as the predictive alerts.
 - **Report**: the **GRI** (glycemia risk index, zone A-E) and the **time in a narrow range** (`NARROW_LOW` / `NARROW_HIGH`, default 80-140 mg/dL) as
@@ -261,7 +270,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.0...v1.8.1

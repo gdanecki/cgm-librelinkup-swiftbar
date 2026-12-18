@@ -316,5 +316,58 @@ test_weekdays_and_weekends_are_split() {
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$((wed + 3600)) LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")" "Weekendy (sob-niedz)" "Polish"
 }
 
+# --- the analysis at the bottom of the report ----------------------------------------------------------------------
+analysis() {   # analysis PATTERN [VAR=VALUE...]: the report's analysis section as plain text, for a generated pattern
+  local pat=$1; shift
+  rm -rf "$BASE/log"; python3 "$ROOT/tests/oracle/gen_pattern.py" "$BASE/log" "$pat"
+  plug LOG_ENABLED=1 "$@" -- --report 7 >/dev/null
+  sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html" | tr -s ' \n' ' ' | sed -e 's/.*Analysis and gentle suggestions//' -e 's/Analiza i łagodne sugestie//'
+}
+
+test_analysis_of_a_steady_curve() {
+  have_python || { skip "analysis (python3 not available)"; return; }
+  local a; a=$(analysis flat)
+  assert_contains "$a" "Variability is low: CV 0% is within the 36% consensus target" "a flat curve: low variability"
+  assert_contains "$a" "Time in range is 100%, at or above the 70% consensus target." "time in range"
+  assert_not_contains "$a" "Time below range" "no complaint about lows"
+  assert_not_contains "$a" "Time above range" "or about highs"
+  assert_not_contains "$a" "highest around" "and no 'highest around' for a curve with no peaks"
+  assert_contains "$a" "not advice" "the introduction says these are suggestions"
+}
+
+test_analysis_of_a_swinging_curve() {
+  have_python || { skip "analysis (python3 not available)"; return; }
+  local a; a=$(analysis noisy)
+  assert_contains "$a" "Variability is on the high side: CV " "a swinging curve: high variability"
+  assert_contains "$a" "good question for your care team" "with a general idea and a pointer to the care team"
+  assert_contains "$a" "Time in range is 0%, below the 70% consensus target." "time in range"
+  assert_contains "$a" "Lows come first: please talk to your care team" "lows come first"
+  assert_contains "$a" "Time above range is 50% (consensus target: under 25%)" "highs"
+  assert_not_contains "$a" "insulin" "no talk of insulin"
+}
+
+test_analysis_nights_and_low_episodes() {
+  have_python || { skip "analysis (python3 not available)"; return; }
+  local a; a=$(analysis nightshigh)
+  assert_contains "$a" "Nights run higher than days (mean 160 against 100 mg/dL" "nights above days"
+  assert_contains "$a" "The curve is highest around 00:00 (median 160 mg/dL) and lowest around 06:00 (median 100 mg/dL)" "the hours of the highest and lowest medians"
+  a=$(analysis lows3)
+  assert_contains "$a" "3 of 3 low episodes started around 03:00" "low episodes at the same hour"
+  a=$(analysis lows3 GLUCOSE_UNIT=mmol)
+  assert_contains "$a" "(median 6.7 mmol/L)" "values in the user's unit"
+}
+
+test_analysis_with_too_little_data_and_in_polish() {
+  have_python || { skip "analysis (python3 not available)"; return; }
+  local f now; now=$(date +%s); f="$BASE/log/$(date +%d-%m-%Y).log"; mkdir -p "$BASE/log"
+  { echo "date,time,value_mg_dl,trend,epoch"; echo "$(date -r $now '+%Y-%m-%d,%H:%M'),100,3,$now"; } > "$f"
+  plug LOG_ENABLED=1 -- --report 14 >/dev/null
+  local html; html=$(cat "$BASE/report/report-14d.html")
+  assert_contains "$html" "Too little data for an analysis: only " "one reading: no analysis, just a note"
+  assert_not_contains "$html" "Variability is" "and no findings"
+  local a; a=$(analysis noisy LANG_CODE=pl)
+  assert_contains "$a" "Zmienność jest raczej wysoka" "Polish"
+}
+
 run_tests
 finish

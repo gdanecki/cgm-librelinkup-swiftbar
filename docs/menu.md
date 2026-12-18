@@ -46,7 +46,7 @@ Tools
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
-  About / documentation (v1.10.0)
+  About / documentation (v1.11.0)
 ```
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
@@ -141,6 +141,11 @@ anywhere; it is computed locally in a fraction of a second. It contains:
   meal, the highest value in the next two hours, the rise to it, the minutes until it and the value two hours after. It averages your
   own notes against the readings around them, which shows how a typical meal goes; it is not advice.
 - **Fastest rise and fall** over about 15 minutes.
+- **Analysis and gentle suggestions** at the bottom: plain observations made by fixed rules from the numbers above, each with a general, non-binding
+  idea for a steadier (more linear) curve. It covers variability (CV against the 36% consensus target), time in range, below and above range,
+  the hours where the curve is highest, lowest and least predictable, nights against days, weekends against weekdays, low episodes that
+  cluster at one time of day, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
+  medication doses, only points to your care team, and needs at least 30% data coverage. These are not medical advice.
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
 name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in

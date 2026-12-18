@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.10.0</xbar.version>
+# <xbar.version>v1.11.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.10.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.11.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -51,26 +51,29 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 # below. The file holds simple KEY=value lines (see config.example); it is PARSED, never
 # executed. From a terminal: LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh
 CONF="${LLU_CONFIG:-$BASE/config}"
-if [ -r "$CONF" ]; then
-  conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-  CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH "
-  lineno=0
-  while IFS= read -r line || [ -n "$line" ]; do
-    lineno=$(( lineno + 1 ))
-    line=${line%$'\r'}
-    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue                          # comments and blank lines
-    if ! [[ $line =~ $conf_re ]]; then cfg_warn line "$lineno"; continue; fi   # not KEY=value
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
-    v=${v%"${v##*[![:space:]]}"}                 # trailing spaces removed
-    case $v in \"*\"|\'*\') v=${v:1:${#v}-2} ;; esac   # surrounding quotes removed
-    if [[ $CFG_KEYS == *" $k "* ]]; then
-      [ -z "${!k+x}" ] && printf -v "$k" %s "$v"   # an environment variable takes precedence
-    else
-      cfg_warn unknown "$k"
-    fi
-  done < "$CONF"
-fi
-
+parse_config_file() {
+  local conf_re CFG_KEYS lineno line k v
+  if [ -r "$CONF" ]; then
+    conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH "
+    lineno=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      lineno=$(( lineno + 1 ))
+      line=${line%$'\r'}
+      [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue                          # comments and blank lines
+      if ! [[ $line =~ $conf_re ]]; then cfg_warn line "$lineno"; continue; fi   # not KEY=value
+      k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+      v=${v%"${v##*[![:space:]]}"}                 # trailing spaces removed
+      case $v in \"*\"|\'*\') v=${v:1:${#v}-2} ;; esac   # surrounding quotes removed
+      if [[ $CFG_KEYS == *" $k "* ]]; then
+        [ -z "${!k+x}" ] && printf -v "$k" %s "$v"   # an environment variable takes precedence
+      else
+        cfg_warn unknown "$k"
+      fi
+    done < "$CONF"
+  fi
+}
+parse_config_file
 # num NAME DEFAULT: integer 0-99999 (the digit limit protects against overflow of the 64-bit arithmetic).
 # An invalid (non-empty) value produces a warning in the menu and the default.
 num()  { local n=$1 raw=${!1-}
@@ -79,15 +82,6 @@ num()  { local n=$1 raw=${!1-}
 flag() { local n=$1 raw=${!1-}
   case $raw in 1|true|TRUE|True|yes|on) printf -v "$n" 1;; 0|false|FALSE|False|no|off) printf -v "$n" 0;;
     *) [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2";; esac; }
-
-# Display unit: mgdl (default) or mmol. Internally everything is mg/dL; thresholds from the config
-# are given in the selected unit (in mmol/L with a decimal part, e.g. 3.9), and the logs stay in mg/dL.
-case ${GLUCOSE_UNIT:-mgdl} in
-  mgdl|MGDL|mg/dL|mg) GLUCOSE_UNIT=mgdl ;;
-  mmol|MMOL|mmol/L)   GLUCOSE_UNIT=mmol ;;
-  *) cfg_warn invalid GLUCOSE_UNIT "$GLUCOSE_UNIT" mgdl; GLUCOSE_UNIT=mgdl ;;
-esac
-UNIT_TXT="mg/dL"; [ "$GLUCOSE_UNIT" = mmol ] && UNIT_TXT="mmol/L"
 
 # fmt_into VAR MG: stores the value MG (mg/dL) in the user's unit (mmol/L: one decimal place).
 fmt_into() {
@@ -115,81 +109,101 @@ thr() {
   printf -v "$n" %s "$def"
 }
 
-# Defaults for the two thresholds: the target range set in the Libre app ("targetLow"/"targetHigh" of the
-# connection, remembered in cache/targets after the first successful fetch), unless ACCOUNT_TARGETS=0 or the
-# config sets GLUCOSE_LOW / GLUCOSE_HIGH itself. Until the first fetch (and without the app's values) 70 / 180.
-flag ACCOUNT_TARGETS 1
-TARGETS_FILE="$CACHE_DIR/targets"
-acc_low=70; acc_high=180
-if (( ACCOUNT_TARGETS )) && [ -r "$TARGETS_FILE" ]; then
-  read -r t_lo t_hi < "$TARGETS_FILE"
-  if [[ $t_lo =~ ^[0-9]{2,3}$ && $t_hi =~ ^[0-9]{2,3}$ ]] && (( t_lo >= 40 && t_hi <= 400 && t_lo < t_hi )); then
-    acc_low=$t_lo; acc_high=$t_hi
-  fi
-fi
-thr GLUCOSE_LOW "$acc_low"       # below = red and low alert (default 70 mg/dL = 3.9 mmol/L)
-thr GLUCOSE_HIGH "$acc_high"     # above = orange and high alert (180 mg/dL = 10.0 mmol/L)
-flag ALERT_LOW_ON 1
-flag ALERT_HIGH_ON 0
-num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
-num ALERT_REPEAT_MIN 15
-num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
-LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
-flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
-thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
-num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
-thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
-num STALE_MIN 10            # a reading older than this many minutes is stale
-# The no-data alert must not come before the staleness threshold, otherwise it could never fire
-# (a reading younger than STALE_MIN is "fresh" and subject to the threshold alerts).
-if (( ALERT_NODATA_MIN > 0 && ALERT_NODATA_MIN < STALE_MIN )); then
-  cfg_warn adjusted ALERT_NODATA_MIN "$ALERT_NODATA_MIN" "$STALE_MIN"; ALERT_NODATA_MIN=$STALE_MIN
-fi
-if (( GLUCOSE_LOW >= GLUCOSE_HIGH )); then
-  fmt_into lo_t "$GLUCOSE_LOW"; fmt_into hi_t "$GLUCOSE_HIGH"; cfg_warn range GLUCOSE_LOW "$lo_t" "$hi_t"
-fi
-# Menu bar look: text (default) or image. In image mode the value is drawn as a picture (PNG),
-# so the item has no text title that changes every minute (this helps Bartender, among others).
-case ${MENUBAR_STYLE:-text} in
-  text|image) ;;
-  *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
-esac
-MENUBAR_STYLE=${MENUBAR_STYLE:-text}
-# The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END (hours 0-23; it may span midnight, e.g. 22 to 6).
-num NIGHT_START 0
-num NIGHT_END 6
-if (( NIGHT_START > 23 || NIGHT_END > 23 || NIGHT_START == NIGHT_END )); then
-  cfg_warn invalid NIGHT_START "$NIGHT_START-$NIGHT_END" "0-6"; NIGHT_START=0; NIGHT_END=6
-fi
-# The narrow range of the report ("tight range", default 80-140 mg/dL), in the selected unit.
-thr NARROW_LOW 80
-thr NARROW_HIGH 140
-if (( NARROW_LOW >= NARROW_HIGH )); then
-  cfg_warn invalid NARROW_LOW "$NARROW_LOW-$NARROW_HIGH" "80-140"; NARROW_LOW=80; NARROW_HIGH=140
-fi
-num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
-flag STATS_ENABLED 1
-flag GMI_ENABLED 1
-flag LOG_ENABLED 1
-num LOG_BACKFILL_MIN 20     # a log gap longer than this many minutes is filled from the server history (0 = off)
-LOG_DIR="${LOG_DIR:-}"      # empty = default directory (see below)
-LANG_CODE="${LANG_CODE:-}"  # empty = automatic, from the macOS settings
-EMAIL="${LLU_EMAIL:-}"
+# apply_settings: validates every setting (the environment and the config file were merged by parse_config_file) and
+# applies the defaults; mistakes become warnings in the menu. The settings are global variables.
+apply_settings() {
+  local acc_low acc_high lo_t hi_t
+  # Display unit: mgdl (default) or mmol. Internally everything is mg/dL; thresholds from the config
+  # are given in the selected unit (in mmol/L with a decimal part, e.g. 3.9), and the logs stay in mg/dL.
+  case ${GLUCOSE_UNIT:-mgdl} in
+    mgdl|MGDL|mg/dL|mg) GLUCOSE_UNIT=mgdl ;;
+    mmol|MMOL|mmol/L)   GLUCOSE_UNIT=mmol ;;
+    *) cfg_warn invalid GLUCOSE_UNIT "$GLUCOSE_UNIT" mgdl; GLUCOSE_UNIT=mgdl ;;
+  esac
+  UNIT_TXT="mg/dL"; [ "$GLUCOSE_UNIT" = mmol ] && UNIT_TXT="mmol/L"
 
-# Region => API host. An unknown value means Europe. (eu: most of Europe incl. Poland, eu2: Europe 2, de, fr,
-# us, ca, au, ap: Asia-Pacific, jp, ae: Middle East, la: Latin America)
-case ${LLU_REGION:-eu} in
-  eu|eu2|de|fr|us|ca|au|ap|jp|ae|la) REGION=${LLU_REGION:-eu} ;;
-  *) cfg_warn invalid LLU_REGION "$LLU_REGION" eu; REGION=eu ;;
-esac
-API="https://api-$REGION.libreview.io"
-# The server can redirect an account to another region (sign-in reply with data.redirect). The remembered
-# region applies only while the configured region is the same one it was saved for.
-REGION_CACHE="$CACHE_DIR/region"
-if [ -r "$REGION_CACHE" ]; then
-  read -r rc_cfg rc_dest < "$REGION_CACHE"
-  [[ $rc_cfg == "$REGION" && $rc_dest =~ ^[a-z0-9]{2,5}$ ]] && API="https://api-$rc_dest.libreview.io"
-fi
+  # Defaults for the two thresholds: the target range set in the Libre app ("targetLow"/"targetHigh" of the
+  # connection, remembered in cache/targets after the first successful fetch), unless ACCOUNT_TARGETS=0 or the
+  # config sets GLUCOSE_LOW / GLUCOSE_HIGH itself. Until the first fetch (and without the app's values) 70 / 180.
+  flag ACCOUNT_TARGETS 1
+  TARGETS_FILE="$CACHE_DIR/targets"
+  acc_low=70; acc_high=180
+  if (( ACCOUNT_TARGETS )) && [ -r "$TARGETS_FILE" ]; then
+    read -r t_lo t_hi < "$TARGETS_FILE"
+    if [[ $t_lo =~ ^[0-9]{2,3}$ && $t_hi =~ ^[0-9]{2,3}$ ]] && (( t_lo >= 40 && t_hi <= 400 && t_lo < t_hi )); then
+      acc_low=$t_lo; acc_high=$t_hi
+    fi
+  fi
+  thr GLUCOSE_LOW "$acc_low"       # below = red and low alert (default 70 mg/dL = 3.9 mmol/L)
+  thr GLUCOSE_HIGH "$acc_high"     # above = orange and high alert (180 mg/dL = 10.0 mmol/L)
+  flag ALERT_LOW_ON 1
+  flag ALERT_HIGH_ON 0
+  num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
+  num ALERT_REPEAT_MIN 15
+  num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
+  LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
+  flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
+  thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
+  num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
+  thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
+  num STALE_MIN 10            # a reading older than this many minutes is stale
+  # The no-data alert must not come before the staleness threshold, otherwise it could never fire
+  # (a reading younger than STALE_MIN is "fresh" and subject to the threshold alerts).
+  if (( ALERT_NODATA_MIN > 0 && ALERT_NODATA_MIN < STALE_MIN )); then
+    cfg_warn adjusted ALERT_NODATA_MIN "$ALERT_NODATA_MIN" "$STALE_MIN"; ALERT_NODATA_MIN=$STALE_MIN
+  fi
+  if (( GLUCOSE_LOW >= GLUCOSE_HIGH )); then
+    fmt_into lo_t "$GLUCOSE_LOW"; fmt_into hi_t "$GLUCOSE_HIGH"; cfg_warn range GLUCOSE_LOW "$lo_t" "$hi_t"
+  fi
+  # Menu bar look: text (default) or image. In image mode the value is drawn as a picture (PNG),
+  # so the item has no text title that changes every minute (this helps Bartender, among others).
+  case ${MENUBAR_STYLE:-text} in
+    text|image) ;;
+    *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
+  esac
+  MENUBAR_STYLE=${MENUBAR_STYLE:-text}
+  # The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END (hours 0-23; it may span midnight, e.g. 22 to 6).
+  num NIGHT_START 0
+  num NIGHT_END 6
+  if (( NIGHT_START > 23 || NIGHT_END > 23 || NIGHT_START == NIGHT_END )); then
+    cfg_warn invalid NIGHT_START "$NIGHT_START-$NIGHT_END" "0-6"; NIGHT_START=0; NIGHT_END=6
+  fi
+  # The narrow range of the report ("tight range", default 80-140 mg/dL), in the selected unit.
+  thr NARROW_LOW 80
+  thr NARROW_HIGH 140
+  if (( NARROW_LOW >= NARROW_HIGH )); then
+    cfg_warn invalid NARROW_LOW "$NARROW_LOW-$NARROW_HIGH" "80-140"; NARROW_LOW=80; NARROW_HIGH=140
+  fi
+  num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
+  flag STATS_ENABLED 1
+  flag GMI_ENABLED 1
+  flag LOG_ENABLED 1
+  num LOG_BACKFILL_MIN 20     # a log gap longer than this many minutes is filled from the server history (0 = off)
+  LOG_DIR="${LOG_DIR:-}"      # empty = default directory (see below)
+  LANG_CODE="${LANG_CODE:-}"  # empty = automatic, from the macOS settings
+  EMAIL="${LLU_EMAIL:-}"
+}
+apply_settings
+
+# init_api: the API host of the configured region (or the one the server redirected the account to).
+init_api() {
+  local rc_cfg rc_dest
+  # Region => API host. An unknown value means Europe. (eu: most of Europe incl. Poland, eu2: Europe 2, de, fr,
+  # us, ca, au, ap: Asia-Pacific, jp, ae: Middle East, la: Latin America)
+  case ${LLU_REGION:-eu} in
+    eu|eu2|de|fr|us|ca|au|ap|jp|ae|la) REGION=${LLU_REGION:-eu} ;;
+    *) cfg_warn invalid LLU_REGION "$LLU_REGION" eu; REGION=eu ;;
+  esac
+  API="https://api-$REGION.libreview.io"
+  # The server can redirect an account to another region (sign-in reply with data.redirect). The remembered
+  # region applies only while the configured region is the same one it was saved for.
+  REGION_CACHE="$CACHE_DIR/region"
+  if [ -r "$REGION_CACHE" ]; then
+    read -r rc_cfg rc_dest < "$REGION_CACHE"
+    [[ $rc_cfg == "$REGION" && $rc_dest =~ ^[a-z0-9]{2,5}$ ]] && API="https://api-$rc_dest.libreview.io"
+  fi
+}
+init_api
 
 CACHE="$CACHE_DIR/token"
 LAST="$CACHE_DIR/last"                    # last successful reading (used when there is no connection)
@@ -213,16 +227,21 @@ ver_gt() {  # ver_gt A B: succeeds when version A is newer than B
   done
   return 1
 }
-CLIENT_VERSION=4.16.0
-if [ -n "${LLU_CLIENT_VERSION:-}" ]; then
-  if [[ $LLU_CLIENT_VERSION =~ $ver_re ]]; then CLIENT_VERSION=$LLU_CLIENT_VERSION
-  else cfg_warn invalid LLU_CLIENT_VERSION "$LLU_CLIENT_VERSION" "$CLIENT_VERSION"; fi
-fi
-VERSION_CACHE="$CACHE_DIR/client_version"
-if [ -r "$VERSION_CACHE" ]; then
-  read -r cv < "$VERSION_CACHE"
-  [[ $cv =~ $ver_re ]] && ver_gt "$cv" "$CLIENT_VERSION" && CLIENT_VERSION=$cv
-fi
+# init_client_version: the version sent to the API: the default, the configured one, or a newer one learned earlier.
+init_client_version() {
+  local cv
+  CLIENT_VERSION=4.16.0
+  if [ -n "${LLU_CLIENT_VERSION:-}" ]; then
+    if [[ $LLU_CLIENT_VERSION =~ $ver_re ]]; then CLIENT_VERSION=$LLU_CLIENT_VERSION
+    else cfg_warn invalid LLU_CLIENT_VERSION "$LLU_CLIENT_VERSION" "$CLIENT_VERSION"; fi
+  fi
+  VERSION_CACHE="$CACHE_DIR/client_version"
+  if [ -r "$VERSION_CACHE" ]; then
+    read -r cv < "$VERSION_CACHE"
+    [[ $cv =~ $ver_re ]] && ver_gt "$cv" "$CLIENT_VERSION" && CLIENT_VERSION=$cv
+  fi
+}
+init_client_version
 set_headers() {
   # --connect-timeout: a hung network (e.g. a captive portal) does not block the menu for the full 15 s.
   H=(-s --connect-timeout 5 -m 15 -H "Content-Type: application/json" -H "product: llu.android" -H "version: $CLIENT_VERSION")
@@ -245,38 +264,48 @@ learn_version() {
 # SwiftBar treats every file in its plugin folder as a plugin, so translations must NOT live there.
 # The i18n directory is looked up in this order: next to the script (after resolving symlinks, i.e. in the clone
 # of the repository), then in the working directory ($BASE/i18n).
-src="${BASH_SOURCE[0]}"
-while [ -L "$src" ]; do
-  t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="${src%/*}/$t"
-done
-SCRIPT_DIR=${src%/*}; [[ $src == */* ]] || SCRIPT_DIR=.
-[[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR=$(cd "$SCRIPT_DIR" 2>/dev/null && pwd)
-I18N_DIR=""
-for d in "$SCRIPT_DIR/i18n" "$BASE/i18n"; do
-  [ -n "$d" ] && [ -f "$d/en.lang" ] && { I18N_DIR=$d; break; }
-done
+# find_i18n_dir: sets SCRIPT_DIR (where the script really is, symlinks resolved) and I18N_DIR (empty when there is none).
+find_i18n_dir() {
+  local src t d
+  src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="${src%/*}/$t"
+  done
+  SCRIPT_DIR=${src%/*}; [[ $src == */* ]] || SCRIPT_DIR=.
+  [[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR=$(cd "$SCRIPT_DIR" 2>/dev/null && pwd)
+  I18N_DIR=""
+  for d in "$SCRIPT_DIR/i18n" "$BASE/i18n"; do
+    [ -n "$d" ] && [ -f "$d/en.lang" ] && { I18N_DIR=$d; break; }
+  done
+}
+find_i18n_dir
 
-LANG_USER=$LANG_CODE   # value given by the user (for a warning when there is no language file)
-if [ -z "$LANG_CODE" ]; then
-  # First preferred macOS language, e.g. "pl-PL" => "pl". The result is cached and recomputed
-  # only after the global macOS preferences change (file newer than the cache), because `defaults` is slow.
-  LANG_CACHE="$CACHE_DIR/lang"
-  if [ -r "$LANG_CACHE" ] && [ "$LANG_CACHE" -nt "$HOME/Library/Preferences/.GlobalPreferences.plist" ]; then
-    read -r LANG_CODE < "$LANG_CACHE"
-  else
-    out=$(defaults read -g AppleLanguages 2>/dev/null)
-    lang_re='"([a-z]{2,3})[-_"]'
-    [[ $out =~ $lang_re ]] && LANG_CODE=${BASH_REMATCH[1]} || LANG_CODE=en
-    ensure_dir "${LANG_CACHE%/*}"; echo "$LANG_CODE" > "$LANG_CACHE" 2>/dev/null
+# choose_language: sets LANG_CODE (the configured language, else the macOS one, else English) to a language that has a file.
+choose_language() {
+  local LANG_USER LANG_CACHE out lang_re want_lang
+  LANG_USER=$LANG_CODE   # value given by the user (for a warning when there is no language file)
+  if [ -z "$LANG_CODE" ]; then
+    # First preferred macOS language, e.g. "pl-PL" => "pl". The result is cached and recomputed
+    # only after the global macOS preferences change (file newer than the cache), because `defaults` is slow.
+    LANG_CACHE="$CACHE_DIR/lang"
+    if [ -r "$LANG_CACHE" ] && [ "$LANG_CACHE" -nt "$HOME/Library/Preferences/.GlobalPreferences.plist" ]; then
+      read -r LANG_CODE < "$LANG_CACHE"
+    else
+      out=$(defaults read -g AppleLanguages 2>/dev/null)
+      lang_re='"([a-z]{2,3})[-_"]'
+      [[ $out =~ $lang_re ]] && LANG_CODE=${BASH_REMATCH[1]} || LANG_CODE=en
+      ensure_dir "${LANG_CACHE%/*}"; echo "$LANG_CODE" > "$LANG_CACHE" 2>/dev/null
+    fi
   fi
-fi
-# The code ends up in a file path: letters only, and the matching file must exist; otherwise English.
-want_lang=$LANG_CODE
-[[ $LANG_CODE =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$LANG_CODE.lang" ]] \
-  || { [ -n "$LANG_USER" ] && [ -n "$I18N_DIR" ] && cfg_warn invalid LANG_CODE "$LANG_USER" en; LANG_CODE="en"; }
-# No i18n folder at all (a copied script, a broken install): English is built in, but someone who wants another
-# language should be told why they do not get it.
-[ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
+  # The code ends up in a file path: letters only, and the matching file must exist; otherwise English.
+  want_lang=$LANG_CODE
+  [[ $LANG_CODE =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$LANG_CODE.lang" ]] \
+    || { [ -n "$LANG_USER" ] && [ -n "$I18N_DIR" ] && cfg_warn invalid LANG_CODE "$LANG_USER" en; LANG_CODE="en"; }
+  # No i18n folder at all (a copied script, a broken install): English is built in, but someone who wants another
+  # language should be told why they do not get it.
+  [ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
+}
+choose_language
 
 # The English texts are built into the script (generated from i18n/en.lang by tools/sync-en-lang.sh, never edit the
 # block by hand), so the menu is complete even when the i18n/ folder is missing. Other languages come from files.
@@ -458,6 +487,26 @@ T_REP_GRI_NOTE="GRI condenses the time very low, low, high and very high into on
 T_REP_WEEK="Weekdays and weekends"
 T_REP_PART_WEEKDAYS="Weekdays (Mon-Fri)"
 T_REP_PART_WEEKEND="Weekends (Sat-Sun)"
+T_REP_AN="Analysis and gentle suggestions"
+T_REP_AN_INTRO="Plain observations from the numbers above, made by fixed rules (not by a clinician), each with an idea that people often talk through with their diabetes team to make the curve steadier. They are suggestions, not advice, and nothing here tells you what to do about medication."
+T_AN_FEWDATA="Too little data for an analysis: only {c}% of the period is covered by readings."
+T_AN_CV_OK="Variability is low: CV {cv}% is within the 36% consensus target, so the curve is fairly steady. Keep doing what works."
+T_AN_CV_HIGH="Variability is on the high side: CV {cv}% is above the 36% consensus target, so the curve swings a lot. A steadier, more linear curve often goes with regular meal times and similar meal sizes, steady activity and enough sleep. Which of these fits you is a good question for your care team."
+T_AN_TIR_OK="Time in range is {tir}%, at or above the 70% consensus target."
+T_AN_TIR_LOW="Time in range is {tir}%, below the 70% consensus target. The day-by-day table and the daily profile show when it is lost; worth raising with your care team."
+T_AN_TBR_HIGH="Time below range is {tbr}% ({vl}% very low); the consensus targets are under 4% and under 1%. Lows come first: please talk to your care team about them before anything else on this list."
+T_AN_TAR_HIGH="Time above range is {tar}% (consensus target: under 25%). Highs after meals or overnight are the usual places to look; the sections above show where they happen."
+T_AN_HOURS="The curve is highest around {hh}:00 (median {hv} {u}) and lowest around {lh}:00 (median {lv} {u}); it is least predictable around {sh}:00, where 5% of readings are below {sl} and 5% above {sx} {u}. A steadier curve is mostly about flattening those peaks and the least predictable hours."
+T_AN_NIGHT_HIGHER="Nights run higher than days (mean {nm} against {dm} {u}; time in range {nt}% against {dt}%). The evening meal and what happens around bedtime are the usual things to review with your care team."
+T_AN_NIGHT_LOWER="Nights run lower than days (mean {nm} against {dm} {u}; time in range {nt}% against {dt}%). Worth a look together with the low episodes, and with your care team."
+T_AN_WEEKEND="Weekends differ from weekdays: time in range {wet}% against {wdt}%, CV {wec}% against {wdc}%. A different routine (meal times, sleep, activity) often explains it, and keeping the routine closer to the weekday one tends to steady the curve."
+T_AN_LOWS_TIME="{k} of {c} low episodes started around {h}:00. A pattern in time often points to something in the hours before it (a meal, exercise, a dose); a good thing to review with your care team."
+T_AN_MEALS_HIGH="After meals the glucose typically rises {r} {u} to a peak about {t} minutes later (average of {m} notes). Big spikes are often smoothed by smaller portions, less fast-absorbing carbohydrate or a short walk afterwards; how meals and doses are timed is a question for your care team."
+T_AN_MEALS_OK="After meals the rise is moderate: {r} {u} on average, peaking about {t} minutes later ({m} notes). Meals do not look like the main source of swings."
+T_AN_TREND_TIR_UP="Time in range rose by {d} points compared with the previous period."
+T_AN_TREND_TIR_DOWN="Time in range fell by {d} points compared with the previous period."
+T_AN_TREND_CV_DOWN="Variability (CV) fell by {d} points compared with the previous period: the curve got steadier."
+T_AN_TREND_CV_UP="Variability (CV) rose by {d} points compared with the previous period: the curve got less steady."
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -481,8 +530,12 @@ load_lang() {
   IFS= read -r -d '' txt < "$1"
   load_lang_text "$txt"
 }
-load_lang_text "$EN_LANG"                        # built-in English: defaults for every key
-[ "$LANG_CODE" = "en" ] || load_lang "$I18N_DIR/$LANG_CODE.lang"
+# load_texts: the built-in English texts first (a default for every key), then the chosen language over them.
+load_texts() {
+  load_lang_text "$EN_LANG"
+  [ "$LANG_CODE" = "en" ] || load_lang "$I18N_DIR/$LANG_CODE.lang"
+}
+load_texts
 
 # tr TEXT KEY=VALUE...  - substitutes {key} placeholders with values (no eval).
 tr_() {
@@ -601,8 +654,13 @@ print_footer() {
 }
 
 # Default: $BASE/log (outside the plugin folder).
-(( LOG_ENABLED )) || LOG_DIR=""
-[ -z "$LOG_DIR" ] && (( LOG_ENABLED )) && LOG_DIR="$BASE/log"
+# init_log_dir: LOG_DIR is empty while logging is off, otherwise the configured folder or the default.
+init_log_dir() {
+  (( LOG_ENABLED )) || LOG_DIR=""
+  [ -z "$LOG_DIR" ] && (( LOG_ENABLED )) && LOG_DIR="$BASE/log"
+  return 0
+}
+init_log_dir
 
 # Appends a reading to dd-mm-yyyy.log (CSV, one file per day): date, time (local time of the measurement),
 # value in mg/dL, the trend code (the API's TrendArrow: 1 = falling fast ... 3 = steady ... 5 = rising fast;
@@ -696,9 +754,12 @@ show_alert() {
 # not evaluated, so it fires again right after the snooze ends if the condition still holds.
 URGENT_LOW=54
 SNOOZE_FILE="$CACHE_DIR/snooze"
-snooze_until=0
-[ -r "$SNOOZE_FILE" ] && read -r snooze_until < "$SNOOZE_FILE"
-[[ $snooze_until =~ ^[0-9]+$ ]] || snooze_until=0
+load_snooze() {
+  snooze_until=0
+  [ -r "$SNOOZE_FILE" ] && read -r snooze_until < "$SNOOZE_FILE"
+  [[ $snooze_until =~ ^[0-9]+$ ]] || snooze_until=0
+}
+load_snooze
 snoozed() { (( snooze_until > NOW )); }
 
 # --- Predictive low alert -----------------------------------------------------------------------
@@ -1139,9 +1200,79 @@ is_meal_note() {
   return $r
 }
 
+# report_analysis: the "Analysis and gentle suggestions" section at the bottom of the report: plain observations made by fixed
+# rules from the numbers computed above (consensus targets: CV up to 36%, time in range 70% or more, below range under 4% and very
+# low under 1%, above range under 25%), each with a general, non-binding idea. It reads the report's variables (it is called from
+# generate_report) and prints HTML. Nothing here is advice about treatment, and none of it mentions doses: for those, the text
+# sends the reader to the care team.
+report_analysis() {
+  local items="" tbr tar d a b c e f g
+  an_add() { items="$items<li>$(html_esc "$(tr_ "$@")")</li>"$'\n'; }
+  echo "<h2>$(html_esc "$T_REP_AN")</h2>"
+  if (( cov < 30 )); then echo "<p>$(html_esc "$(tr_ "$T_AN_FEWDATA" "c=$cov")")</p>"; return 0; fi
+  echo "<p class=\"muted\">$(html_esc "$T_REP_AN_INTRO")</p>"
+  tbr=$(( pvl + plw )); tar=$(( phg + pvh ))
+  if (( cv <= 36 )); then an_add "$T_AN_CV_OK" "cv=$cv"; else an_add "$T_AN_CV_HIGH" "cv=$cv"; fi
+  if (( pir >= 70 )); then an_add "$T_AN_TIR_OK" "tir=$pir"; else an_add "$T_AN_TIR_LOW" "tir=$pir"; fi
+  (( tbr >= 4 || pvl >= 1 )) && an_add "$T_AN_TBR_HIGH" "tbr=$tbr" "vl=$pvl"
+  (( tar >= 25 )) && an_add "$T_AN_TAR_HIGH" "tar=$tar"
+  # when in the day it is highest, lowest and least predictable (hour-of-day medians and 5-95% spreads)
+  if (( $(grep -c '^H|' <<<"$out") >= 12 )); then
+    local hi_h hi_v lo_h lo_v sp_h sp_lo sp_hi
+    read -r hi_h hi_v lo_h lo_v sp_h sp_lo sp_hi < <(awk -F'|' '$1 == "H" {
+        if (hi == "" || $6 > hv) { hi = $2; hv = $6 }
+        if (lo == "" || $6 < lv) { lo = $2; lv = $6 }
+        s = $8 - $4; if (sp == "" || s > sw) { sp = $2; sw = s; sl = $4; sh = $8 } }
+      END { print hi, hv, lo, lv, sp, sl, sh }' <<<"$out")
+    if (( hi_v - lo_v >= 15 )); then
+      fmt_into hi_v "$hi_v"; fmt_into lo_v "$lo_v"; fmt_into sp_lo "$sp_lo"; fmt_into sp_hi "$sp_hi"
+      printf -v hi_h '%02d' "$((10#$hi_h))"; printf -v lo_h '%02d' "$((10#$lo_h))"; printf -v sp_h '%02d' "$((10#$sp_h))"
+      an_add "$T_AN_HOURS" "hh=$hi_h" "hv=$hi_v" "lh=$lo_h" "lv=$lo_v" "sh=$sp_h" "sl=$sp_lo" "sx=$sp_hi" "u=$u"
+    fi
+  fi
+  # night against day
+  local nm dm nt dt
+  IFS='|' read -r _ _ _ nm _ _ nt _ <<<"$(grep -m1 '^N|1|' <<<"$out")"
+  IFS='|' read -r _ _ _ dm _ _ dt _ <<<"$(grep -m1 '^N|2|' <<<"$out")"
+  if [ -n "$nm" ] && [ -n "$dm" ]; then
+    printf -v nm '%.0f' "$nm"; printf -v dm '%.0f' "$dm"
+    if (( nm - dm >= 15 || dm - nm >= 15 )); then
+      local nm_t dm_t; fmt_into nm_t "$nm"; fmt_into dm_t "$dm"
+      if (( nm > dm )); then an_add "$T_AN_NIGHT_HIGHER" "nm=$nm_t" "dm=$dm_t" "u=$u" "nt=$nt" "dt=$dt"
+      else an_add "$T_AN_NIGHT_LOWER" "nm=$nm_t" "dm=$dm_t" "u=$u" "nt=$nt" "dt=$dt"; fi
+    fi
+  fi
+  # weekends against weekdays
+  local wdc wdt wec wet
+  IFS='|' read -r _ _ _ _ _ wdc wdt _ <<<"$(grep -m1 '^N|3|' <<<"$out")"
+  IFS='|' read -r _ _ _ _ _ wec wet _ <<<"$(grep -m1 '^N|4|' <<<"$out")"
+  if [ -n "$wdt" ] && [ -n "$wet" ]; then
+    d=$(( wet - wdt )); e=$(( wec - wdc ))
+    if (( d >= 10 || d <= -10 || e >= 5 || e <= -5 )); then an_add "$T_AN_WEEKEND" "wdt=$wdt" "wet=$wet" "wdc=$wdc" "wec=$wec"; fi
+  fi
+  # do the low episodes cluster at one time of the day?
+  read -r a b c < <(awk -F'|' '$1 == "E" { h = substr($2, 12, 2) + 0; k[h]++; t++ } END { for (h in k) if (k[h] > m || (k[h] == m && h < bh)) { m = k[h]; bh = h } print t + 0, m + 0, bh + 0 }' <<<"$out")
+  if (( a >= 3 && b >= 2 && b * 100 / a >= 40 )); then printf -v c '%02d' "$c"; an_add "$T_AN_LOWS_TIME" "k=$b" "c=$a" "h=$c"; fi
+  # meals (when the notes allow an "After meals" section)
+  if [ -n "${meal_n:-}" ]; then
+    local mr=${meal_rise_mg:-0}; (( mr < 0 )) && mr=$(( -mr )); fmt_into mr "$mr"
+    if (( ${meal_rise_mg:-0} >= 50 )); then an_add "$T_AN_MEALS_HIGH" "r=$mr" "u=$u" "t=$m_hit" "m=$meal_n"
+    else an_add "$T_AN_MEALS_OK" "r=$mr" "u=$u" "t=$m_hit" "m=$meal_n"; fi
+  fi
+  # against the previous period
+  if [ -n "${pline:-}" ] && (( ${qcov:-0} >= 50 )); then
+    d=$(( pir - qir )); e=$(( cv - qcv ))
+    (( d >= 3 )) && an_add "$T_AN_TREND_TIR_UP" "d=$d"
+    (( d <= -3 )) && an_add "$T_AN_TREND_TIR_DOWN" "d=$(( -d ))"
+    (( e <= -3 )) && an_add "$T_AN_TREND_CV_DOWN" "d=$(( -e ))"
+    (( e >= 3 )) && an_add "$T_AN_TREND_CV_UP" "d=$e"
+  fi
+  echo "<ul>"; printf '%s' "$items"; echo "</ul>"
+}
+
 # generate_report DAYS: writes and opens the HTML report; exit status 0 on success.
 generate_report() {
-  local days=$1 t0 t1 f out k a b c d e f2 g mm
+  local days=$1 t0 t1 f out k a b c d e f2 g mm meal_rise_mg=0 meal_n=""
   local -a files=()
   [[ $days =~ ^[0-9]{1,3}$ ]] && (( days >= 1 && days <= 365 )) || days=14
   if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; exit 1; fi
@@ -1308,14 +1439,14 @@ svg{width:100%;height:auto}
         done <<<"$nrows"
         echo "</table>"
         # --- what the glucose did after the meals (notes holding a MEAL_WORDS word), when there are at least three of them
-        local mline mn m_at m_hi m_rise m_hit m_n2 m_v2 mw=${MEAL_WORDS-$T_MEAL_WORDS}
+        local mline meal_n m_at m_hi m_rise m_hit m_n2 m_v2 mw=${MEAL_WORDS-$T_MEAL_WORDS}
         mline=$(printf '%s' "$meals" | awk -F'|' 'NF >= 3 { n++; a += $1; h += $2; if ($3 != "") { t += $3; nt++ } if ($4 != "") { v += $4; n2++ } }
           END { if (n >= 3) printf "%d|%.0f|%.0f|%.0f|%.0f|%d|%.0f\n", n, a / n, h / n, (h - a) / n, (nt ? t / nt : 0), n2, (n2 ? v / n2 : 0) }' 2>/dev/null)
         if [ -n "$mline" ]; then
-          IFS='|' read -r mn m_at m_hi m_rise m_hit m_n2 m_v2 <<<"$mline"
-          m_rise=$(( m_rise + 0 )); local m_sgn=+; (( m_rise < 0 )) && { m_sgn=-; m_rise=$(( -m_rise )); }
+          IFS='|' read -r meal_n m_at m_hi m_rise m_hit m_n2 m_v2 <<<"$mline"
+          m_rise=$(( m_rise + 0 )); meal_rise_mg=$m_rise; local m_sgn=+; (( m_rise < 0 )) && { m_sgn=-; m_rise=$(( -m_rise )); }
           fmt_into m_at "$m_at"; fmt_into m_hi "$m_hi"; fmt_into m_rise "$m_rise"
-          echo "<h2>$(html_esc "$T_REP_MEALS")</h2><table><tr><th></th><th>$(html_esc "$T_REP_MEALS_AVG") ($(html_esc "$(tr_ "$T_REP_MEALS_N" "n=$mn")"))</th></tr>"
+          echo "<h2>$(html_esc "$T_REP_MEALS")</h2><table><tr><th></th><th>$(html_esc "$T_REP_MEALS_AVG") ($(html_esc "$(tr_ "$T_REP_MEALS_N" "n=$meal_n")"))</th></tr>"
           echo "<tr><td>$(html_esc "$T_REP_MEALS_AT") ($u)</td><td>$m_at</td></tr>"
           echo "<tr><td>$(html_esc "$T_REP_MEALS_PEAK") ($u)</td><td>$m_hi</td></tr>"
           echo "<tr><td>$(html_esc "$T_REP_MEALS_RISE") ($u)</td><td>$m_sgn$m_rise</td></tr>"
@@ -1328,6 +1459,7 @@ svg{width:100%;height:auto}
         local rr ff; fmt_into rr "${rise:-0}"; fmt_into ff "${fall#-}"
         echo "<h2>$(html_esc "$T_REP_RATES")</h2><p>$(html_esc "$(tr_ "$T_REP_RISE" "d=$rr" "u=$u" "t=$risew")")<br>$(html_esc "$(tr_ "$T_REP_FALL" "d=$ff" "u=$u" "t=$fallw")")</p>"
       fi
+      report_analysis
       echo "<p class=\"muted\">$(html_esc "$T_REP_DISCLAIMER")</p></body></html>"
     fi
   } > "$dest.tmp.$$" 2>/dev/null && mv "$dest.tmp.$$" "$dest" 2>/dev/null || { rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; }
