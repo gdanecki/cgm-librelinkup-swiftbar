@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-18
+
+### Added
+- **Click an error line to see the server's reply.** A reason line that comes from an exchange with the server (sign-in rejected, cannot
+  reach the server, server error, rate limit, unexpected reply, an account that follows nobody) opens a window with the time, the request, the
+  HTTP status and the reply, or curl's exit status in words when there was no reply, with a *Copy* button. The reply is cut and token-like
+  values are masked; it is kept in `cache/lasterror` until the server answers again. `--show-error` does the same from a terminal.
+
+### Changed
+- Internal: the whole refresh (checks, fetching and signing in, the reading, the log, the alerts and the menu) is now one `main` function; the rest of
+  the file only defines functions and reads the settings. The last line starts `main` only when the file is run as a script, so a test can
+  `source` it and call single functions. No change in behaviour.
+- Tests: a check that read the list of settings from the script had silently stopped finding it after the settings code moved into a
+  function, and so checked nothing; it now fails when the list is not found.
+
 ## [1.11.0] - 2026-12-18
 
 ### Changed
@@ -270,7 +285,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.8.1...v1.9.0

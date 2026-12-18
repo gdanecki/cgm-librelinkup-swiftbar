@@ -46,8 +46,11 @@ Tools
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
-  About / documentation (v1.11.0)
+  About / documentation (v1.12.0)
 ```
+
+**Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
+[troubleshooting](troubleshooting.md)).
 
 **Change** compares the reading with the previous *different* one (kept in `cache/delta`), shown when they are 1-30
 minutes apart; the offline view keeps the last known change.

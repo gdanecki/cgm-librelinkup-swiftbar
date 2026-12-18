@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.11.0</xbar.version>
+# <xbar.version>v1.12.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.11.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.12.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -207,6 +207,7 @@ init_api
 
 CACHE="$CACHE_DIR/token"
 LAST="$CACHE_DIR/last"                    # last successful reading (used when there is no connection)
+LASTERR="$CACHE_DIR/lasterror"            # the last failed exchange with the server (shown by clicking an error line)
 LOGIN_FAIL="$CACHE_DIR/loginfail"         # "time kind code" of the last rejected sign-in (back-off)
 LOGIN_BACKOFF_MIN=10                      # pause (minutes) after a rejected sign-in
 ALERT_STATE="$CACHE_DIR/alert"            # + suffix .low / .high / .nodata
@@ -507,6 +508,15 @@ T_AN_TREND_TIR_UP="Time in range rose by {d} points compared with the previous p
 T_AN_TREND_TIR_DOWN="Time in range fell by {d} points compared with the previous period."
 T_AN_TREND_CV_DOWN="Variability (CV) fell by {d} points compared with the previous period: the curve got steadier."
 T_AN_TREND_CV_UP="Variability (CV) rose by {d} points compared with the previous period: the curve got less steady."
+T_ERR_DLG_TITLE="LibreLinkUp server response"
+T_ERR_DLG_WHEN="Time: {t}"
+T_ERR_DLG_REQ="Request: {r}"
+T_ERR_DLG_CODE="HTTP status: {c}"
+T_ERR_DLG_NORESP="No response from the server ({x})"
+T_ERR_DLG_BODY="Server response:"
+T_ERR_DLG_EMPTY="(empty)"
+T_ERR_DLG_NONE="No failed request is recorded: this problem did not come from the server's reply."
+T_ERR_DLG_COPY="Copy"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -900,11 +910,38 @@ check_nodata_alert() {
 
 # http CURL_ARGS...: performs the request and sets HTTP_BODY and HTTP_CODE ("000" = no connection).
 http() {
-  local out
-  out=$(curl "${H[@]}" -w $'\n%{http_code}' "$@")
+  local out a
+  HTTP_URL=""; for a in "$@"; do [[ $a == https://* ]] && HTTP_URL=$a; done
+  out=$(curl "${H[@]}" -w $'\n%{http_code}' "$@"); CURL_RC=$?
   HTTP_CODE=${out##*$'\n'}
   HTTP_BODY=${out%$'\n'*}
   [[ $HTTP_CODE =~ ^[0-9]{3}$ ]] || HTTP_CODE=000
+}
+
+# save_exchange: remembers the last request that failed (cache/lasterror: time, URL, HTTP status, curl's exit status and the
+# server's reply) so that clicking the error line in the menu can show it. The reply is untrusted text: control characters
+# are dropped, token-like values are masked and it is cut at 1500 characters. The request itself (which holds the password
+# or the token) is never stored.
+save_exchange() {
+  local body=$HTTP_BODY
+  body=${body//[[:cntrl:]]/ }
+  body=$(sed -E 's/"(token|accessToken|refreshToken|authTicket)" *: *"[^"]*"/"\1":"***"/g' <<<"$body" 2>/dev/null)
+  body=${body:0:1500}
+  ensure_dir "${LASTERR%/*}"
+  printf '%s\n%s\n%s\n%s\n%s\n' "$NOW" "${HTTP_URL:-}" "${HTTP_CODE:-}" "${CURL_RC:-0}" "$body" > "$LASTERR" 2>/dev/null
+  return 0
+}
+# curl_why RC: what curl's exit status usually means, in a few words.
+curl_why() {
+  case $1 in
+    6) echo "could not resolve the host name" ;;
+    7) echo "could not connect" ;;
+    28) echo "timed out" ;;
+    35|51|58|60) echo "TLS / certificate problem" ;;
+    52) echo "the server sent an empty reply" ;;
+    56) echo "the connection was reset" ;;
+    *) echo "exit status $1" ;;
+  esac
 }
 
 # After a rejected sign-in (wrong e-mail/password, lock, rate limit, new terms) we do not try again for
@@ -1570,6 +1607,24 @@ note_cmd() {
   exit 0
 }
 
+# `script --show-error`: started by clicking an error line in the menu; shows the last failed exchange with the server in a dialog
+# (Copy puts the text on the clipboard). Without a recorded exchange it says so.
+show_error_cmd() {
+  local ep url code rc body msg="" when
+  if [ -r "$LASTERR" ]; then
+    { IFS= read -r ep; IFS= read -r url; IFS= read -r code; IFS= read -r rc; IFS= read -r body; } < "$LASTERR"
+    [[ $ep =~ ^[0-9]+$ ]] && when=$(date -r "$ep" '+%d-%m-%Y %H:%M:%S' 2>/dev/null)
+    msg="$(tr_ "$T_ERR_DLG_WHEN" "t=${when:-?}")"$'\n'"$(tr_ "$T_ERR_DLG_REQ" "r=${url#https://}")"$'\n'
+    if [ "${code:-000}" = 000 ]; then msg="$msg$(tr_ "$T_ERR_DLG_NORESP" "x=$(curl_why "${rc:-0}")")"
+    else msg="$msg$(tr_ "$T_ERR_DLG_CODE" "c=$code")"$'\n'"$T_ERR_DLG_BODY ${body:-$T_ERR_DLG_EMPTY}"; fi
+  else msg=$T_ERR_DLG_NONE; fi
+  osascript -e 'on run argv' \
+    -e 'set r to display dialog (item 1 of argv) with title (item 2 of argv) buttons {(item 3 of argv), "OK"} default button "OK"' \
+    -e 'if button returned of r is (item 3 of argv) then set the clipboard to (item 1 of argv)' \
+    -e 'end run' "$msg" "$T_ERR_DLG_TITLE" "$T_ERR_DLG_COPY" >/dev/null 2>&1
+  exit 0
+}
+
 # --- the one-shot command line modes ---------------------------------------------------------------------------
 # dispatch_mode ARGS: `script --report DAYS`, `--export DAYS|all`, `--snooze MINUTES|morning|off` and `--note ...` are started
 # from the Tools / Notes / Alerts / Reports menus (or a terminal). Each mode does its job and ends the script; any other
@@ -1580,18 +1635,10 @@ dispatch_mode() {
     --export) generate_export "${2:-30}" ;;
     --snooze) snooze_cmd "${2:-}" ;;
     --note)   shift; note_cmd "$@" ;;
+    --show-error) show_error_cmd ;;
   esac
 }
-dispatch_mode "$@"
 
-# jq does all the JSON work; without it nothing else can succeed, so say so plainly.
-if ! command -v jq >/dev/null 2>&1; then
-  echo "🩸 ?"; echo "---"; echo "$T_ERR_NOJQ"; print_footer; exit 0
-fi
-
-if [ -z "$EMAIL" ]; then
-  echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
-fi
 
 # derive_reason: the reason for a missing reading, based on the last server reply.
 derive_reason() {
@@ -1602,6 +1649,18 @@ derive_reason() {
     200) jq -e '.data | type == "array" and length == 0' >/dev/null 2>&1 <<<"$HTTP_BODY" && echo noconn || echo unknown ;;
     *)   echo unknown ;;
   esac
+}
+
+# err_line TEXT: an error line of the menu in red; when the reason comes from an exchange with the server that was recorded,
+# clicking it shows the server's reply (--show-error).
+err_line() {
+  case $reason in
+    rejected|terms|network|ratelimit|server|noconn|unknown)
+      if [ -r "$LASTERR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+        echo "$1 | color=red shell=$SELF param1=--show-error terminal=false"; return 0
+      fi ;;
+  esac
+  echo "$1 | color=red"
 }
 
 # reason_text: a readable description of the reason (in the user's language), with the time to the next attempt.
@@ -1658,86 +1717,6 @@ save_targets() {
   ensure_dir "${TARGETS_FILE%/*}"; echo "$acc_tlow $acc_thigh" > "$TARGETS_FILE" 2>/dev/null
 }
 
-HTTP_CODE=""; HTTP_BODY=""; reason=""; BACKOFF_LEFT=""; LOGIN_CODE=""
-[ -f "$CACHE" ] && fetch
-data=$HTTP_BODY
-extract_m
-if [ -z "$m" ]; then
-  # We sign in only when the token is missing or the server rejected it (401/403). A network error, 5xx or 429
-  # is no reason to sign in again: we show the last known reading.
-  if [ ! -f "$CACHE" ] || [[ $HTTP_CODE == 401 || $HTTP_CODE == 403 ]] \
-     || jq -e '.message == "notAuthenticated"' >/dev/null 2>&1 <<<"$data"; then
-    if login_allowed; then   # during a pause login_allowed sets reason
-      if login; then
-        fetch; data=$HTTP_BODY
-        extract_m
-      else reason=$LOGIN_ERR; fi
-    fi
-  fi
-fi
-
-# LLU_PATIENT names nobody (or several people): say so instead of showing someone else's glucose.
-if [ -n "$patient_err" ]; then
-  sel_txt=${LLU_PATIENT//|/ }; sel_txt=${sel_txt//[[:cntrl:]]/}; sel_txt=${sel_txt:0:40}
-  echo "🩸 ?"; echo "---"
-  echo "$(tr_ "$T_ERR_PATIENT" "p=$sel_txt" "n=$patient_n") | color=red"
-  echo "$patient_list"
-  print_footer; exit 0
-fi
-
-# The caches hold one person's data (last reading, change, recent readings, sensor, target range, alert state). When the
-# person changes (the first connection is replaced, or LLU_PATIENT is edited while there is no connection and the reply
-# cannot say who it is), they are dropped, so nothing of the previous person is shown as "last known" or compared with
-# the new readings. cache/patient holds the id of the person and the LLU_PATIENT it was chosen with.
-PATIENT_FILE="$CACHE_DIR/patient"
-prev_pid=""; prev_sel=""
-[ -r "$PATIENT_FILE" ] && { IFS= read -r prev_pid; IFS= read -r prev_sel; } < "$PATIENT_FILE"
-if [ -n "$prev_pid" ]; then
-  reset=""
-  if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]]; then [ "$prev_pid" != "$pid" ] && reset=1
-  elif [ -z "$m" ] && [ "$prev_sel" != "$LLU_PATIENT" ]; then reset=1; fi
-  if [ -n "$reset" ]; then
-    rm -f "$PATIENT_FILE" "$LAST" "$CACHE_DIR/delta" "$CACHE_DIR/recent" "$CACHE_DIR/sensor" "$CACHE_DIR/targets" "$ALERT_STATE".* "$CACHE_DIR"/logged "$CACHE_DIR"/logged.*
-    prev_pid=""; prev_sel=""
-  fi
-fi
-if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]] && [ "$prev_pid $prev_sel" != "$pid $LLU_PATIENT" ]; then
-  ensure_dir "$CACHE_DIR"; printf '%s\n%s\n' "$pid" "$LLU_PATIENT" > "$PATIENT_FILE" 2>/dev/null
-fi
-
-# No reply (network, API, sign-in): show the last known reading marked "offline".
-offline=""
-if [ -z "$m" ]; then
-  [ -n "$reason" ] || reason=$(derive_reason)
-  m=""; [ -r "$LAST" ] && read -r m < "$LAST"
-  if [ -z "$m" ]; then
-    echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; echo "$(reason_text) | color=red"; print_footer; exit 0
-  fi
-  offline=1
-fi
-
-# One jq call for all three fields (FactoryTimestamp is UTC, so there is no time-zone problem).
-IFS='|' read -r val trend fts <<<"$(jq -r '[.ValueInMgPerDl, .TrendArrow, (.FactoryTimestamp // "")] | map(tostring) | join("|")' <<<"$m" 2>/dev/null)"
-
-# API data is untrusted: bash treats values in (( )) and in array indexes as arithmetic expressions
-# (which may contain $(...)), so before use they must be plain numbers.
-if ! [[ $val =~ ^[0-9]{1,4}$ ]]; then
-  echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; print_footer; exit 0
-fi
-val=$(( 10#$val ))                   # no interpretation of leading zeros as octal
-[[ $trend =~ ^[1-5]$ ]] || trend=0   # unknown trend => "?"
-
-# Save the validated fresh reading in case there is no connection on the next refresh.
-if [ -z "$offline" ]; then
-  save_targets
-  ensure_dir "${LAST%/*}"
-  # Temporary file with the PID: parallel runs (manual + automatic refresh) do not overwrite each other's data.
-  { printf '%s\n' "$m" > "$LAST.tmp.$$" && mv "$LAST.tmp.$$" "$LAST"; } 2>/dev/null || rm -f "$LAST.tmp.$$"
-fi
-
-arrows=("?" "↓" "↘" "→" "↗" "↑")
-arrow=${arrows[$trend]}
-
 # Age of the measurement in minutes (the sensor sends a reading about every minute; above the threshold the data is stale).
 # FactoryTimestamp ("MM/DD/YYYY H:MM:SS AM|PM", UTC) is parsed by hand, without `date`: this does not depend on
 # the macOS region settings and it saves a process. Result: epoch (or empty for a bad format).
@@ -1756,23 +1735,11 @@ parse_fts() {
   doe=$(( yoe * 365 + yoe / 4 - yoe / 100 + doy ))
   epoch=$(( (era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + sec ))
 }
-age=""; epoch=""; d_iso=""; t_hm=""; d_file=""; when_txt="?"
-if parse_fts "$fts"; then
-  age=$(( ( NOW - epoch ) / 60 ))
-  (( age < 0 )) && age=0   # slight clock skew
-  # A single `date` call gives all the local forms of the time (log and menu text).
-  IFS='|' read -r d_iso t_hm d_file when_txt <<<"$(date -r "$epoch" '+%Y-%m-%d|%H:%M|%d-%m-%Y|%d-%m-%Y %H:%M:%S' 2>/dev/null)"
-  [ -n "$when_txt" ] || when_txt="?"
-fi
-
-# The displayed form of the value (mg/dL or mmol/L) for the menu bar, alerts and the dropdown.
-fmt_into vtxt "$val"
 
 # update_delta: change relative to the previous (different) reading. The file cache/delta holds
 # "epoch value previous_epoch previous_value", so the previous value is not lost when
 # the same reading is seen on several consecutive refreshes. The change is shown if the gap is 1-30 min.
 DELTA_FILE="$CACHE_DIR/delta"
-delta_txt=""
 update_delta() {
   local ce="" cv="" pe="" pv="" dmg abs n sign dtxt t
   [ -r "$DELTA_FILE" ] && read -r ce cv pe pv < "$DELTA_FILE"
@@ -1792,7 +1759,6 @@ update_delta() {
   else dtxt=$abs; fi
   delta_txt=$(tr_ "$T_DELTA" "d=$sign$dtxt" "u=$UNIT_TXT" "n=$n")
 }
-[ -n "${epoch:-}" ] && update_delta
 
 # compute_stats: statistics from the log for the last 24 h (today's and yesterday's file): count, min, max, mean,
 # share of readings below/in/above the range, variability (SD and CV), the low episodes (count, total minutes,
@@ -2031,43 +1997,6 @@ print_patient() {
   else echo "$(tr_ "$T_PATIENT_HINT" "n=$patient_name" "c=$patient_n") | color=orange"; echo "--$patient_list"; fi
 }
 
-# Log only fresh, validated readings (not the last known one while offline).
-if [ -z "$offline" ] && [ -n "${epoch:-}" ]; then
-  backfill_log "$epoch"    # first fill the gap (entries older than the current one), then log the current reading
-  log_reading "$epoch" "$val"
-fi
-
-age_short=""
-if [ -z "$age" ]; then
-  age_txt="$T_AGE_UNKNOWN"; stale=" ⚠️"
-elif (( age < 1 )); then
-  age_txt="$T_JUST_NOW"; stale=""
-elif (( age >= 60 )); then
-  age_short="$(( age / 60 ))h"
-  age_txt=$(tr_ "$T_AGO_HM" "h=$(( age / 60 ))" "m=$(( age % 60 ))"); stale=" ⚠️${age_short}"
-else
-  age_short="${age}m"
-  age_txt=$(tr_ "$T_AGO_MIN" "n=$age"); stale=""
-  (( age >= STALE_MIN )) && stale=" ⚠️${age_short}"
-fi
-
-# No connection: always a warning, even if the last reading is still fresh.
-if [ -n "$offline" ]; then
-  stale=" ⚠️${T_OFFLINE}${age_short:+ $age_short}"
-fi
-
-# Alerts: threshold alerts only for a fresh reading; when there is no fresh data (offline or the sensor
-# is silent) the no-data alert, computed from the age of the last known reading.
-if [ -n "$age" ]; then
-  if [ -z "$offline" ] && (( age < STALE_MIN )); then
-    (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
-    check_alert "$val" "$arrow"
-    check_predictive_alert
-    check_predictive_high_alert
-    check_rate_alert
-  else check_nodata_alert "$age"; fi
-fi
-
 # Sensor ending: one alert per sensor when ALERT_SENSOR_HOURS or less is left (also when it has run out). cache/alert.sensor
 # holds the activation time of the sensor that was announced; show_alert deletes it when no window could be shown, so a
 # failed alert is retried. A snoozed alert is not recorded and comes after the snooze.
@@ -2087,7 +2016,6 @@ check_sensor_alert() {
   if (( rem > 0 )); then show_alert sensor "$T_ALERT_SENSOR_TITLE" "$(tr_ "$T_ALERT_SENSOR_MSG" "l=$(fmt_span "$rem")")"
   else show_alert sensor "$T_ALERT_SENSOR_TITLE" "$(tr_ "$T_ALERT_SENSOR_EXPIRED_MSG" "l=$(fmt_span $(( -rem )))")"; fi
 }
-(( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert
 
 # --- menu bar as an image --------------------------------------------------------------------
 # The image (PNG, 2x) is drawn by AppKit through JavaScript for Automation (osascript, no dependencies) and
@@ -2152,34 +2080,186 @@ print_menubar_title() {
   echo "${vtxt} ${arrow}${stale}${color}"
   echo "---"
 }
-
-color=""
-(( val < GLUCOSE_LOW ))  && color=" | color=red"
-(( val > GLUCOSE_HIGH )) && color=" | color=orange"
-[ -n "$stale" ] && [ -z "$color" ] && color=" | color=gray"
-
-print_menubar_title
 # We format the measurement time ourselves, from the epoch (local time). Raw API text would reach the menu, where
 # "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
 # The facts about the reading (when, change, sensor) are collected for the Info submenu in the footer (print_footer).
 info_row() { if [[ $1 == *" | "* ]]; then INFO_ROWS="$INFO_ROWS--$1 $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS--$1 | $NOOP"$'\n'; fi; }
-INFO_ROWS=""
-info_row "$T_MEASURED: $when_txt ($age_txt)"
-[ -n "$delta_txt" ] && info_row "$delta_txt"
-sensor_txt=$(print_sensor); [ -n "$sensor_txt" ] && info_row "$sensor_txt"
-print_patient
-# While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
-if snoozed; then
-  fmt_into urgent_txt "$URGENT_LOW"
-  echo "$(tr_ "$T_SNOOZE_ACTIVE" "t=$(date -r "$snooze_until" +%H:%M)" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
-fi
-if [ -n "$offline" ]; then
-  echo "$T_OFFLINE_MSG | color=red"
-  echo "$(reason_text) | color=red"
-elif [ -n "$stale" ]; then
-  echo "$T_STALE_MSG | color=red"
-fi
-print_stats
-print_gmi
-print_footer
-exit 0
+
+# --- main -----------------------------------------------------------------------------------------------------
+# main: the normal run (a SwiftBar refresh): checks, fetch (sign in when needed), the reading, the log, the alerts and the menu.
+# Everything above only defines functions and reads the settings, so a test can source this file without running a refresh;
+# the line at the very end starts main only when the file is run as a script.
+main() {
+  dispatch_mode "$@"
+  # jq does all the JSON work; without it nothing else can succeed, so say so plainly.
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "🩸 ?"; echo "---"; echo "$T_ERR_NOJQ"; print_footer; exit 0
+  fi
+
+  if [ -z "$EMAIL" ]; then
+    echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
+  fi
+
+  HTTP_CODE=""; HTTP_BODY=""; reason=""; BACKOFF_LEFT=""; LOGIN_CODE=""
+  [ -f "$CACHE" ] && fetch
+  data=$HTTP_BODY
+  extract_m
+  if [ -z "$m" ]; then
+    # We sign in only when the token is missing or the server rejected it (401/403). A network error, 5xx or 429
+    # is no reason to sign in again: we show the last known reading.
+    if [ ! -f "$CACHE" ] || [[ $HTTP_CODE == 401 || $HTTP_CODE == 403 ]] \
+       || jq -e '.message == "notAuthenticated"' >/dev/null 2>&1 <<<"$data"; then
+      if login_allowed; then   # during a pause login_allowed sets reason
+        if login; then
+          fetch; data=$HTTP_BODY
+          extract_m
+        else reason=$LOGIN_ERR; fi
+      fi
+    fi
+  fi
+
+  # LLU_PATIENT names nobody (or several people): say so instead of showing someone else's glucose.
+  if [ -n "$patient_err" ]; then
+    sel_txt=${LLU_PATIENT//|/ }; sel_txt=${sel_txt//[[:cntrl:]]/}; sel_txt=${sel_txt:0:40}
+    echo "🩸 ?"; echo "---"
+    echo "$(tr_ "$T_ERR_PATIENT" "p=$sel_txt" "n=$patient_n") | color=red"
+    echo "$patient_list"
+    print_footer; exit 0
+  fi
+
+  # The caches hold one person's data (last reading, change, recent readings, sensor, target range, alert state). When the
+  # person changes (the first connection is replaced, or LLU_PATIENT is edited while there is no connection and the reply
+  # cannot say who it is), they are dropped, so nothing of the previous person is shown as "last known" or compared with
+  # the new readings. cache/patient holds the id of the person and the LLU_PATIENT it was chosen with.
+  PATIENT_FILE="$CACHE_DIR/patient"
+  prev_pid=""; prev_sel=""
+  [ -r "$PATIENT_FILE" ] && { IFS= read -r prev_pid; IFS= read -r prev_sel; } < "$PATIENT_FILE"
+  if [ -n "$prev_pid" ]; then
+    reset=""
+    if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]]; then [ "$prev_pid" != "$pid" ] && reset=1
+    elif [ -z "$m" ] && [ "$prev_sel" != "$LLU_PATIENT" ]; then reset=1; fi
+    if [ -n "$reset" ]; then
+      rm -f "$PATIENT_FILE" "$LAST" "$CACHE_DIR/delta" "$CACHE_DIR/recent" "$CACHE_DIR/sensor" "$CACHE_DIR/targets" "$ALERT_STATE".* "$CACHE_DIR"/logged "$CACHE_DIR"/logged.*
+      prev_pid=""; prev_sel=""
+    fi
+  fi
+  if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]] && [ "$prev_pid $prev_sel" != "$pid $LLU_PATIENT" ]; then
+    ensure_dir "$CACHE_DIR"; printf '%s\n%s\n' "$pid" "$LLU_PATIENT" > "$PATIENT_FILE" 2>/dev/null
+  fi
+
+  # No reply (network, API, sign-in): show the last known reading marked "offline".
+  offline=""
+  if [ -z "$m" ]; then
+    [ -n "$reason" ] || reason=$(derive_reason)
+    # remember what the server said, unless this run made no new request about it (the sign-in pause)
+    case $reason in rejected|terms|network|ratelimit|server|noconn|unknown) [ -n "${HTTP_URL:-}" ] && [ -z "$BACKOFF_LEFT" ] && save_exchange ;; esac
+    m=""; [ -r "$LAST" ] && read -r m < "$LAST"
+    if [ -z "$m" ]; then
+      echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; err_line "$(reason_text)"; print_footer; exit 0
+    fi
+    offline=1
+  fi
+
+  # One jq call for all three fields (FactoryTimestamp is UTC, so there is no time-zone problem).
+  IFS='|' read -r val trend fts <<<"$(jq -r '[.ValueInMgPerDl, .TrendArrow, (.FactoryTimestamp // "")] | map(tostring) | join("|")' <<<"$m" 2>/dev/null)"
+
+  # API data is untrusted: bash treats values in (( )) and in array indexes as arithmetic expressions
+  # (which may contain $(...)), so before use they must be plain numbers.
+  if ! [[ $val =~ ^[0-9]{1,4}$ ]]; then
+    echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; print_footer; exit 0
+  fi
+  val=$(( 10#$val ))                   # no interpretation of leading zeros as octal
+  [[ $trend =~ ^[1-5]$ ]] || trend=0   # unknown trend => "?"
+
+  # Save the validated fresh reading in case there is no connection on the next refresh.
+  if [ -z "$offline" ]; then
+    save_targets
+    [ -e "$LASTERR" ] && rm -f "$LASTERR"      # the server answers again: the old failure is history
+    ensure_dir "${LAST%/*}"
+    # Temporary file with the PID: parallel runs (manual + automatic refresh) do not overwrite each other's data.
+    { printf '%s\n' "$m" > "$LAST.tmp.$$" && mv "$LAST.tmp.$$" "$LAST"; } 2>/dev/null || rm -f "$LAST.tmp.$$"
+  fi
+
+  arrows=("?" "↓" "↘" "→" "↗" "↑")
+  arrow=${arrows[$trend]}
+  age=""; epoch=""; d_iso=""; t_hm=""; d_file=""; when_txt="?"
+  if parse_fts "$fts"; then
+    age=$(( ( NOW - epoch ) / 60 ))
+    (( age < 0 )) && age=0   # slight clock skew
+    # A single `date` call gives all the local forms of the time (log and menu text).
+    IFS='|' read -r d_iso t_hm d_file when_txt <<<"$(date -r "$epoch" '+%Y-%m-%d|%H:%M|%d-%m-%Y|%d-%m-%Y %H:%M:%S' 2>/dev/null)"
+    [ -n "$when_txt" ] || when_txt="?"
+  fi
+
+  # The displayed form of the value (mg/dL or mmol/L) for the menu bar, alerts and the dropdown.
+  fmt_into vtxt "$val"
+  delta_txt=""
+  [ -n "${epoch:-}" ] && update_delta
+
+  # Log only fresh, validated readings (not the last known one while offline).
+  if [ -z "$offline" ] && [ -n "${epoch:-}" ]; then
+    backfill_log "$epoch"    # first fill the gap (entries older than the current one), then log the current reading
+    log_reading "$epoch" "$val"
+  fi
+
+  age_short=""
+  if [ -z "$age" ]; then
+    age_txt="$T_AGE_UNKNOWN"; stale=" ⚠️"
+  elif (( age < 1 )); then
+    age_txt="$T_JUST_NOW"; stale=""
+  elif (( age >= 60 )); then
+    age_short="$(( age / 60 ))h"
+    age_txt=$(tr_ "$T_AGO_HM" "h=$(( age / 60 ))" "m=$(( age % 60 ))"); stale=" ⚠️${age_short}"
+  else
+    age_short="${age}m"
+    age_txt=$(tr_ "$T_AGO_MIN" "n=$age"); stale=""
+    (( age >= STALE_MIN )) && stale=" ⚠️${age_short}"
+  fi
+
+  # No connection: always a warning, even if the last reading is still fresh.
+  if [ -n "$offline" ]; then
+    stale=" ⚠️${T_OFFLINE}${age_short:+ $age_short}"
+  fi
+
+  # Alerts: threshold alerts only for a fresh reading; when there is no fresh data (offline or the sensor
+  # is silent) the no-data alert, computed from the age of the last known reading.
+  if [ -n "$age" ]; then
+    if [ -z "$offline" ] && (( age < STALE_MIN )); then
+      (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
+      check_alert "$val" "$arrow"
+      check_predictive_alert
+      check_predictive_high_alert
+      check_rate_alert
+    else check_nodata_alert "$age"; fi
+  fi
+  (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert
+
+  color=""
+  (( val < GLUCOSE_LOW ))  && color=" | color=red"
+  (( val > GLUCOSE_HIGH )) && color=" | color=orange"
+  [ -n "$stale" ] && [ -z "$color" ] && color=" | color=gray"
+
+  print_menubar_title
+  INFO_ROWS=""
+  info_row "$T_MEASURED: $when_txt ($age_txt)"
+  [ -n "$delta_txt" ] && info_row "$delta_txt"
+  sensor_txt=$(print_sensor); [ -n "$sensor_txt" ] && info_row "$sensor_txt"
+  print_patient
+  # While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
+  if snoozed; then
+    fmt_into urgent_txt "$URGENT_LOW"
+    echo "$(tr_ "$T_SNOOZE_ACTIVE" "t=$(date -r "$snooze_until" +%H:%M)" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
+  fi
+  if [ -n "$offline" ]; then
+    echo "$T_OFFLINE_MSG | color=red"
+    err_line "$(reason_text)"
+  elif [ -n "$stale" ]; then
+    echo "$T_STALE_MSG | color=red"
+  fi
+  print_stats
+  print_gmi
+  print_footer
+  exit 0
+}
+
+[[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"

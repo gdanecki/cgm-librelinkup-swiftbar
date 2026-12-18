@@ -25,6 +25,8 @@ Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for
   `NOW` honours `NOW_FIX`, which lets a test move the clock (the predictive alert and snooze tests simulate hours minute by minute).
 - **Independent oracles.** The report and the export are checked against numbers recomputed in Python from the same CSV
   files (`tests/oracle/`), so the plugin's `awk` is not compared with itself.
+- **Sourcing.** The plugin defines everything and starts `main` only when it is run as a script, so `t_meta.sh` can `source` it and call single
+  functions (`fmt_into`, `tr_`, `ver_gt`, `is_meal_note`, ...), which is handy for pure logic that is awkward to reach through the menu.
 - **Repository checks** (`t_meta.sh`): syntax under bash 3.2, version numbers (script header, `VERSION`, CHANGELOG), `en.lang` and
   `pl.lang` having the same keys, every used key being defined and every defined key used, the built-in English copy being up
   to date, documentation links, every setting being documented, no personal data, and the timestamp parser against `date`.

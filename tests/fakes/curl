@@ -1,5 +1,6 @@
 #!/bin/bash
 # Fake curl for the test-suite: answers like the LibreLinkUp API. Behaviour comes from FK_* variables:
+#   FK_BODY      the reply body for a 3-digit FK_MODE (default {})
 #   FK_MODE      good (default) | network | <3-digit HTTP code> | noconn | nomeasure | expired | rejected | terms |
 #                redirect | minver
 #   FK_VAL / FK_TREND / FK_AGE_MIN   reading value, TrendArrow, age of the reading in minutes
@@ -56,8 +57,8 @@ graph() {
 old_version() { [ "$ver" != 4.99.0 ] && [ "$(printf '%s\n4.99.0' "$ver" | sort -V | head -1)" = "$ver" ]; }
 
 case "${FK_MODE:-good}" in
-  network) out "" 000 ;;
-  [0-9][0-9][0-9]) out '{}' "$FK_MODE" ;;
+  network) out "" 000; exit 6 ;;                  # curl's "could not resolve host"
+  [0-9][0-9][0-9]) fbody="{}"; [ -n "${FK_BODY:-}" ] && fbody=$FK_BODY; out "$fbody" "$FK_MODE" ;;
   noconn) out '{"data":[]}' 200 ;;
   nomeasure) out "{\"data\":[{\"patientId\":\"$pid\"}]}" 200 ;;
   rejected) out '{"status":2}' 401 ;;

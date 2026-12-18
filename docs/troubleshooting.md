@@ -15,6 +15,13 @@
 | Sign-in stopped working after a while | The API may reject an outdated client version. The plugin learns the required version from the server's reply (`data.minimumVersion`) and stores it in `cache/client_version`; you can also set `LLU_CLIENT_VERSION` (the version shown in the LibreLinkUp app). Delete `cache/client_version` to forget a learned value. The account or region may also have changed. |
 | Account locked after many failures | After a rejected sign-in the plugin retries only every 10 minutes (`LOGIN_BACKOFF_MIN`). Fix the Keychain password, then `rm ~/.cgm-librelinkup-swiftbar/cache/loginfail` to retry immediately. |
 
+**Click the reason line** when it comes from the server (sign-in rejected, cannot reach the server, a server error, too many requests, unexpected
+reply, or an account that follows nobody): a window shows the time, the request (for example `api-eu.libreview.io/llu/connections`), the HTTP status
+and the server's reply (or, when there was none, what curl's exit status means, e.g. "could not resolve the host name"). *Copy* puts the text on the
+clipboard, handy for a bug report. The reply is cut at 1500 characters and token-like values are masked; the request itself, with the password, is
+never stored. It is kept in `cache/lasterror` until the server answers normally again. Problems that are not about a reply (no password in the
+Keychain, no e-mail, no `jq`) have nothing to show and are not clickable.
+
 **Reason lines** (shown in your language, texts `T_ERR_*` in `i18n/`):
 
 | Message | Meaning / fix |

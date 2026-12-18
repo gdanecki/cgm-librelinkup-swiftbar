@@ -37,6 +37,7 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `lang` | detected macOS language |
 | `logged` | epoch of the last logged reading (de-duplication, gap filling) |
 | `region`, `client_version` | learned region redirect and client version |
+| `lasterror` | the last failed exchange with the server (time, URL, HTTP status, curl status, the reply), shown by clicking an error line |
 | `loginfail` | time, kind and code of the last rejected sign-in (back-off) |
 | `alert.{low,high,nodata}` | time of the last alert of each kind (a short-lived `.lock` guards the update); `alert.sensor` holds the activation time of the sensor already announced |
 | `patient` | id of the person shown and the `LLU_PATIENT` it was chosen with (caches are dropped when it changes) |

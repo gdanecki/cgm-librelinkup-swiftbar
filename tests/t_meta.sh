@@ -61,7 +61,8 @@ test_no_personal_data_in_the_repository() {
 
 test_every_setting_is_documented() {
   local keys k missing_doc="" missing_ex=""
-  keys=$(sed -n 's/^  CFG_KEYS="\(.*\)"/\1/p' "$SCRIPT")
+  keys=$(sed -n 's/^ *CFG_KEYS="\(.*\)"$/\1/p' "$SCRIPT")
+  assert_match "$(printf '%s\n' $keys | wc -l | tr -d ' ')" '^[3-9][0-9]$' "the list of settings was found in the script (not an empty list that checks nothing)"
   for k in $keys; do
     grep -q "\`$k\`" "$ROOT/docs/configuration.md" || missing_doc="$missing_doc $k"
     grep -q "$k" "$ROOT/config.example" || missing_ex="$missing_ex $k"
@@ -132,6 +133,35 @@ test_documentation_images_exist_and_are_not_huge() {
     assert_eq "$(( $(wc -c < "$img") < 600000 ? 1 : 0 ))" "1" "$(basename "$img") is under 600 KB"
   done
   assert_eq "$(( n >= 2 ? 1 : 0 ))" "1" "the documentation images are in docs/images ($n found)"
+}
+
+# --- the file can be sourced: it defines everything and runs nothing --------------------------------------------------
+# src_run SNIPPET: sources the (patched) plugin in a clean environment, then runs the snippet in the same shell.
+src_run() {
+  env -i HOME="$H" PATH="$SB/bin:$ORIG_PATH" SB="$SB" LLU_EMAIL=x@y.z LANG_CODE=en ACCOUNT_TARGETS=0 LOG_ENABLED=0 \
+      LLU_CONFIG="$SB/no-such-config" /bin/bash -c '. "$1"; shift; eval "$1"' _ "$SB/plugin.sh" "$1"
+}
+
+test_sourcing_runs_no_refresh() {
+  local out; out=$(src_run 'echo "main is $(type -t main)"')
+  assert_eq "$out" "main is function" "sourcing prints nothing of its own and defines main"
+  assert_no_file "$SB/curl.log" "no request was made"
+  assert_no_file "$C/last" "and nothing was cached"
+  assert_eq "$(env -i HOME="$H" PATH="$SB/bin:$ORIG_PATH" SB="$SB" LLU_EMAIL=x@y.z LANG_CODE=en LLU_CONFIG="$SB/no-such-config" /bin/bash "$SB/plugin.sh" | head -1)" "120 →" "run as a script it still does the whole refresh"
+}
+
+test_functions_can_be_called_one_by_one() {
+  assert_eq "$(src_run 'fmt_into v 180; echo "$v"')" "180" "fmt_into in mg/dL"
+  assert_eq "$(src_run 'GLUCOSE_UNIT=mmol; fmt_into v 180; echo "$v"')" "10.0" "fmt_into in mmol/L"
+  assert_eq "$(src_run 'tr_ "{a} and {b}" a=1 b=two')" "1 and two" "tr_ substitutes placeholders"
+  assert_eq "$(src_run 'ver_gt 4.16.1 4.16.0 && echo newer; ver_gt 4.2.0 4.16.0 || echo older')" "newer
+older" "ver_gt compares versions numerically"
+  assert_eq "$(src_run 'html_esc "<a & b>"')" "&lt;a &amp; b&gt;" "html_esc"
+  assert_eq "$(src_run 'is_meal_note "Big LUNCH" && echo yes; is_meal_note "walk" || echo no')" "yes
+no" "is_meal_note is case-insensitive"
+  assert_eq "$(src_run 'fmt_span 93600')" "1 d 2 h" "fmt_span"
+  assert_eq "$(src_run 'note_preset_ok "Meal" && echo ok; note_preset_ok "a|b" || echo bad')" "ok
+bad" "note_preset_ok refuses a pipe"
 }
 
 run_tests

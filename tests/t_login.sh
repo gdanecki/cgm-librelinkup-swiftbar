@@ -109,5 +109,70 @@ test_unsafe_token_is_not_used() {
   assert_eq "$(logins)" "1" "it is treated as invalid and the plugin signs in again"
 }
 
+# --- clicking an error line shows what the server said --------------------------------------------------------------
+test_error_line_links_to_the_servers_reply() {
+  local out; out=$(plug FK_MODE=503)
+  assert_contains "$out" "LibreLinkUp server error (HTTP 503) | color=red shell=$SB/plugin.sh param1=--show-error terminal=false" "a server error line can be clicked"
+  assert_file "$C/lasterror" "the failed exchange was recorded"
+  assert_eq "$(stat -f %Lp "$C/lasterror")" "600" "privately"
+  plug -- --show-error >/dev/null
+  local d; d=$(cat "$SB/errdialog.log")
+  assert_contains "$d" "Request: api-eu.libreview.io/llu/connections" "the dialog names the request"
+  assert_contains "$d" "HTTP status: 503" "the status"
+  assert_contains "$d" "Server response: {}" "and the server's reply"
+  assert_contains "$d" "title: LibreLinkUp server response" "with a title"
+  assert_contains "$d" "copy: Copy" "and a Copy button"
+  assert_not_contains "$(cat "$SB/curl.log")" "show-error" "(showing it makes no request)"
+}
+
+test_network_error_line_explains_curls_status() {
+  local out; out=$(plug FK_MODE=network)
+  assert_contains "$out" "param1=--show-error" "an unreachable server: clickable too"
+  plug -- --show-error >/dev/null
+  assert_contains "$(cat "$SB/errdialog.log")" "No response from the server (could not resolve the host name)" "curl's exit status in words"
+  out=$(plug FK_MODE=network LANG_CODE=pl); plug LANG_CODE=pl -- --show-error >/dev/null
+  assert_contains "$(cat "$SB/errdialog.log")" "Brak odpowiedzi serwera" "Polish"
+}
+
+test_error_reply_is_cleaned_before_it_is_stored() {
+  plug FK_MODE=503 FK_BODY='{"data":{"authTicket":{"token":"SECRET.abc-1"}},"x":1}' >/dev/null
+  assert_not_contains "$(cat "$C/lasterror")" "SECRET" "a token in the reply is masked"
+  assert_contains "$(cat "$C/lasterror")" '"token":"***"' "and the rest of the reply is kept"
+  plug FK_MODE=503 FK_BODY="$(printf 'x%.0s' $(seq 1 4000))" >/dev/null
+  assert_eq "$(sed -n 5p "$C/lasterror" | wc -c | tr -d ' ')" "1501" "a long reply is cut at 1500 characters"
+  plug FK_MODE=503 FK_BODY="$(printf 'a\001b\033[31mc')" >/dev/null
+  assert_not_contains "$(sed -n 5p "$C/lasterror" | LC_ALL=C tr -d ' [:print:]')" "a" "control characters are replaced"
+  assert_not_contains "$(cat "$C/lasterror")" "password" "the request, with the password, is never stored"
+}
+
+test_error_record_is_dropped_when_the_server_answers_again() {
+  plug FK_MODE=503 >/dev/null
+  assert_file "$C/lasterror" "recorded"
+  local out; out=$(plug)
+  assert_no_file "$C/lasterror" "a good reply removes it"
+  assert_not_contains "$out" "show-error" "and no error line is left to click"
+}
+
+test_login_pause_keeps_the_signin_reply_and_local_errors_have_no_link() {
+  local t out; t=$(date +%s); rm -f "$C/token"
+  out=$(plug FK_MODE=rejected NOW_FIX=$t)
+  assert_contains "$out" "Sign-in rejected by the server (HTTP 401)" "the sign-in was rejected"
+  assert_contains "$out" "param1=--show-error" "its reply can be shown"
+  local before; before=$(cat "$C/lasterror")
+  out=$(plug FK_MODE=rejected NOW_FIX=$((t + 60)))
+  assert_contains "$out" "next attempt in" "during the pause no new request is made"
+  assert_eq "$(cat "$C/lasterror")" "$before" "so the recorded reply is still the sign-in's"
+  assert_contains "$out" "param1=--show-error" "and is still clickable"
+  rm -f "$C"/lasterror "$C/token" "$C/loginfail"
+  out=$(plug FK_NO_PASSWORD=1)
+  assert_contains "$out" "Password not found in the macOS Keychain" "a local problem (no password)"
+  assert_not_contains "$out" "show-error" "has nothing from the server to show"
+}
+
+test_show_error_without_a_record() {
+  plug -- --show-error >/dev/null
+  assert_contains "$(cat "$SB/errdialog.log")" "No failed request is recorded" "a plain message"
+}
+
 run_tests
 finish

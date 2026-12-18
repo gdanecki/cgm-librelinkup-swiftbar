@@ -13,6 +13,12 @@ if [[ "$*" == *"default answer"* ]]; then
   [ -n "${FK_NOTE+x}" ] || exit 1
   printf '%s\n' "$FK_NOTE"; exit 0
 fi
+# The "server response" dialog of an error line: the message is the third argument from the end, the title and the Copy label follow.
+if [[ "$*" == *"set the clipboard"* ]]; then
+  args=("$@"); n=${#args[@]}
+  printf '%s\n' "${args[n-3]}" > "$SB/errdialog.log"; printf 'title: %s\ncopy: %s\n' "${args[n-2]}" "${args[n-1]}" >> "$SB/errdialog.log"
+  exit 0
+fi
 kind=alert; [[ "$*" == *"display notification"* ]] && kind=notification
 t=""; m=""; for a in "$@"; do t=$m; m=$a; done
 case "${FK_OSA:-}:$kind" in fail_all:*|fail_alert:alert) echo "$MINUTE FAILED-$kind $t | $m" >> "$SB/alerts.log"; exit 1 ;; esac
