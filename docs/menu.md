@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.16.0)
+  About / documentation (v1.17.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -123,7 +123,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
 - **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
-  very high `>250` mg/dL; shown in your unit).
+  very high `>250` mg/dL; shown in your unit). The neighbouring colours melt into each other over a few per cent of the bar.
 - **Against the consensus targets**: the time in range, below 70 and 54, above 180 and 250 mg/dL, and the CV, each with the international target
   (Battelino et al., 2019, for adults with type 1 or 2 diabetes) and whether it is met. It uses the consensus's fixed limits, not your own range.
 - **MAGE and MODD** (two more cards): the average size of the real swings (those larger than one standard deviation of the 15-minute means; a zigzag
@@ -142,9 +142,10 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   Below it, the **time in ranges by hour of the day** as stacked bars.
 - **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
   by local date.
-- **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line with the 25-75%
-  and 5-95% bands over your target range, an AGP-style chart that shows *when* highs and lows tend to happen.
-  Hours with fewer than three readings are left out.
+- **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line over a shading that
+  fades smoothly from the middle outwards (the darker, the more of the readings; the whole shaded area holds 90% of them, 5-95%), on your target
+  range: an AGP-style chart that shows *when* highs and lows tend to happen. The line and the shading are smooth curves through the hourly
+  values; hover over an hour for its median, 25-75% and 5-95% and the number of readings. Hours with fewer than three readings are left out.
 - **Comparison with the previous period** of the same length (e.g. the 14 days before the last 14): readings, coverage, mean,
   GMI, CV, time in range / below / above, number and total minutes of low episodes, each with the change. It appears when
   the previous period has data; with less than 70% coverage there, a note says the comparison is rough.

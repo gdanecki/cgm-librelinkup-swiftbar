@@ -31,6 +31,7 @@ for f in glob.glob(logdir + "/*.log"):
         allrows.append((t, int(r["value_mg_dl"]), int(ep) if ident[0] == "e" else None))
 allrows.sort(key=lambda r: (r[0], r[2] or 0))
 LO, HI = 70, 180
+hu = lambda x: int(x + 0.5)      # the plugin rounds percentages half up
 NLO, NHI = 80, 140            # the default narrow range
 
 def in_period(row, lo_epoch, lo_text, hi_epoch=None, hi_text=None):
@@ -64,9 +65,9 @@ def stats(rows, hrs):
             eps.append(cur); cur = None
     if cur:
         eps.append(cur)
-    p = lambda c: round(100 * c / n)
-    return dict(n=n, mean=round(mean), sd=round(sd), cv=round(100 * sd / mean), min=min(v), max=max(v),
-                gmi=round(3.31 + 0.02392 * gm, 1), cov=round(cov),
+    p = lambda c: hu(100 * c / n)
+    return dict(n=n, mean=round(mean), sd=round(sd), cv=hu(100 * sd / mean), min=min(v), max=max(v),
+                gmi=round(3.31 + 0.02392 * gm, 1), cov=hu(cov),
                 vl=p(sum(x < 54 for x in v)), lw=p(sum(54 <= x < LO for x in v)), ir=p(sum(LO <= x <= HI for x in v)),
                 hg=p(sum(HI < x <= 250 for x in v)), vh=p(sum(x > 250 for x in v)),
                 lows=len(eps), lowmin=sum(e[1] - e[0] + 1 for e in eps),
@@ -133,8 +134,9 @@ for row in allrows:
     if in_period(row, e0, t0, EEND, TEND):
         hod.setdefault(row[0].hour, []).append(row[1])
 med = sorted((xx(h), yy(nearest_rank(l, 50))) for h, l in hod.items() if len(l) >= 3)
-pl = re.findall(r'<polyline points="([^"]+)" fill="none" stroke="#1b4f9c"', s)
-got = sorted(tuple(map(float, p.split(","))) for seg in pl for p in seg.split())
+# the median line is a smooth path (monotone cubic curve segments); its knots, the start and the end of every segment, are the hourly medians
+pl = re.findall(r'<path d="([^"]+)" fill="none" stroke="#1b4f9c"', s)
+got = sorted(tuple(map(float, p.split(","))) for d_ in pl for p in [d_.split()[0][1:]] + [seg.split()[-1] for seg in d_.split(" C")[1:]])
 check("median line of the daily profile", len(got) == len(med) and all(abs(a[0]-b[0]) < .06 and abs(a[1]-b[1]) < .06 for a, b in zip(got, med)))
 # --- night and day (default 00:00-06:00 and the rest; the night may span midnight)
 NS, NE = (int(sys.argv[5]), int(sys.argv[6])) if len(sys.argv) > 6 else (0, 6)
@@ -143,8 +145,8 @@ currows = [r for r in allrows if in_period(r, e0, t0, EEND, TEND)]
 for name, label, sel in (("night", "Night \\(%02d:00-%02d:00\\)" % (NS, NE), is_night), ("day", "Day \\(%02d:00-%02d:00\\)" % (NE, NS), lambda t: not is_night(t))):
     v = [r[1] for r in currows if sel(r[0])]
     n = len(v); m = sum(v) / n; sd = math.sqrt(sum(x * x for x in v) / n - m * m)
-    pc = lambda c: round(100 * c / n)
-    exp = (n, round(m), round(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)),
+    pc = lambda c: hu(100 * c / n)
+    exp = (n, round(m), hu(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)),
            pc(sum(NLO <= x <= NHI for x in v)))
     mt = re.search(label + r" (\d+) (\d+) (\d+)% (\d+)% (\d+)% (\d+)% (\d+)%", text)
     got = tuple(int(x) for x in mt.groups()) if mt else None
@@ -154,8 +156,8 @@ for name, label, sel in (("weekdays", "Weekdays \\(Mon-Fri\\)", lambda t: t.week
     if not v:
         check("%s: no readings, no row" % name, re.search(label, text) is None); continue
     n = len(v); m = sum(v) / n; sd = math.sqrt(sum(x * x for x in v) / n - m * m)
-    pc = lambda c: round(100 * c / n)
-    exp = (n, round(m), round(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)),
+    pc = lambda c: hu(100 * c / n)
+    exp = (n, round(m), hu(100 * sd / m), pc(sum(LO <= x <= HI for x in v)), pc(sum(x < LO for x in v)), pc(sum(x > HI for x in v)),
            pc(sum(NLO <= x <= NHI for x in v)))
     mt = re.search(label + r" (\d+) (\d+) (\d+)% (\d+)% (\d+)% (\d+)% (\d+)%", text)
     got = tuple(int(x) for x in mt.groups()) if mt else None
@@ -167,7 +169,7 @@ def gri_of(rows):
     pcts = lambda f: 100 * sum(f(x) for x in v) / n
     return min(100.0, 3.0 * pcts(lambda x: x < 54) + 2.4 * pcts(lambda x: 54 <= x < 70) + 1.6 * pcts(lambda x: x > 250) + 0.8 * pcts(lambda x: 180 < x <= 250))
 def narrow_of(rows):
-    v = [r[1] for r in rows]; return round(100 * sum(NLO <= x <= NHI for x in v) / len(v))
+    v = [r[1] for r in rows]; return hu(100 * sum(NLO <= x <= NHI for x in v) / len(v))
 prevrows = [r for r in allrows if in_period(r, e1, t1, e0, t0)]
 g_cur, g_prev = gri_of(currows), gri_of(prevrows)
 mt = re.search(r"Time in narrow range \(%d-%d mg/dL\) (\d+)%%" % (NLO, NHI), text)
@@ -387,5 +389,15 @@ if DAYS >= 21:
              re.findall(r"<title>(\d{4}-\d\d-\d\d) \((\d+)\): (\d+)% below, (\d+)% in range, (\d+)% above; (\d+) mg/dL; CV (\d+)%; (\d+)</title>", s)]
     check("week by week: days, shares, mean, CV and readings of every week (%d weeks)" % len(exp_w), got_w == exp_w, f"{got_w} vs {exp_w}")
 
+# the shading of the daily profile: 18 faint layers per run of hours, and the numbers of every hour as a tooltip
+byh = {h_: sorted(v_) for h_, v_ in hod.items() if len(v_) >= 3}
+exp_tip = {h_: (nearest_rank(v_, 50), nearest_rank(v_, 25), nearest_rank(v_, 75), nearest_rank(v_, 5), nearest_rank(v_, 95), len(v_)) for h_, v_ in byh.items()}
+got_tip = {int(h_): tuple(map(int, rest_)) for h_, *rest_ in re.findall(r"<title>(\d\d):00: median (\d+), 25-75%: (\d+)-(\d+), 5-95%: (\d+)-(\d+) \((\d+) readings\)</title>", s)}
+check("daily profile: the median, 25-75% and 5-95% of every hour (tooltips)", got_tip == exp_tip, f"{got_tip} vs {exp_tip}")
+runs, prev_h = 0, None
+for h_ in sorted(byh):
+    if prev_h is None or h_ != prev_h + 1: runs += 1
+    prev_h = h_
+check("daily profile: 18 translucent layers fade the shading out from the median", s.count('fill="#7fa9e6" fill-opacity="0.12"') == 18 * runs, f"{s.count('fill-opacity=\"0.12\"')} layers for {runs} run(s) of hours")
 check("print stylesheet", "@media print" in s)
 sys.exit(1 if bad else 0)

@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-18
+
+### Changed
+- **Soft colour transitions in the bars** *Time in ranges* and *How fast the glucose changes*: the neighbouring colours blend into each other over a
+  few per cent of the bar instead of meeting at a hard edge (the labels are unchanged; segments with no data are skipped, so the colours that meet are
+  the ones really next to each other). The bars now also print in colour.
+- **The daily profile is smooth.** The median line and the shading are drawn as smooth curves (monotone cubic, so they never overshoot a peak or a
+  trough of the data) instead of straight segments, and the two flat bands are replaced by 18 nested translucent layers, so the colour fades smoothly
+  from the median outwards (the darker, the more of the readings; the whole shading holds 5-95% of them). Hovering over an hour shows its median,
+  25-75% and 5-95% and the number of readings.
+
 ## [1.16.0] - 2026-12-18
 
 ## [1.15.0] - 2026-12-18 - "Jonathan Archer"
@@ -313,7 +324,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.13.0...v1.14.0

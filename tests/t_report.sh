@@ -651,5 +651,26 @@ PY
   assert_eq "$res" "unmapped: none" "every fill, stroke and inline colour of the pages (14, 60 and 30 days, mg/dL and mmol/L, notes, sensors) has a rule that a theme can change"
 }
 
+test_bars_blend_their_neighbouring_colours() {
+  have_python || { skip "bars (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" now html; now=$(ep_of '2026-11-16 00:30')
+  python3 "$g" "$BASE/log" 2026-11-14 150; python3 "$g" "$BASE/log" 2026-11-15 200
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '<div class="bar fade" style="background:linear-gradient(to right, var(--in) 0%, var(--in) 1.50%, var(--in) 48.50%, var(--high) 51.50%, var(--high) 98.50%, var(--high) 100%)">' "half in range, half high: each colour holds, and they melt into each other over 3% of the bar around the middle"
+  assert_match "$html" 'flex:50;background:#2e9b4a' "the segments (and their labels) are still there"
+  assert_contains "$html" '.bar.fade div{background:transparent!important}' "and are transparent over the gradient"
+  assert_contains "$html" 'print-color-adjust:exact' "the bars print in colour"
+  python3 "$g" "$BASE/log" 2026-11-14 100; rm -f "$BASE/log/15-11-2026.log"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" 'style="background:linear-gradient(to right, var(--in) 0%, var(--in) 1.50%, var(--in) 98.50%, var(--in) 100%)"' "a single segment is one plain colour"
+  assert_contains "$html" 'var(--rs) 0%' "a flat day is all steady in the rate-of-change bar"
+  python3 "$ROOT/tests/oracle/gen_pattern.py" "$BASE/log" noisy 3; rm -f "$BASE/log/1[4-5]-11-2026.log"
+  html=$(plug LOG_ENABLED=1 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  local rate; rate=$(grep -o 'class="bar fade" style="background:linear-gradient([^"]*' <<<"$html" | tail -1)
+  assert_contains "$rate" 'var(--rff)' "a swinging curve falls fast..."
+  assert_contains "$rate" 'var(--rrf)' "...and rises fast"
+  assert_not_contains "$rate" 'var(--rs)' "and has no steady part, so the colours that meet are the fast ones"
+}
+
 run_tests
 finish

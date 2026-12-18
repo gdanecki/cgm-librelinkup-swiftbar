@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.16.0</xbar.version>
+# <xbar.version>v1.17.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.16.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.17.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -398,7 +398,7 @@ T_REP_R_IN="In range ({lo}-{hi} {u})"
 T_REP_R_HIGH="High ({hi}-{x} {u})"
 T_REP_R_VHIGH="Very high (above {x} {u})"
 T_REP_PROFILE="Daily profile"
-T_REP_PROFILE_NOTE="Every reading of the period grouped by hour of the day: median (line), 25-75% (darker band) and 5-95% (lighter band). The green area is your target range. Hours with fewer than 3 readings are left out."
+T_REP_PROFILE_NOTE="Every reading of the period grouped by hour of the day. The line is the median; the shading around it fades from the middle outwards, so the darker it is, the more of the readings lie there, and the whole shaded area holds 90% of them (5-95%). The green area is your target range. Hours with fewer than 3 readings are left out. Hover over an hour for its numbers."
 T_REP_DAYS="Day by day"
 T_REP_COL_DATE="Date"
 T_REP_COL_N="Readings"
@@ -589,6 +589,8 @@ T_REP_ASK_BAD="That is not a valid period. Use YYYY-MM-DD..YYYY-MM-DD (at most a
 T_REP_AUTO_TITLE="Glucose report"
 T_REP_AUTO_WEEK="The report of week {w} is ready (Reports -> Open saved reports)."
 T_REP_AUTO_MONTH="The report of {m} is ready (Reports -> Open saved reports)."
+T_REP_TIP_MEDIAN="median"
+T_REP_TIP_READINGS="readings"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -1188,6 +1190,19 @@ function heatcolor(v) {
   if (v <= 250) return hcol[6]
   return hcol[7]
 }
+# smoothpath(n, first): the curve through the n points (Mx[i], My[i]) as SVG path data: a monotone cubic (Fritsch-Carlson), so the line is
+# smooth but never swings above a peak or below a trough of the data. first: "M" starts a new path, "L" continues one (for the band outlines).
+function smoothpath(n, first,   i, d1, d2, h, s) {
+  for (i = 1; i < n; i++) { dx[i] = Mx[i + 1] - Mx[i]; dy[i] = (My[i + 1] - My[i]) / (dx[i] == 0 ? 1 : dx[i]) }
+  for (i = 2; i < n; i++) mk[i] = (dy[i - 1] * dy[i] <= 0) ? 0 : 2 * dy[i - 1] * dy[i] / (dy[i - 1] + dy[i])
+  mk[1] = dy[1]; mk[n] = dy[n - 1]
+  s = sprintf("%s%.1f,%.1f", first, Mx[1], My[1])
+  for (i = 1; i < n; i++) {
+    h = dx[i] / 3
+    s = s sprintf(" C%.1f,%.1f %.1f,%.1f %.1f,%.1f", Mx[i] + h, My[i] + mk[i] * h, Mx[i + 1] - h, My[i + 1] - mk[i + 1] * h, Mx[i + 1], My[i + 1])
+  }
+  return s
+}
 function closeep() { epm[epn] = eplast - epstart + 1; inep = 0 }
 $1 == "date" { next }
 { key = $1 " " $2; ep = ($5 ~ /^[0-9]+$/ && length($5) >= 9) ? $5 + 0 : 0         # epoch when the row has one
@@ -1404,27 +1419,34 @@ END {
   }
   for (hh = 0; hh <= 21; hh += 3)
     printf "G|<text x=\"%.1f\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\" fill=\"#666\">%02d:00</text>\n", xx(hh), Hh - 10, hh
-  for (band = 1; band <= 2; band++) {
-    a = (band == 1 ? "P5" : "P25"); b = (band == 1 ? "P95" : "P75"); col = (band == 1 ? "#bcd3f2" : "#7fa9e6")
+  # The shading is a stack of 18 nested bands, from the 5-95% range in to the 47.5-52.5% one, every layer faintly transparent: where more of the
+  # readings lie the layers add up, so the colour fades smoothly from the median outwards. Every band is a smooth curve through its hourly values.
+  for (layer = 0; layer < 18; layer++) {
+    lp = 5 + layer * 2.5
+    for (hh = 0; hh < 24; hh++) if (hn[hh] >= 3) { LOW[hh] = pct(hh, lp); UP[hh] = pct(hh, 100 - lp) }
     hh = 0
     while (hh < 24) {
       if (hn[hh] < 3) { hh++; continue }
       s0 = hh; while (hh < 24 && hn[hh] >= 3) hh++
       e0 = hh - 1; if (e0 == s0) continue
-      pts = ""
-      for (k = s0; k <= e0; k++) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(band == 1 ? P95[k] : P75[k]))
-      for (k = e0; k >= s0; k--) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(band == 1 ? P5[k] : P25[k]))
-      printf "G|<polygon points=\"%s\" fill=\"%s\"/>\n", pts, col
+      nm = 0; for (k = s0; k <= e0; k++) { nm++; Mx[nm] = xx(k); My[nm] = yy(UP[k]) }
+      pts = smoothpath(nm, "M")                                              # along the upper edge, then back along the lower one
+      nm = 0; for (k = e0; k >= s0; k--) { nm++; Mx[nm] = xx(k); My[nm] = yy(LOW[k]) }
+      pts = pts " " smoothpath(nm, "L") " Z"
+      printf "G|<path d=\"%s\" fill=\"#7fa9e6\" fill-opacity=\"0.12\"/>\n", pts
     }
   }
+  # the numbers of every hour as a tooltip
+  for (hh = 0; hh < 24; hh++) if (hn[hh] >= 3)
+    printf "G|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#000\" fill-opacity=\"0\"><title>%02d:00: %s %s, 25-75%%: %s-%s, 5-95%%: %s-%s (%d %s)</title></rect>\n", xx(hh) - pw / 48, top, pw / 24, ph, hh, tipmedian, fv(P50[hh]), fv(P25[hh]), fv(P75[hh]), fv(P5[hh]), fv(P95[hh]), hn[hh], tipreadings
   hh = 0
   while (hh < 24) {
     if (hn[hh] < 3) { hh++; continue }
     s0 = hh; while (hh < 24 && hn[hh] >= 3) hh++
-    e0 = hh - 1; pts = ""
-    for (k = s0; k <= e0; k++) pts = pts sprintf("%.1f,%.1f ", xx(k), yy(P50[k]))
+    e0 = hh - 1
+    nm = 0; for (k = s0; k <= e0; k++) { nm++; Mx[nm] = xx(k); My[nm] = yy(P50[k]) }
     if (e0 == s0) printf "G|<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.5\" fill=\"#1b4f9c\"/>\n", xx(s0), yy(P50[s0])
-    else printf "G|<polyline points=\"%s\" fill=\"none\" stroke=\"#1b4f9c\" stroke-width=\"2\"/>\n", pts
+    else printf "G|<path d=\"%s\" fill=\"none\" stroke=\"#1b4f9c\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n", smoothpath(nm, "M")
   }
 }'
 
@@ -1679,13 +1701,34 @@ report_analysis() {
   echo "<ul>"; printf '%s' "$items"; echo "</ul>"
 }
 
+# fade_bg "COLOUR ..." VALUE...: the CSS gradient of a segmented bar whose neighbouring colours melt into each other. Each segment keeps its own
+# colour over most of its width and blends into the next one over at most 3% of the bar (1.5% on each side of the boundary); a segment with
+# a value of 0 is skipped, so the colours that meet are the ones that really are next to each other. The colours are CSS variables, so the
+# theme still applies.
+fade_bg() {
+  local cols=$1; shift
+  awk -v cols="$cols" -v vals="$*" 'BEGIN {
+    n = split(cols, c, " "); split(vals, p, " "); S = 0; for (i = 1; i <= n; i++) S += p[i]
+    if (S <= 0) { print "none"; exit }
+    pos = 0; out = ""; lastend = 0
+    for (i = 1; i <= n; i++) if (p[i] > 0) {
+      w = p[i] * 100 / S; mid = pos + w / 2; t = (w / 2 < 1.5 ? w / 2 : 1.5); pl = w / 2 - t
+      if (out == "" && mid - pl > 0.05) out = c[i] " 0%"
+      out = out (out == "" ? "" : ", ") sprintf("%s %.2f%%", c[i], mid - pl)
+      if (pl > 0.01) out = out sprintf(", %s %.2f%%", c[i], mid + pl)
+      last = c[i]; lastend = mid + pl; pos += w
+    }
+    if (lastend < 99.95) out = out ", " last " 100%"
+    printf "linear-gradient(to right, %s)", out }'
+}
+
 # report_css: the style sheet of the report. Every colour is a CSS variable: the light palette is the default, the dark one is set on
 # <html data-theme="dark"> (REPORT_THEME=dark) or, for data-theme="auto", when the browser asks for a dark page (the system's
 # appearance); printing is always light. The charts keep their fixed colours in the markup (fill="#2e9b4a" ...), and the rules at the end
 # map each of them to a variable, so a theme only has to change variables. A test checks that every colour of the markup has a rule.
 report_css() {
-  local light='--bg:#fff;--fg:#222;--fg2:#444;--muted:#666;--border:#ddd;--rowline:#eee;--th:#f5f5f5;--cardb:#ddd;--plot:#fafafa;--grid:#ddd;--axis:#666;--zero:#888;--band:#dff3e1;--nodata:#eee;--line:#1b4f9c;--line2:#2563b0;--b595:#bcd3f2;--b2575:#7fa9e6;--vlow:#a0151b;--low:#e5322d;--in:#2e9b4a;--high:#f0a020;--vhigh:#c76a00;--heat3:#8fd19e;--heat4:#4fb76a;--rff:#3b6fb6;--rf:#9db9e0;--rs:#cfcfcf;--rr:#f2c28b;--rrf:#d9822b;--m1:#0b6fa4;--m4:#8e44ad;--m5:#16a085;--m6:#d35400;--onmark:#fff;--bartext:#fff;--seg1:#333;--seg2:#1b1f27;--bad:#c0392b'
-  local dark='--bg:#12141a;--fg:#e4e7ec;--fg2:#c3c9d2;--muted:#9aa4b2;--border:#2d333d;--rowline:#232832;--th:#1d222b;--cardb:#2d333d;--plot:#1a1e26;--grid:#2a303a;--axis:#9aa4b2;--zero:#6b7686;--band:#1f3b2b;--nodata:#242a33;--line:#7fb2ff;--line2:#7fb2ff;--b595:#26405e;--b2575:#3a6296;--vlow:#b3263a;--low:#ee6a6a;--in:#3fbf75;--high:#f0b24a;--vhigh:#e0823a;--heat3:#2d5f47;--heat4:#3a8a62;--rff:#4f84e8;--rf:#86a9ee;--rs:#3a4150;--rr:#f2b987;--rrf:#e8873b;--m1:#5aa9e6;--m4:#b48ae8;--m5:#4fd1c5;--m6:#f27c5a;--onmark:#12141a;--bartext:#0d0f13;--seg1:#e4e7ec;--seg2:#1b1f27;--bad:#ff8080'
+  local light='--bg:#fff;--fg:#222;--fg2:#444;--muted:#666;--border:#ddd;--rowline:#eee;--th:#f5f5f5;--cardb:#ddd;--plot:#fafafa;--grid:#ddd;--axis:#666;--zero:#888;--band:#dff3e1;--nodata:#eee;--line:#1b4f9c;--line2:#2563b0;--b2575:#7fa9e6;--vlow:#a0151b;--low:#e5322d;--in:#2e9b4a;--high:#f0a020;--vhigh:#c76a00;--heat3:#8fd19e;--heat4:#4fb76a;--rff:#3b6fb6;--rf:#9db9e0;--rs:#cfcfcf;--rr:#f2c28b;--rrf:#d9822b;--m1:#0b6fa4;--m4:#8e44ad;--m5:#16a085;--m6:#d35400;--onmark:#fff;--bartext:#fff;--seg1:#333;--seg2:#1b1f27;--bad:#c0392b'
+  local dark='--bg:#12141a;--fg:#e4e7ec;--fg2:#c3c9d2;--muted:#9aa4b2;--border:#2d333d;--rowline:#232832;--th:#1d222b;--cardb:#2d333d;--plot:#1a1e26;--grid:#2a303a;--axis:#9aa4b2;--zero:#6b7686;--band:#1f3b2b;--nodata:#242a33;--line:#7fb2ff;--line2:#7fb2ff;--b2575:#4b80c8;--vlow:#b3263a;--low:#ee6a6a;--in:#3fbf75;--high:#f0b24a;--vhigh:#e0823a;--heat3:#2d5f47;--heat4:#3a8a62;--rff:#4f84e8;--rf:#86a9ee;--rs:#3a4150;--rr:#f2b987;--rrf:#e8873b;--m1:#5aa9e6;--m4:#b48ae8;--m5:#4fd1c5;--m6:#f27c5a;--onmark:#12141a;--bartext:#0d0f13;--seg1:#e4e7ec;--seg2:#1b1f27;--bad:#ff8080'
   cat <<EOF
 :root{$light}
 html[data-theme=dark]{color-scheme:dark;$dark}
@@ -1696,11 +1739,12 @@ h1{font-size:22px;margin-bottom:2px}h2{font-size:16px;margin:26px 0 8px;border-b
 th{background:var(--th)}td:first-child,th:first-child{text-align:left}.cards{display:flex;flex-wrap:wrap;gap:10px}
 .card{border:1px solid var(--cardb);border-radius:6px;padding:8px 12px;min-width:120px}.card b{display:block;font-size:20px}
 .bar{display:flex;height:26px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{color:var(--bartext);font-size:11px;text-align:center;line-height:26px}
+.bar.fade div{background:transparent!important}.bar,.legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
 svg{width:100%;height:auto}
 svg [fill="#fafafa"]{fill:var(--plot)}svg [fill="#dff3e1"]{fill:var(--band)}svg [fill="#eee"]{fill:var(--nodata)}svg [fill="#666"]{fill:var(--axis)}svg [fill="#444"]{fill:var(--fg2)}svg [fill="#fff"]{fill:var(--onmark)}
 svg [fill="#000"]{fill:var(--fg)}svg [stroke="#000"]{stroke:var(--fg)}svg [stroke="#ddd"]{stroke:var(--grid)}svg [stroke="#666"]{stroke:var(--axis)}svg [stroke="#888"]{stroke:var(--zero)}
-svg [fill="#bcd3f2"]{fill:var(--b595)}svg [fill="#7fa9e6"]{fill:var(--b2575)}svg [stroke="#1b4f9c"]{stroke:var(--line)}svg [stroke="#2563b0"]{stroke:var(--line2)}
+svg [fill="#7fa9e6"]{fill:var(--b2575)}svg [stroke="#1b4f9c"]{stroke:var(--line)}svg [stroke="#2563b0"]{stroke:var(--line2)}
 svg [fill="#a0151b"],.bar [style*="background:#a0151b"],.legend [style*="background:#a0151b"]{fill:var(--vlow);background:var(--vlow)!important}
 svg [fill="#e5322d"],[style*="background:#e5322d"]{fill:var(--low);background:var(--low)!important}
 svg [fill="#2e9b4a"],svg [stroke="#2e9b4a"],[style*="background:#2e9b4a"]{fill:var(--in);background:var(--in)!important}
@@ -1803,7 +1847,7 @@ generate_report() {
   [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" -v wdnames="$T_REP_WD_SHORT" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$T_REP_HQ_BELOW" -v tin="$T_REP_HQ_IN" -v tabove="$T_REP_HQ_ABOVE" -v tipmedian="$T_REP_TIP_MEDIAN" -v tipreadings="$T_REP_TIP_READINGS" -v wdnames="$T_REP_WD_SHORT" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -1856,7 +1900,7 @@ generate_report() {
       echo "<h2>$(html_esc "$T_REP_TIR")</h2>"
       # one coloured segment per range; labels only on segments wide enough to hold them
       seg() { local lab=""; (( $1 >= 5 )) && lab="$1%"; echo -n "<div style=\"flex:$1;background:$2\">$lab</div>"; }
-      echo "<div class=\"bar\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
+      echo "<div class=\"bar fade\" style=\"background:$(fade_bg "var(--vlow) var(--low) var(--in) var(--high) var(--vhigh)" "$pvl" "$plw" "$pir" "$phg" "$pvh")\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
       echo "<div class=\"legend\"><span><i style=\"background:#a0151b\"></i>$(html_esc "$(tr_ "$T_REP_R_VLOW" "x=$vlo" "u=$u")")</span><span><i style=\"background:#e5322d\"></i>$(html_esc "$(tr_ "$T_REP_R_LOW" "x=$vlo" "lo=$lo" "u=$u")")</span><span><i style=\"background:#2e9b4a\"></i>$(html_esc "$(tr_ "$T_REP_R_IN" "lo=$lo" "hi=$hi" "u=$u")")</span><span><i style=\"background:#f0a020\"></i>$(html_esc "$(tr_ "$T_REP_R_HIGH" "hi=$hi" "x=$vhi" "u=$u")")</span><span><i style=\"background:#c76a00\"></i>$(html_esc "$(tr_ "$T_REP_R_VHIGH" "x=$vhi" "u=$u")")</span></div>"
       # --- the time in ranges against the consensus targets (fixed limits 54 / 70 / 180 / 250 mg/dL)
       local tgl tg_tir tg_b70 tg_b54 tg_a180 tg_a250 l70 l180 l54 l250
@@ -1883,7 +1927,7 @@ generate_report() {
         if [ "$GLUCOSE_UNIT" = mmol ]; then r1t="0.06 mmol/L"; r2t="0.11 mmol/L"; else r1t="1 mg/dL"; r2t="2 mg/dL"; fi
         rcseg() { local lab=""; (( ${1%.*} >= 6 )) && lab="${1%.*}%"; echo -n "<div style=\"flex:$1;background:$2\" title=\"$(html_esc "$3"): $1%\">$lab</div>"; }
         echo "<h2>$(html_esc "$T_REP_RC")</h2>"
-        echo "<div class=\"bar\">$(rcseg "$rc0" '#3b6fb6' "$(tr_ "$T_REP_RC_FF" "t=$r2t")")$(rcseg "$rc1" '#9db9e0' "$(tr_ "$T_REP_RC_F" "t=$r1t")")$(rcseg "$rc2" '#cfcfcf' "$(tr_ "$T_REP_RC_S" "t=$r1t")")$(rcseg "$rc3" '#f2c28b' "$(tr_ "$T_REP_RC_R" "t=$r1t")")$(rcseg "$rc4" '#d9822b' "$(tr_ "$T_REP_RC_RF" "t=$r2t")")</div>"
+        echo "<div class=\"bar fade\" style=\"background:$(fade_bg "var(--rff) var(--rf) var(--rs) var(--rr) var(--rrf)" "$rc0" "$rc1" "$rc2" "$rc3" "$rc4")\">$(rcseg "$rc0" '#3b6fb6' "$(tr_ "$T_REP_RC_FF" "t=$r2t")")$(rcseg "$rc1" '#9db9e0' "$(tr_ "$T_REP_RC_F" "t=$r1t")")$(rcseg "$rc2" '#cfcfcf' "$(tr_ "$T_REP_RC_S" "t=$r1t")")$(rcseg "$rc3" '#f2c28b' "$(tr_ "$T_REP_RC_R" "t=$r1t")")$(rcseg "$rc4" '#d9822b' "$(tr_ "$T_REP_RC_RF" "t=$r2t")")</div>"
         echo "<div class=\"legend\"><span><i style=\"background:#3b6fb6\"></i>$(html_esc "$(tr_ "$T_REP_RC_FF" "t=$r2t")") ${rc0}%</span><span><i style=\"background:#9db9e0\"></i>$(html_esc "$(tr_ "$T_REP_RC_F" "t=$r1t")") ${rc1}%</span><span><i style=\"background:#cfcfcf\"></i>$(html_esc "$(tr_ "$T_REP_RC_S" "t=$r1t")") ${rc2}%</span><span><i style=\"background:#f2c28b\"></i>$(html_esc "$(tr_ "$T_REP_RC_R" "t=$r1t")") ${rc3}%</span><span><i style=\"background:#d9822b\"></i>$(html_esc "$(tr_ "$T_REP_RC_RF" "t=$r2t")") ${rc4}%</span></div>"
         echo "<p class=\"muted\">$(html_esc "$T_REP_RC_NOTE")</p>"
       fi
