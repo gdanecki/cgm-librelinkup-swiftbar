@@ -601,5 +601,55 @@ test_automatic_reports() {
   assert_no_file "$a/report-2027-02.html" "no logs of the month, no report"
 }
 
+# --- the look: light, dark, or the system's ------------------------------------------------------------------------
+test_report_theme_follows_the_setting() {
+  mkdir -p "$BASE/log"
+  local html cfg
+  html=$(plug LOG_ENABLED=1 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '<html data-theme="auto">' "by default the report follows the system"
+  assert_contains "$html" '<meta name="color-scheme" content="light dark">' "and tells the browser both schemes are fine"
+  assert_contains "$html" '@media (prefers-color-scheme: dark){html[data-theme=auto]{color-scheme:dark;--bg:#12141a' "auto: the dark palette applies when the system is dark"
+  for cfg in dark Dark DARK; do
+    html=$(plug LOG_ENABLED=1 REPORT_THEME=$cfg -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+    assert_contains "$html" '<html data-theme="dark">' "REPORT_THEME=$cfg is dark"
+  done
+  assert_contains "$html" '<meta name="color-scheme" content="dark">' "and says so to the browser"
+  assert_contains "$html" 'html[data-theme=dark]{color-scheme:dark;--bg:#12141a' "with the dark palette"
+  html=$(plug LOG_ENABLED=1 REPORT_THEME=light -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '<html data-theme="light">' "light stays light"
+  assert_contains "$html" '<meta name="color-scheme" content="light">' "for the browser too"
+  assert_contains "$html" ':root{--bg:#fff;' "the light palette is the default one"
+  assert_contains "$html" '@media print{html[data-theme]{color-scheme:light;--bg:#fff;' "printing (and the PDF) is always light, even for a dark page"
+  local out; out=$(plug LOG_ENABLED=1 REPORT_THEME=purple -- 2>&1)
+  assert_contains "$out" "invalid value of REPORT_THEME ('purple'), using default auto" "an unknown theme is a warning"
+  html=$(plug LOG_ENABLED=1 REPORT_THEME=purple -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '<html data-theme="auto">' "and the report follows the system"
+}
+
+test_every_colour_of_the_report_has_a_dark_counterpart() {
+  have_python || { skip "colours (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  local g="$ROOT/tests/oracle/gen_day.py" now; now=$(date +%s)
+  python3 "$g" "$BASE/log" 2026-11-14 100 dip
+  { echo "epoch,date,time,event"; echo "$(ep_of '2026-11-14 00:00'),2026-11-14,00:00,sensor_start"; echo "$(ep_of '2026-11-20 00:00'),2026-11-20,00:00,sensor_start"; } > "$BASE/log/events.csv"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report 14 >/dev/null; plug LOG_ENABLED=1 NOW_FIX=$now -- --report 60 >/dev/null
+  plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_UNIT=mmol -- --report 30 >/dev/null
+  local res; res=$(python3 - "$BASE/report" <<'PY'
+import sys, re, glob
+bad = []
+for f in sorted(glob.glob(sys.argv[1] + "/report-*.html")):
+    s = open(f).read()
+    css, body = s[s.index("<style>"):s.index("</style>")], s[s.index("</style>"):]
+    found = set(re.findall(r'(fill|stroke)="(#[0-9a-fA-F]{3,6})"', body)) | {("background", c) for c in re.findall(r"background:(#[0-9a-fA-F]{3,6})", body)} \
+          | {("color", c) for c in re.findall(r"[^-]color:(#[0-9a-fA-F]{3,6})", body)}
+    for kind, c in found:
+        ok = (f'[{kind}="{c}"]' in css) if kind in ("fill", "stroke") else (f"{kind}:{c}" in css)
+        if not ok: bad.append((f.rsplit("/", 1)[1], kind, c))
+print("unmapped:", sorted(set(bad)) if bad else "none")
+PY
+)
+  assert_eq "$res" "unmapped: none" "every fill, stroke and inline colour of the pages (14, 60 and 30 days, mg/dL and mmol/L, notes, sensors) has a rule that a theme can change"
+}
+
 run_tests
 finish

@@ -46,6 +46,9 @@ STALE_MIN=10
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
 
+# Look of the reports: auto = follow the system's light/dark appearance, light, or dark (printing is always light)
+REPORT_THEME=auto
+
 # Save a report of the week (Sunday evening) and of the month that has just ended to report/archive, with a notification (1 = on)
 REPORT_AUTO=0
 

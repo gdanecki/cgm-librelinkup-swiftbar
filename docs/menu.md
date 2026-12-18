@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.15.0)
+  About / documentation (v1.16.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -179,6 +179,13 @@ period before it: the month before a month, or as many days as the range had. Th
 **Saved reports.** With `REPORT_AUTO=1` the plugin saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report
 of the month that has just ended, into `report/archive/` (`report-2026-W51.html`, `report-2026-11.html`), and shows a notification. It checks once an
 hour, builds the report in the background and never makes the same one twice; *Reports → Open saved reports* opens the folder. It is off by default.
+
+**Light and dark.** With `REPORT_THEME=auto` (the default) the page follows the system's appearance: the browser asks for a dark page when macOS is in
+Dark Mode, and the report switches with it; `light` or `dark` forces one of them. All the colours (the charts too) come from one palette per theme, the dark
+one with softer reds, greens and ambers that stay readable on a dark background. Printing and *Save as PDF* are always light, so a handout does not
+use a page of ink. A sample is in [examples/report-14d-dark.html](examples/report-14d-dark.html).
+
+![The top of the report in dark mode](images/report-dark.png)
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
 name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in

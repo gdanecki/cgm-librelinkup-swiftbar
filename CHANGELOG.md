@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-18
+
 ## [1.15.0] - 2026-12-18 - "Jonathan Archer"
 
 ## [1.14.0] - 2026-12-18
@@ -16,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [1.12.0] - 2026-12-18
 
 ### Added
+- **Dark reports.** `REPORT_THEME` = `auto` (default: the page follows the system's light/dark appearance through the browser), `light` or `dark`. Every colour
+  of the page and of the charts comes from a palette per theme (the dark one has softer reds, greens and ambers), printing and the PDF stay light, and a test
+  checks that every colour in the markup has a rule a theme can change. A dark sample report is in `docs/examples/`.
 - **Report: nine more things.** *Against the consensus targets* (met / not met, with fixed international limits); *How fast the glucose changes* (shares of
   falling fast ... rising fast); **MAGE** and **MODD** cards; *Sensor by sensor* (readings, mean, CV, time in range, mean in the first 24 h); *Week by week*
   bars for periods of three weeks or more; *Data quality* (the longest gaps); low episodes with the fall in the 30 minutes before and your notes from the 3 hours
@@ -308,7 +313,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.12.0...v1.13.0

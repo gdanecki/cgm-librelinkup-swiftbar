@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.15.0</xbar.version>
+# <xbar.version>v1.16.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.15.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.16.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -55,7 +55,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -142,7 +142,13 @@ apply_settings() {
   num ALERT_REPEAT_MIN 15
   num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
   LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
-  flag REPORT_AUTO 0        # save a weekly (Sunday evening) and a monthly report to report/archive and say so in a notification
+  case ${REPORT_THEME:-auto} in                        # the look of the reports: follow the system (auto), or always light or dark
+  auto|AUTO|Auto) REPORT_THEME=auto ;;
+  light|LIGHT|Light) REPORT_THEME=light ;;
+  dark|DARK|Dark) REPORT_THEME=dark ;;
+  *) cfg_warn invalid REPORT_THEME "$REPORT_THEME" auto; REPORT_THEME=auto ;;
+esac
+flag REPORT_AUTO 0        # save a weekly (Sunday evening) and a monthly report to report/archive and say so in a notification
 flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
   thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
   num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
@@ -1673,7 +1679,45 @@ report_analysis() {
   echo "<ul>"; printf '%s' "$items"; echo "</ul>"
 }
 
-# generate_report DAYS: writes and opens the HTML report; exit status 0 on success.
+# report_css: the style sheet of the report. Every colour is a CSS variable: the light palette is the default, the dark one is set on
+# <html data-theme="dark"> (REPORT_THEME=dark) or, for data-theme="auto", when the browser asks for a dark page (the system's
+# appearance); printing is always light. The charts keep their fixed colours in the markup (fill="#2e9b4a" ...), and the rules at the end
+# map each of them to a variable, so a theme only has to change variables. A test checks that every colour of the markup has a rule.
+report_css() {
+  local light='--bg:#fff;--fg:#222;--fg2:#444;--muted:#666;--border:#ddd;--rowline:#eee;--th:#f5f5f5;--cardb:#ddd;--plot:#fafafa;--grid:#ddd;--axis:#666;--zero:#888;--band:#dff3e1;--nodata:#eee;--line:#1b4f9c;--line2:#2563b0;--b595:#bcd3f2;--b2575:#7fa9e6;--vlow:#a0151b;--low:#e5322d;--in:#2e9b4a;--high:#f0a020;--vhigh:#c76a00;--heat3:#8fd19e;--heat4:#4fb76a;--rff:#3b6fb6;--rf:#9db9e0;--rs:#cfcfcf;--rr:#f2c28b;--rrf:#d9822b;--m1:#0b6fa4;--m4:#8e44ad;--m5:#16a085;--m6:#d35400;--onmark:#fff;--bartext:#fff;--seg1:#333;--seg2:#1b1f27;--bad:#c0392b'
+  local dark='--bg:#12141a;--fg:#e4e7ec;--fg2:#c3c9d2;--muted:#9aa4b2;--border:#2d333d;--rowline:#232832;--th:#1d222b;--cardb:#2d333d;--plot:#1a1e26;--grid:#2a303a;--axis:#9aa4b2;--zero:#6b7686;--band:#1f3b2b;--nodata:#242a33;--line:#7fb2ff;--line2:#7fb2ff;--b595:#26405e;--b2575:#3a6296;--vlow:#b3263a;--low:#ee6a6a;--in:#3fbf75;--high:#f0b24a;--vhigh:#e0823a;--heat3:#2d5f47;--heat4:#3a8a62;--rff:#4f84e8;--rf:#86a9ee;--rs:#3a4150;--rr:#f2b987;--rrf:#e8873b;--m1:#5aa9e6;--m4:#b48ae8;--m5:#4fd1c5;--m6:#f27c5a;--onmark:#12141a;--bartext:#0d0f13;--seg1:#e4e7ec;--seg2:#1b1f27;--bad:#ff8080'
+  cat <<EOF
+:root{$light}
+html[data-theme=dark]{color-scheme:dark;$dark}
+@media (prefers-color-scheme: dark){html[data-theme=auto]{color-scheme:dark;$dark}}
+body{font:14px -apple-system,Helvetica,Arial,sans-serif;margin:24px auto;max-width:780px;color:var(--fg);background:var(--bg);padding:0 12px}
+h1{font-size:22px;margin-bottom:2px}h2{font-size:16px;margin:26px 0 8px;border-bottom:1px solid var(--border);padding-bottom:3px}h3{font-size:14px;margin:14px 0 4px}h3 small{font-weight:normal;color:var(--muted)}
+.muted{color:var(--muted);font-size:12px}table{border-collapse:collapse;width:100%}td,th{padding:3px 8px;text-align:right;border-bottom:1px solid var(--rowline)}
+th{background:var(--th)}td:first-child,th:first-child{text-align:left}.cards{display:flex;flex-wrap:wrap;gap:10px}
+.card{border:1px solid var(--cardb);border-radius:6px;padding:8px 12px;min-width:120px}.card b{display:block;font-size:20px}
+.bar{display:flex;height:26px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{color:var(--bartext);font-size:11px;text-align:center;line-height:26px}
+.legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
+svg{width:100%;height:auto}
+svg [fill="#fafafa"]{fill:var(--plot)}svg [fill="#dff3e1"]{fill:var(--band)}svg [fill="#eee"]{fill:var(--nodata)}svg [fill="#666"]{fill:var(--axis)}svg [fill="#444"]{fill:var(--fg2)}svg [fill="#fff"]{fill:var(--onmark)}
+svg [fill="#000"]{fill:var(--fg)}svg [stroke="#000"]{stroke:var(--fg)}svg [stroke="#ddd"]{stroke:var(--grid)}svg [stroke="#666"]{stroke:var(--axis)}svg [stroke="#888"]{stroke:var(--zero)}
+svg [fill="#bcd3f2"]{fill:var(--b595)}svg [fill="#7fa9e6"]{fill:var(--b2575)}svg [stroke="#1b4f9c"]{stroke:var(--line)}svg [stroke="#2563b0"]{stroke:var(--line2)}
+svg [fill="#a0151b"],.bar [style*="background:#a0151b"],.legend [style*="background:#a0151b"]{fill:var(--vlow);background:var(--vlow)!important}
+svg [fill="#e5322d"],[style*="background:#e5322d"]{fill:var(--low);background:var(--low)!important}
+svg [fill="#2e9b4a"],svg [stroke="#2e9b4a"],[style*="background:#2e9b4a"]{fill:var(--in);background:var(--in)!important}
+svg [stroke="#2e9b4a"]{stroke:var(--in)}
+svg [fill="#f0a020"],[style*="background:#f0a020"]{fill:var(--high);background:var(--high)!important}
+svg [fill="#c76a00"],[style*="background:#c76a00"]{fill:var(--vhigh);background:var(--vhigh)!important}
+svg [stroke="#c76a00"]{stroke:var(--vhigh)}
+svg [fill="#8fd19e"]{fill:var(--heat3)}svg [fill="#4fb76a"]{fill:var(--heat4)}
+[style*="background:#3b6fb6"]{background:var(--rff)!important}[style*="background:#9db9e0"]{background:var(--rf)!important}[style*="background:#cfcfcf"]{background:var(--rs)!important}
+[style*="background:#f2c28b"]{background:var(--rr)!important}[style*="background:#d9822b"]{background:var(--rrf)!important}
+svg [stroke="#0b6fa4"]{stroke:var(--m1)}svg [stroke="#8e44ad"]{stroke:var(--m4)}svg [stroke="#16a085"]{stroke:var(--m5)}svg [stroke="#d35400"]{stroke:var(--m6)}
+[style*="background:#cfcfcf"]{color:var(--seg1)!important}[style*="background:#9db9e0"],[style*="background:#f2c28b"]{color:var(--seg2)!important}
+[style*="color:#2e9b4a"]{color:var(--in)!important}[style*="color:#c0392b"]{color:var(--bad)!important}
+@media print{html[data-theme]{color-scheme:light;$light}body{margin:0;max-width:none;font-size:12px}h2{break-after:avoid}table,svg,.cards,.bar{break-inside:avoid}.card{border-color:#999}}
+EOF
+}
+
 # report_period ARG: sets the period of a report from its argument (globals, read by generate_report):
 #   N                         the last N days (1-365); the previous period is the N days before them
 #   YYYY-MM-DD..YYYY-MM-DD    from the first date to the last one, both included
@@ -1717,6 +1761,7 @@ report_period() {
   return 0
 }
 
+# generate_report ARG: writes and opens the HTML report for the period ARG (see report_period); exit status 0 on success.
 generate_report() {
   if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
     local first; first=$(date -r "$NOW" +%Y-%m-01)
@@ -1775,17 +1820,10 @@ generate_report() {
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
   {
-    echo '<!DOCTYPE html><html><head><meta charset="utf-8">'
+    local cs="light dark"; [ "$REPORT_THEME" = light ] && cs=light; [ "$REPORT_THEME" = dark ] && cs=dark
+    echo "<!DOCTYPE html><html data-theme=\"$REPORT_THEME\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"$cs\">"
     echo "<title>$(html_esc "$T_REP_TITLE")</title>"
-    echo '<style>body{font:14px -apple-system,Helvetica,Arial,sans-serif;margin:24px auto;max-width:780px;color:#222;padding:0 12px}
-h1{font-size:22px;margin-bottom:2px}h2{font-size:16px;margin:26px 0 8px;border-bottom:1px solid #ddd;padding-bottom:3px}h3{font-size:14px;margin:14px 0 4px}h3 small{font-weight:normal;color:#666}
-.muted{color:#666;font-size:12px}table{border-collapse:collapse;width:100%}td,th{padding:3px 8px;text-align:right;border-bottom:1px solid #eee}
-th{background:#f5f5f5}td:first-child,th:first-child{text-align:left}.cards{display:flex;flex-wrap:wrap;gap:10px}
-.card{border:1px solid #ddd;border-radius:6px;padding:8px 12px;min-width:120px}.card b{display:block;font-size:20px}
-.bar{display:flex;height:26px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{color:#fff;font-size:11px;text-align:center;line-height:26px}
-.legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
-svg{width:100%;height:auto}
-@media print{body{margin:0;max-width:none;font-size:12px}h2{break-after:avoid}table,svg,.cards,.bar{break-inside:avoid}.card{border-color:#999}}</style></head><body>'
+    echo "<style>"; report_css; echo "</style></head><body>"
     echo "<h1>$(html_esc "$T_REP_TITLE")</h1>"
     if (( ! have )); then
       if (( custom )); then echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA_R" "a=$P_A" "b=$P_B")")</p></body></html>"
