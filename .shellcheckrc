@@ -6,4 +6,6 @@ external-sources=true
 #   SC1003  a backslash inside single quotes is meant literally (the characters a menu preset must not contain)
 #   SC2016  awk programs are single-quoted on purpose: the $1, $2 inside are awk's, not the shell's
 #   SC2153  ALERT_HYST is a real setting; the check mistakes it for a typo of ALERT_LAST
-disable=SC1003,SC2016,SC2153
+#   SC2030, SC2031  a variable "modified in a subshell": the loops that read a list in a pipeline set their own variables on purpose and nothing
+#                   outside the loop uses them (older ShellCheck releases also report this for a function that declares the same names local)
+disable=SC1003,SC2016,SC2153,SC2030,SC2031

@@ -27,7 +27,7 @@ Needs macOS, [SwiftBar](https://github.com/swiftbar/SwiftBar), `jq`, and for the
 ```bash
 tests/run.sh                    # the whole suite, two to three minutes (see tests/README.md)
 tests/run.sh report             # only tests/t_report.sh
-shellcheck -S style cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh      # the plugin, the installer and the tools: clean down to style notes
+shellcheck -S style cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh      # the plugin, the installer and the tools: clean down to style notes (CI uses ShellCheck 0.12.0)
 shellcheck -S warning tests/*.sh tests/fakes/*                                # the tests: warnings and errors
 tools/sync-en-lang.sh --check
 ```

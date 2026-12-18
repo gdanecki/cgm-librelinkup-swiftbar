@@ -36,8 +36,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: Install ShellCheck
-        run: command -v shellcheck || sudo apt-get install -y shellcheck
+      # A fixed ShellCheck release (checked against its published checksum), not whatever the runner's package manager has: the notes ShellCheck
+      # makes at the style level differ from version to version, and a gate on them must not change with the runner image.
+      - name: Install ShellCheck 0.12.0
+        run: |
+          curl -sSfL -o shellcheck.tar.xz https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz
+          echo "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754  shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf shellcheck.tar.xz
+          sudo install shellcheck-v0.12.0/shellcheck /usr/local/bin/shellcheck
+          shellcheck --version
       - name: ShellCheck (the plugin, the installer and the tools, down to style notes)
         run: shellcheck -S style cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh
       - name: ShellCheck (the tests, warnings and errors)

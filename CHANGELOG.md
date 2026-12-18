@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- **CI: the ShellCheck job failed on the runner** (since 1.18.0) because the runner's older ShellCheck makes style notes about "variables modified in a subshell" that the
+  version used here does not. CI now installs a fixed ShellCheck release (0.12.0, checked against its checksum), and those two notes are switched off in
+  `.shellcheckrc` with their reason.
+
 ## [1.19.0] - 2026-12-18
 
 ### Changed
