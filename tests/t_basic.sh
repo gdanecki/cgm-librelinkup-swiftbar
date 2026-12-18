@@ -150,5 +150,11 @@ test_footer_tools() {
   assert_contains "$out" "--Open log folder | shell=/usr/bin/open" "open the log folder"
 }
 
+test_unknown_arguments_fall_through_to_the_menu() {
+  assert_eq "$(first_line "$(plug -- --bogus)")" "120 →" "an unknown option is ignored: the normal menu"
+  assert_eq "$(first_line "$(plug -- --report-not 7)")" "120 →" "so is something that only starts like a mode"
+  assert_eq "$(first_line "$(plug -- 7)")" "120 →" "and a bare word"
+}
+
 run_tests
 finish

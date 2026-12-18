@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- Internal: the four one-shot command line modes (`--report`, `--export`, `--snooze`, `--note`) are started from one `dispatch_mode` function
+  instead of four separate checks, the first step towards a `main` function. No change in behaviour.
+
 ## [1.10.0] - 2026-12-18
 
 ### Added

@@ -1335,7 +1335,6 @@ svg{width:100%;height:auto}
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open "$dest" 2>/dev/null
   exit 0
 }
-if [ "${1:-}" = --report ]; then generate_report "${2:-14}"; fi
 
 # `script --export [DAYS|all]` (Tools -> Export CSV): writes the readings of the last DAYS days (default 30) or of
 # all log files as one tidy CSV (sorted, duplicates dropped, always in mg/dL plus a mmol/L column when that is the
@@ -1369,7 +1368,6 @@ generate_export() {
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open -R "$dest" 2>/dev/null
   exit 0
 }
-if [ "${1:-}" = --export ]; then generate_export "${2:-30}"; fi
 
 # `script --snooze MINUTES|morning|off`: started from the Tools menu; sets or clears the alert snooze.
 # "morning" = the next 07:00 local time. 1-1440 minutes are accepted.
@@ -1384,7 +1382,6 @@ snooze_cmd() {
   ensure_dir "${SNOOZE_FILE%/*}"; echo "$until" > "$SNOOZE_FILE" && exit 0
   exit 1
 }
-if [ "${1:-}" = --snooze ]; then snooze_cmd "${2:-}"; fi
 
 # `script --note [--ago MINUTES|ask] [--] [TEXT]` and `script --note --undo`: notes (meal, insulin, exercise, ...) in
 # notes.csv next to the logs; the report shows them with the glucose around them.
@@ -1440,7 +1437,20 @@ note_cmd() {
   { [ -s "$f" ] || echo "epoch,date,time,note" > "$f"; echo "$ep,$d,$txt" >> "$f"; } 2>/dev/null || exit 1
   exit 0
 }
-if [ "${1:-}" = --note ]; then shift; note_cmd "$@"; fi
+
+# --- the one-shot command line modes ---------------------------------------------------------------------------
+# dispatch_mode ARGS: `script --report DAYS`, `--export DAYS|all`, `--snooze MINUTES|morning|off` and `--note ...` are started
+# from the Tools / Notes / Alerts / Reports menus (or a terminal). Each mode does its job and ends the script; any other
+# argument (or none: SwiftBar's normal refresh) falls through to the menu below.
+dispatch_mode() {
+  case ${1:-} in
+    --report) generate_report "${2:-14}" ;;
+    --export) generate_export "${2:-30}" ;;
+    --snooze) snooze_cmd "${2:-}" ;;
+    --note)   shift; note_cmd "$@" ;;
+  esac
+}
+dispatch_mode "$@"
 
 # jq does all the JSON work; without it nothing else can succeed, so say so plainly.
 if ! command -v jq >/dev/null 2>&1; then
