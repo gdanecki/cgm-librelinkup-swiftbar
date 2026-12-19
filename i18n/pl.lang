@@ -322,3 +322,15 @@ T_COMPARE_BAD="Podaj dwa poprawne okresy, każdy jako miesiąc (RRRR-MM, month, 
 T_COMPARE_OVERLAP="Okresy nakładają się na siebie. Wybierz okresy, które nie mają wspólnego dnia."
 T_REP_AUTO_WEEK_SUM="Tydzień {w}: czas w zakresie {t}%{c}, epizodów niskiej glikemii: {n}, średnia {m} {u}. Raport jest gotowy (Raporty -> Otwórz zapisane raporty)."
 T_REP_AUTO_CHANGE=" ({d} p.p. względem poprzedniego tygodnia)"
+
+# prognoza, wzorzec dnia tygodnia, znaczniki notatek, pierwsze 24 godziny sensorów
+T_ACTIVITY_WORDS="Ćwiczenia;Spacer;Bieg;Siłownia;Rower;Sport;Trening;Cwiczenia"
+T_DOSE_WORDS="Insulina;Dawka;Bolus"
+T_AN_WEEKDAY="{w} to Twój najtrudniejszy dzień tygodnia: czas w zakresie {a}%, przy {b}% w {x}, czyli najlepszym dniu (z co najmniej {n} takich dni). Warto przyjrzeć się, co jest wtedy inaczej (posiłki, rytm dnia, ruch, sen)."
+T_FORECAST="Za {m} min: około {v} {u} (szacunek z ostatnich 10 minut)"
+T_REP_MARKS_NOTE="Kreski pod wykresem to Twoje notatki według pory dnia (najedź, by zobaczyć tekst): posiłki, ruch i dawki, według słów z MEAL_WORDS, ACTIVITY_WORDS i DOSE_WORDS."
+T_REP_MARK_ACTIVITY="ruch"
+T_REP_MARK_DOSE="dawki"
+T_REP_MARK_MEAL="posiłki"
+T_REP_SENSOR_FIRST="Pierwsze 24 godziny każdego sensora ({u})"
+T_REP_SENSOR_FIRST_NOTE="Każda linia to średnia glikemia w krokach co pół godziny od chwili uruchomienia sensora, dla ostatnich sensorów uruchomionych w okresie. Linia, która w pierwszych godzinach odbiega od pozostałych, wskazuje sensor, który potrzebował czasu, żeby się ustabilizować (albo inny początek). Zielony pas to Twój zakres docelowy."

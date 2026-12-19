@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-19
+
+### Added
+- **A 30 minute forecast in the dropdown** (`FORECAST_MIN`, default 30, 0 = off): where the last ten minutes' trend leads, shown only when the trend is clear and marked as an estimate.
+- **Quiet hours for the weekend** (`QUIET_HOURS_WEEKEND`): other ranges on Saturdays and Sundays.
+- **Ticks for notes under the report's daily profile**: meals, activity and doses by time of day (`ACTIVITY_WORDS`, `DOSE_WORDS`, `MEAL_WORDS`).
+- **The hardest day of the week** in the report's analysis (time in range by weekday, from three of each).
+- **The first 24 hours of the sensors side by side** in the report, to see which sensor needed time to settle.
+
 ## [1.23.0] - 2026-12-19
 
 ### Added
@@ -415,7 +424,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.23.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.20.0...v1.21.0

@@ -307,5 +307,26 @@ test_quiet_hours_hold_the_alerts_back() {
   assert_eq "$(count 'Low glucose')" "1" "and then the alerts work as usual"
 }
 
+test_quiet_hours_for_the_weekend() {
+  local d sat wed
+  for d in 0 1 2 3 4 5 6; do
+    [ "$(date -v-${d}d +%u)" = 6 ] && sat=$(date -v-${d}d +%Y-%m-%d)
+    [ "$(date -v-${d}d +%u)" = 3 ] && wed=$(date -v-${d}d +%Y-%m-%d)
+  done
+  local sat2 sat4 wed4
+  sat2=$(date -j -f '%Y-%m-%d %H:%M' "$sat 02:00" +%s); sat4=$(date -j -f '%Y-%m-%d %H:%M' "$sat 04:00" +%s); wed4=$(date -j -f '%Y-%m-%d %H:%M' "$wed 04:00" +%s)
+  plug NOW_FIX=$sat2 FK_VAL=60 QUIET_HOURS=22:00-06:00 QUIET_HOURS_WEEKEND=01:00-03:00 >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "Saturday 02:00 is inside the weekend range"
+  plug NOW_FIX=$sat4 FK_VAL=60 QUIET_HOURS=22:00-06:00 QUIET_HOURS_WEEKEND=01:00-03:00 >/dev/null
+  assert_eq "$(count 'Low glucose')" "1" "Saturday 04:00 is outside it, although the weekday range would cover it"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$wed4 FK_VAL=60 QUIET_HOURS=22:00-06:00 QUIET_HOURS_WEEKEND=01:00-03:00 >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "on a Wednesday the weekday range holds"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$sat4 FK_VAL=60 QUIET_HOURS=22:00-06:00 >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "without a weekend setting the weekday one applies at the weekend too"
+  assert_contains "$(plug QUIET_HOURS_WEEKEND=1-2 FK_VAL=100)" "invalid value of QUIET_HOURS_WEEKEND" "a wrong weekend range is reported"
+}
+
 run_tests
 finish

@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.23.0</xbar.version>
+# <xbar.version>v1.24.0</xbar.version>
 # <xbar.codename>Jonathan Archer</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -21,7 +21,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.23.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.24.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -56,7 +56,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS DOSE_WORDS FORECAST_MIN "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -110,6 +110,23 @@ thr() {
   printf -v "$n" %s "$def"
 }
 
+# parse_quiet_hours NAME VAR: sets VAR to the ranges of the setting NAME ("HH:MM-HH:MM;..." up to four) as "from:to" minutes of the day separated by spaces;
+# a wrong value is a configuration warning and VAR stays empty.
+parse_quiet_hours() {
+  local raw=${!1:-} qr qok=1 qn=0 out="" IFS=';'
+  printf -v "$2" %s ""
+  [ -n "$raw" ] || return 0
+  for qr in $raw; do
+    qr=${qr//[[:space:]]/}; [ -n "$qr" ] || continue
+    if [[ $qr =~ ^([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$ ]] && (( qn < 4 )); then
+      local qf=$(( 10#${BASH_REMATCH[1]} * 60 + 10#${BASH_REMATCH[2]} )) qt=$(( 10#${BASH_REMATCH[3]} * 60 + 10#${BASH_REMATCH[4]} ))
+      if (( qf == qt )); then qok=0; else out="$out$qf:$qt "; qn=$(( qn + 1 )); fi
+    else qok=0; fi
+  done
+  if (( ! qok )); then cfg_warn invalid "$1" "$raw" "22:30-07:00"; return 0; fi
+  printf -v "$2" %s "${out% }"
+}
+
 # apply_settings: validates every setting (the environment and the config file were merged by parse_config_file) and
 # applies the defaults; mistakes become warnings in the menu. The settings are global variables.
 apply_settings() {
@@ -141,6 +158,8 @@ apply_settings() {
   flag ALERT_HIGH_ON 0
   num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
   num ALERT_REPEAT_MIN 15
+  num FORECAST_MIN 30          # the dropdown shows where the trend leads in this many minutes (0 = off, at most 60)
+  if (( FORECAST_MIN > 60 )); then cfg_warn invalid FORECAST_MIN "$FORECAST_MIN" 30; FORECAST_MIN=30; fi
   num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
   LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
   case ${REPORT_THEME:-auto} in                        # the look of the reports: follow the system (auto), or always light or dark
@@ -197,19 +216,9 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
     fmt_into lo_t "$ALERT_LOW_NIGHT"; cfg_warn invalid ALERT_LOW_NIGHT "$lo_t" 0; ALERT_LOW_NIGHT=0
   fi
   # Quiet hours: "22:30-07:00" (up to four ranges, separated by ";"): the alerts are silent like during a snooze, except a reading below URGENT_LOW.
-  QUIET_FROM=(); QUIET_TO=()
-  if [ -n "${QUIET_HOURS:-}" ]; then
-    local qr qf qt qok=1 qn=0 IFS=';'
-    for qr in $QUIET_HOURS; do
-      qr=${qr//[[:space:]]/}; [ -n "$qr" ] || continue
-      if [[ $qr =~ ^([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$ ]] && (( qn < 4 )); then
-        qf=$(( 10#${BASH_REMATCH[1]} * 60 + 10#${BASH_REMATCH[2]} )); qt=$(( 10#${BASH_REMATCH[3]} * 60 + 10#${BASH_REMATCH[4]} ))
-        if (( qf == qt )); then qok=0; else QUIET_FROM[qn]=$qf; QUIET_TO[qn]=$qt; qn=$(( qn + 1 )); fi
-      else qok=0; fi
-    done
-    if (( ! qok )); then cfg_warn invalid QUIET_HOURS "$QUIET_HOURS" "22:30-07:00"; QUIET_FROM=(); QUIET_TO=(); fi
-    unset IFS
-  fi
+  # QUIET_HOURS_WEEKEND is used instead on Saturdays and Sundays (when it is set). Kept as "from:to" minutes of the day, separated by spaces.
+  parse_quiet_hours QUIET_HOURS QUIET_DAY
+  parse_quiet_hours QUIET_HOURS_WEEKEND QUIET_WEEKEND
   QUIET_NOW=0; QUIET_END=""
   A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH       # the limits in force now (set_alert_limits changes them at night)
   num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
@@ -674,6 +683,18 @@ T_COMPARE_BAD="Give two valid periods, each a month (YYYY-MM, month, last-month)
 T_COMPARE_OVERLAP="The two periods overlap. Choose periods that do not share a day."
 T_REP_AUTO_WEEK_SUM="Week {w}: time in range {t}%{c}, {n} low episodes, mean {m} {u}. The report is ready (Reports -> Open saved reports)."
 T_REP_AUTO_CHANGE=" ({d} points against the week before)"
+
+# forecast, weekday pattern, note marks, first 24 hours of the sensors
+T_ACTIVITY_WORDS="Exercise;Walk;Run;Gym;Bike;Sport;Training"
+T_DOSE_WORDS="Insulin;Dose;Bolus"
+T_AN_WEEKDAY="{w} is your hardest day of the week: time in range {a}%, against {b}% on {x}, the best (over at least {n} of each). What is different on that day (meals, routine, activity, sleep) is worth a look."
+T_FORECAST="In {m} min: about {v} {u} (an estimate from the last 10 minutes)"
+T_REP_MARKS_NOTE="The ticks under the chart are your notes by time of day (hover for the text): meals, activity and doses, from the words in MEAL_WORDS, ACTIVITY_WORDS and DOSE_WORDS."
+T_REP_MARK_ACTIVITY="activity"
+T_REP_MARK_DOSE="doses"
+T_REP_MARK_MEAL="meals"
+T_REP_SENSOR_FIRST="The first 24 hours of each sensor ({u})"
+T_REP_SENSOR_FIRST_NOTE="Every line is the mean glucose in half-hour steps from the moment a sensor was started, for the latest sensors that started in the period. A line that differs from the others in the first hours points to a sensor that needed time to settle (or to a different start).  The green band is your target range."
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -1011,6 +1032,30 @@ predict_eta() {
       printf "%d\n", (eta < 1 ? 1 : int(eta + 0.5))
     }' "$RECENT_FILE" 2>/dev/null
 }
+# print_forecast: one line with the glucose expected in FORECAST_MIN minutes if the last ten minutes continue: the same straight line as the predictive
+# alert (at least 4 readings over 4+ minutes, a clear trend: r^2 >= 0.5) and a change of at least 0.5 mg/dL per minute. Nothing is shown otherwise: a
+# flat or noisy curve says nothing. The value is kept between 40 and 400 and is only an estimate, which the line says.
+print_forecast() {
+  (( FORECAST_MIN > 0 )) && [ -r "$RECENT_FILE" ] && [ -n "${epoch:-}" ] || return 0
+  local f ft col=""
+  f=$(LC_ALL=C awk -v now="$epoch" -v val="$val" -v horizon="$FORECAST_MIN" '
+    { if ($1 + 0 >= now - 600) { n++; x[n] = ($1 - now) / 60; y[n] = $2 + 0 } }
+    END {
+      if (n < 4 || x[n] - x[1] < 4) exit
+      for (i = 1; i <= n; i++) { sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; syy += y[i] * y[i]; sxy += x[i] * y[i] }
+      dx = n * sxx - sx * sx; dy = n * syy - sy * sy
+      if (dx <= 0 || dy <= 0) exit
+      slope = (n * sxy - sx * sy) / dx; r2 = (n * sxy - sx * sy) ^ 2 / (dx * dy)
+      if (r2 < 0.5 || slope > -0.5 && slope < 0.5) exit
+      p = val + slope * horizon; if (p < 40) p = 40; if (p > 400) p = 400
+      printf "%d\n", p + 0.5
+    }' "$RECENT_FILE" 2>/dev/null)
+  [[ $f =~ ^[0-9]+$ ]] || return 0
+  (( f < A_LOW )) && col=" | color=red"
+  (( f > A_HIGH )) && col=" | color=orange"
+  fmt_into ft "$f"
+  echo "$(tr_ "$T_FORECAST" "m=$FORECAST_MIN" "v=$ft" "u=$UNIT_TXT")${col:- | $NOOP}"
+}
 # check_predictive_alert: called for a fresh reading that is still above the low threshold.
 check_predictive_alert() {
   local eta lo
@@ -1122,15 +1167,16 @@ set_alert_limits() {
   return 0
 }
 
-# set_quiet_now: QUIET_NOW is 1 while the local time is inside one of the QUIET_HOURS ranges (they may span midnight); QUIET_END is the end of that range, HH:MM.
+# set_quiet_now: QUIET_NOW is 1 while the local time is inside one of the QUIET_HOURS ranges (QUIET_HOURS_WEEKEND on Saturdays and Sundays; they may span midnight); QUIET_END is the end of that range, HH:MM.
 set_quiet_now() {
   QUIET_NOW=0; QUIET_END=""
-  (( ${#QUIET_FROM[@]} > 0 )) || return 0
-  local hm m i f t
-  hm=$(date -r "$NOW" +%H:%M 2>/dev/null) || return 0
+  [ -n "$QUIET_DAY$QUIET_WEEKEND" ] || return 0
+  local hm dow m r f t list=$QUIET_DAY
+  read -r hm dow < <(date -r "$NOW" '+%H:%M %u' 2>/dev/null) || return 0
   m=$(( 10#${hm%:*} * 60 + 10#${hm#*:} ))
-  for i in "${!QUIET_FROM[@]}"; do
-    f=${QUIET_FROM[$i]}; t=${QUIET_TO[$i]}
+  (( dow >= 6 )) && [ -n "$QUIET_WEEKEND" ] && list=$QUIET_WEEKEND
+  for r in $list; do
+    f=${r%:*}; t=${r#*:}
     if { (( f < t )) && (( m >= f && m < t )); } || { (( f > t )) && (( m >= f || m < t )); }; then
       QUIET_NOW=1; printf -v QUIET_END '%02d:%02d' $(( t / 60 )) $(( t % 60 )); return 0
     fi
@@ -1415,6 +1461,7 @@ $1 == "date" { next }
   if (v >= narlo && v <= narhi) nar++
   if (v < 54) g1++; else if (v < 70) g2++; else if (v > 250) g5++; else if (v > 180) g4++
   dow = (day + 3) % 7                                               # 0 = Sunday
+  dwn[dow]++; if (v >= lo && v <= hi) dwi[dow]++; if (!($1 in dwseen)) { dwseen[$1] = 1; dwd[dow]++ }      # time in range by day of the week
   pt = ((nstart < nend ? (hh >= nstart && hh < nend) : (hh >= nstart || hh < nend)) ? 1 : 2)
   for (q = 0; q < 2; q++) {                                         # night / day, then weekdays / weekend
     if (q == 1) pt = (dow == 0 || dow == 6 ? 4 : 3)
@@ -1436,7 +1483,7 @@ $1 == "date" { next }
     while (snp < nsn && sen[snp + 1] <= ep) snp++
     if (snp >= 1) {
       szn[snp]++; szs[snp] += v; szq[snp] += v * v; if (v >= lo && v <= hi) szi[snp]++; else if (v < lo) szl[snp]++
-      if (ep < sen[snp] + 86400) { szfn[snp]++; szfs[snp] += v }     # its first 24 hours
+      if (ep < sen[snp] + 86400) { szfn[snp]++; szfs[snp] += v; fbn = int((ep - sen[snp]) / 1800); fbs[snp, fbn] += v; fbc[snp, fbn]++; fbt[snp]++ }     # its first 24 hours, in bins of 30 minutes
     }
   }
   if (ep) {                                                         # notes: the readings around each of them
@@ -1529,12 +1576,46 @@ END {
     for (i = 1; i <= nmq; i++) if (mqc[mql[i] - 96] > 0) { dd = qm[i] - mqs[mql[i] - 96] / mqc[mql[i] - 96]; mdsum += (dd < 0 ? -dd : dd); mdn++ }
     printf "V|%.9f|%d|%.9f|%d\n", (nex > 0 ? exsum / nex : -1), nex, (mdn > 0 ? mdsum / mdn : -1), mdn
   }
+  # --- the first 24 hours of the sensors side by side (sensors that started inside the period, with enough readings; the latest six)
+  nfc = 0
+  nlab = split(ENVIRON["CGM_SENSOR_LABELS"], slab, "\n")
+  for (i = nsn; i >= 1 && nfc < 6; i--) if (sen[i] >= thre && fbt[i] >= 12) fsel[++nfc] = i
+  printf "SCN|%d\n", nfc
+  if (nfc >= 2) {
+    fl = 46; ft = 8; fpw = 720 - fl - 12; fph = 190; fy0 = 40; fy1 = 300
+    split("#0b6fa4 #c76a00 #2e9b4a #8e44ad #16a085 #d35400", fpal, " ")
+    printf "SC|<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"#fafafa\"/>\n", fl, ft, fpw, fph
+    yl = ft + fph * (fy1 - (lo < fy0 ? fy0 : lo)) / (fy1 - fy0); yh = ft + fph * (fy1 - (hi > fy1 ? fy1 : hi)) / (fy1 - fy0)
+    printf "SC|<rect x=\"%d\" y=\"%.1f\" width=\"%d\" height=\"%.1f\" fill=\"#dff3e1\"/>\n", fl, yh, fpw, yl - yh
+    for (g = 0; g <= 24; g += 4) {
+      gx = fl + fpw * g / 24
+      printf "SC|<line x1=\"%.1f\" y1=\"%d\" x2=\"%.1f\" y2=\"%d\" stroke=\"#ddd\"/>\n", gx, ft, gx, ft + fph
+      printf "SC|<text x=\"%.1f\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\" fill=\"#666\">%d h</text>\n", gx, ft + fph + 15, g
+    }
+    for (g = 50; g <= 300; g += 50) {
+      gy = ft + fph * (fy1 - g) / (fy1 - fy0)
+      printf "SC|<line x1=\"%d\" y1=\"%.1f\" x2=\"%d\" y2=\"%.1f\" stroke=\"#ddd\"/>\n", fl, gy, fl + fpw, gy
+      printf "SC|<text x=\"%d\" y=\"%.1f\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">%s</text>\n", fl - 5, gy + 4, fv(g)
+    }
+    for (k = 1; k <= nfc; k++) {
+      si = fsel[k]; np = 0
+      for (b = 0; b < 48; b++) if (fbc[si, b] > 0) {
+        m = fbs[si, b] / fbc[si, b]; if (m < fy0) m = fy0; if (m > fy1) m = fy1
+        np++; Mx[np] = fl + fpw * (b + 0.5) / 48; My[np] = ft + fph * (fy1 - m) / (fy1 - fy0)
+      }
+      if (np >= 2) printf "SC|<path d=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"2\"><title>%s</title></path>\n", smoothpath(np, "M"), fpal[k], slab[si]
+      lx = fl + (k - 1) * 110
+      printf "SC|<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"%s\" stroke-width=\"2\"/>\n", lx, ft + fph + 30, lx + 18, ft + fph + 30, fpal[k]
+      printf "SC|<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"#444\">%s</text>\n", lx + 22, ft + fph + 34, slab[si]
+    }
+  }
   for (i = 1; i <= nsn; i++) if (szn[i] > 0) {
     sm = szs[i] / szn[i]; sv = szq[i] / szn[i] - sm * sm; if (sv < 0) sv = 0; sdd = sqrt(sv)
     printf "Z|%d|%d|%d|%.9f|%d|%d|%d|%d|%s\n", i, sen[i], szn[i], sm, (sm > 0 ? 100 * sdd / sm + 0.5 : 0), szi[i] * 100 / szn[i] + 0.5, szl[i] * 100 / szn[i] + 0.5, szfn[i] + 0, (szfn[i] > 0 ? sprintf("%.9f", szfs[i] / szfn[i]) : "")
   }
   for (i = 1; i <= nwk; i++) { w = wkl[i]; wm = wksum[w] / wkn[w]; wv = wksq[w] / wkn[w] - wm * wm; if (wv < 0) wv = 0
     printf "K|%s|%d|%d|%.9f|%d|%d|%d|%d\n", wkfirst[w], wkd[w], wkn[w], wm, wkin[w] * 100 / wkn[w] + 0.5, wklo[w] * 100 / wkn[w] + 0.5, wkhi[w] * 100 / wkn[w] + 0.5, (wm > 0 ? 100 * sqrt(wv) / wm + 0.5 : 0) }
+  for (w = 0; w <= 6; w++) if (dwn[w] > 0) printf "WD|%d|%d|%d|%d\n", w, dwd[w], dwn[w], dwi[w]
   printf "YS|%d|%d\n", gapn + 0, gaptot + 0
   for (t5 = 1; t5 <= 5 && t5 <= gapn; t5++) {                              # the five longest gaps
     bi = 0; for (i = 1; i <= gapn; i++) if (!(i in gused) && (bi == 0 || glen[i] > glen[bi])) bi = i
@@ -1876,6 +1957,43 @@ show_note() {
   osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' "$1" "$2" >/dev/null 2>&1
 }
 
+# note_in_list TEXT LIST: succeeds when the note contains one of the words of LIST (";"-separated), ignoring case.
+note_in_list() {
+  local -a words=(); local w r=1 IFS=';'
+  read -ra words <<<"$2"
+  shopt -s nocasematch
+  for w in "${words[@]}"; do
+    w=${w#"${w%%[![:space:]]*}"}; w=${w%"${w##*[![:space:]]}"}
+    [ -n "$w" ] && [[ $1 == *"$w"* ]] && { r=0; break; }
+  done
+  shopt -u nocasematch
+  return $r
+}
+# profile_marks NOTES: SVG ticks for the notes of the period under the daily profile, by time of day: one row for meals (MEAL_WORDS), one for activity
+# (ACTIVITY_WORDS) and one for doses (DOSE_WORDS); the legend names the rows that have a tick. Prints nothing when no note belongs to a row. The notes
+# are only shown, never evaluated.
+profile_marks() {
+  local nd nt nx hh mm x10 xs t row_meal="" row_act="" row_dose="" leg="" lx=46 aw=${ACTIVITY_WORDS-$T_ACTIVITY_WORDS} dw=${DOSE_WORDS-$T_DOSE_WORDS}
+  [ -n "$1" ] || return 0
+  while IFS=, read -r _ nd nt nx; do
+    [[ $nt =~ ^([0-9]{2}):([0-9]{2})$ ]] || continue
+    hh=$(( 10#${BASH_REMATCH[1]} )); mm=$(( 10#${BASH_REMATCH[2]} ))
+    (( hh < 24 && mm < 60 )) || continue
+    x10=$(( 460 + 6620 * (hh * 60 + mm) / 1440 )); xs="${x10%?}.${x10: -1}"
+    t=$(html_esc "$nd $nt $nx")
+    if is_meal_note "$nx"; then row_meal="$row_meal<line x1=\"$xs\" y1=\"298\" x2=\"$xs\" y2=\"304\" stroke=\"#d35400\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
+    if note_in_list "$nx" "$aw"; then row_act="$row_act<line x1=\"$xs\" y1=\"306\" x2=\"$xs\" y2=\"312\" stroke=\"#0b6fa4\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
+    if note_in_list "$nx" "$dw"; then row_dose="$row_dose<line x1=\"$xs\" y1=\"314\" x2=\"$xs\" y2=\"320\" stroke=\"#8e44ad\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
+  done <<<"$1"
+  [ -n "$row_meal$row_act$row_dose" ] || return 0
+  printf '%s%s%s' "$row_meal" "$row_act" "$row_dose"
+  if [ -n "$row_meal" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#d35400\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_MEAL")</text>"$'\n'; lx=$(( lx + 120 )); fi
+  if [ -n "$row_act" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#0b6fa4\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_ACTIVITY")</text>"$'\n'; lx=$(( lx + 120 )); fi
+  if [ -n "$row_dose" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#8e44ad\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_DOSE")</text>"$'\n'; fi
+  printf '%s' "$leg"
+  return 0
+}
+
 # is_meal_note TEXT: succeeds when the note contains one of the MEAL_WORDS (";"-separated, default from the translation),
 # ignoring case (letters outside ASCII only where the system locale knows their case, so list both spellings if in doubt).
 is_meal_note() {
@@ -1944,6 +2062,15 @@ report_analysis() {
       printf -v hi_h '%02d' "$((10#$hi_h))"; printf -v lo_h '%02d' "$((10#$lo_h))"; printf -v sp_h '%02d' "$((10#$sp_h))"
       an_add "$T_AN_HOURS" "hh=$hi_h" "hv=$hi_v" "lh=$lo_h" "lv=$lo_v" "sh=$sp_h" "sl=$sp_lo" "sx=$sp_hi" "u=$u"
     fi
+  fi
+  # the hardest day of the week (time in range by weekday, needs at least three of each)
+  local wk_w wk_t wk_b wk_bt wk_d
+  read -r wk_w wk_t wk_b wk_bt wk_d <<<"$(grep '^WD|' <<<"$out" | awk -F'|' '$3 >= 3 && $4 > 0 { v = 100 * $5 / $4; m++
+        if (m == 1 || v < lo) { lo = v; lw = $2 } if (m == 1 || v > hi) { hi = v; hw = $2 } if (m == 1 || $3 < md) md = $3 }
+      END { if (m >= 5 && hi - lo >= 15) printf "%d %d %d %d %d\n", lw, lo + 0.5, hw, hi + 0.5, md }')"
+  if [ -n "$wk_d" ]; then
+    local -a wdn; IFS=';' read -ra wdn <<<"$T_REP_WD_SHORT"
+    an_add "$T_AN_WEEKDAY" "w=${wdn[$(( (wk_w + 6) % 7 ))]}" "a=$wk_t" "x=${wdn[$(( (wk_b + 6) % 7 ))]}" "b=$wk_bt" "n=$wk_d"
   fi
   # night against day
   local nm dm nt dt
@@ -2200,8 +2327,10 @@ generate_report() {
   # sensor starts (events.csv), oldest first, for the "sensor by sensor" table
   local sensors=""
   [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
+  local sensor_labels="" se
+  while IFS= read -r se; do [ -n "$se" ] && sensor_labels="$sensor_labels$(date -r "$se" +%Y-%m-%d 2>/dev/null)"$'\n'; done <<<"$sensors"
   if (( ${#files[@]} )); then
-    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
+    out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" CGM_SENSOR_LABELS="$sensor_labels" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
           -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v pend="$P_QE" -v pendkey="$(date -r "$P_QE" "+%Y-%m-%d %H:%M" 2>/dev/null)" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
@@ -2358,10 +2487,13 @@ generate_report() {
       grep -q '^N|[12]|' <<<"$out" && part_table "$T_REP_PARTS" 1 2
       grep -q '^N|[34]|' <<<"$out" && part_table "$T_REP_WEEK" 3 4
       echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
-      echo "<svg viewBox=\"0 0 720 300\" xmlns=\"http://www.w3.org/2000/svg\">"
+      local pmarks; pmarks=$(profile_marks "$nrows")
+      echo "<svg viewBox=\"0 0 720 $([ -n "$pmarks" ] && echo 348 || echo 300)\" xmlns=\"http://www.w3.org/2000/svg\">"
       grep '^G|' <<<"$out" | sed 's/^G|//'
-      echo "<text x=\"6\" y=\"290\" font-size=\"11\" fill=\"#666\">$u</text></svg>"
-      echo "<p class=\"muted\">$(html_esc "$T_REP_PROFILE_NOTE")</p>"
+      echo "<text x=\"6\" y=\"290\" font-size=\"11\" fill=\"#666\">$u</text>"
+      [ -n "$pmarks" ] && echo "$pmarks"
+      echo "</svg>"
+      echo "<p class=\"muted\">$(html_esc "$T_REP_PROFILE_NOTE")$( [ -n "$pmarks" ] && echo " $(html_esc "$T_REP_MARKS_NOTE")" )</p>"
       # --- the heat map of every hour (or weekday x hour for a long period) and the time in ranges by hour
       local hmh; hmh=$(grep -m1 '^HM|[0-9]' <<<"$out"); hmh=${hmh#HM|}
       if [ -n "$hmh" ]; then
@@ -2443,6 +2575,13 @@ generate_report() {
           echo "<tr><td>$(html_esc "$(date -r "$b" '+%Y-%m-%d %H:%M' 2>/dev/null)")</td><td>$c</td><td>$zm</td><td>${e}%</td><td>${f2}%</td><td>${g}%</td><td>$zf</td></tr>"
         done
         echo "</table><p class=\"muted\">$(html_esc "$T_REP_SENSOR_NOTE")</p>"
+        local scn; scn=$(grep -m1 '^SCN|' <<<"$out"); scn=${scn#SCN|}
+        if [[ $scn =~ ^[0-9]+$ ]] && (( scn >= 2 )); then
+          echo "<h3>$(html_esc "$(tr_ "$T_REP_SENSOR_FIRST" "u=$u")")</h3><svg viewBox=\"0 0 720 236\" xmlns=\"http://www.w3.org/2000/svg\">"
+          grep '^SC|<' <<<"$out" | sed 's/^SC|//'
+          echo "<text x=\"41\" y=\"16\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">$UNIT_TXT</text></svg>"
+          echo "<p class=\"muted\">$(html_esc "$T_REP_SENSOR_FIRST_NOTE")</p>"
+        fi
       elif [ -n "$evrows" ]; then
         echo "<h2>$(html_esc "$T_REP_SENSORS")</h2><ul>"
         while IFS= read -r line; do echo "<li>$(html_esc "$line")</li>"; done <<<"$evrows"
@@ -2807,8 +2946,8 @@ doctor_cmd() {
     set_alert_limits; if (( A_LOW != GLUCOSE_LOW || A_HIGH != GLUCOSE_HIGH )); then nowtxt="; in force now"; fi
     dr_info "night limits from $(printf '%02d' "$NIGHT_START"):00 to $(printf '%02d' "$NIGHT_END"):00: low $( ((ALERT_LOW_NIGHT)) && echo "$nl" || echo "as by day"), high $( ((ALERT_HIGH_NIGHT)) && echo "$nh" || echo "as by day") $UNIT_TXT$nowtxt"
   else dr_info "no night limits (ALERT_LOW_NIGHT, ALERT_HIGH_NIGHT)"; fi
-  if (( ${#QUIET_FROM[@]} > 0 )); then
-    set_quiet_now; dr_info "quiet hours: $QUIET_HOURS$( ((QUIET_NOW)) && echo "; in force now, until $QUIET_END" )"
+  if [ -n "$QUIET_DAY$QUIET_WEEKEND" ]; then
+    set_quiet_now; dr_info "quiet hours: ${QUIET_HOURS:-none}${QUIET_HOURS_WEEKEND:+, at weekends $QUIET_HOURS_WEEKEND}$( ((QUIET_NOW)) && echo "; in force now, until $QUIET_END" )"
   else dr_info "no quiet hours (QUIET_HOURS)"; fi
   sensor_load
   if [[ $s_a =~ ^[0-9]{9,11}$ ]] && compute_sensor_stats; then dr_ok "the current sensor has $ss_n readings in the log since $(date -r "$s_a" '+%Y-%m-%d %H:%M')"
@@ -3549,7 +3688,7 @@ main() {
   # is silent) the no-data alert, computed from the age of the last known reading.
   if [ -n "$age" ]; then
     if [ -z "$offline" ] && (( age < STALE_MIN )); then
-      (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
+      (( FORECAST_MIN > 0 || ((ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON)) )) && [ -n "${epoch:-}" ] && update_recent
       check_alert "$val" "$arrow"
       check_predictive_alert
       check_predictive_high_alert
@@ -3570,6 +3709,7 @@ main() {
   [ -n "$delta_txt" ] && info_row "$delta_txt"
   sensor_txt=$(print_sensor); [ -n "$sensor_txt" ] && info_row "$sensor_txt"
   print_patient
+  [ -z "$stale" ] && [ -z "$offline" ] && print_forecast
   # While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
   if snoozed; then
     fmt_into urgent_txt "$URGENT_LOW"

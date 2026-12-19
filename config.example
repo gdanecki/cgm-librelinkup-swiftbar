@@ -68,6 +68,15 @@ REPORT_AUTO=0
 # Quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts). One or more ranges HH:MM-HH:MM separated by ";" (up to
 # four; a range may span midnight). For example a meeting and the night: QUIET_HOURS=12:00-13:00;23:00-06:30
 # QUIET_HOURS=
+# Other quiet hours for Saturdays and Sundays (unset = the same as QUIET_HOURS). The day of the current time decides, so Friday 23:30 follows QUIET_HOURS
+# and Saturday 02:00 follows this one.
+# QUIET_HOURS_WEEKEND=
+# The dropdown shows where the trend leads in this many minutes (default 30, 0 = off, at most 60). An estimate, only shown when the trend is clear.
+FORECAST_MIN=30
+# The words that mark a note as activity or a dose in the ticks under the report's daily profile, separated by ';' (unset = the translation's defaults,
+# empty = none). Meals come from MEAL_WORDS.
+# ACTIVITY_WORDS=Exercise;Walk;Run;Gym;Bike;Sport;Training
+# DOSE_WORDS=Insulin;Dose;Bolus
 # ALERT_HIGH_NIGHT=0
 # NIGHT_END=6
 

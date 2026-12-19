@@ -4,7 +4,7 @@
 
 ![The menu bar item and its dropdown](images/menu.png)
 
-Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Notes](#notes) · [Several people](#several-people-on-one-account) · [Menu bar as an image](#menu-bar-as-an-image)
+Contents: [Sensor](#sensor) · [Forecast](#forecast) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Notes](#notes) · [Several people](#several-people-on-one-account) · [Menu bar as an image](#menu-bar-as-an-image)
 
 ```
 148 →                                           <- menu bar
@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.23.0)
+  About / documentation (v1.24.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -67,6 +67,13 @@ time is cached in `cache/sensor`, so the line is also shown while offline.
 
 With logging on (and `STATS_ENABLED`), the line is also a small submenu with the numbers of this sensor since its activation: the date it started and
 the number of readings, the average and the variability (CV), and the time in range, below and above (day limits). It appears once there are 30 readings.
+
+## Forecast
+
+When the last ten minutes of readings give a clear straight-line trend (at least four readings over four minutes or more, a change of at least 0.5 mg/dL per
+minute), the dropdown shows `In 30 min: about 160 mg/dL (an estimate from the last 10 minutes)`, in orange or red when that value is above or below your limits.
+It is only an extrapolation of the sensor's own trend, kept between 40 and 400 mg/dL, and it is not shown for a flat or noisy curve, or for old readings.
+`FORECAST_MIN` sets the horizon (0 = off).
 
 ## Last 24 h
 

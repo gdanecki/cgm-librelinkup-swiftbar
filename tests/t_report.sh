@@ -706,6 +706,7 @@ test_translations_and_words_cannot_inject_markup_into_the_report() {
     assert_eq "$n" "0" "the ${page} day report has no raw markup from a translation file"
   done
   # words of the user's own: a meal word and a note
+  for k in 1 2 3; do python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" "$(date -r $((now - k * 86400)) +%Y-%m-%d)" 120; done   # a steady curve round the notes, so every note has its readings
   { echo "epoch,date,time,note"; for k in 1 2 3; do echo "$((now - k * 86400 + 20)),x,x,<b>x</b> soup $k <script>y</script>"; done; } > "$BASE/log/notes.csv"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS='<b>x</b>' -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
   assert_not_contains "$html" "<b>x</b>" "a meal word with markup is escaped"
@@ -908,6 +909,61 @@ test_the_weekly_notification_carries_the_numbers() {
   wait_for "$a/report-2026-W51.html" 20; sleep 1
   assert_match "$(cat "$SB/alerts.log")" 'notification Glucose report \| Week 2026-W51: time in range [0-9]+% \(-[0-9]+ points against the week before\), 1 low episodes, mean [0-9]+ mg/dL\. The report is ready' "the notification gives the time in range, the change, the low episodes and the mean"
   assert_no_file "$C/report.summary" "the helper file is removed"
+}
+
+test_ticks_for_notes_under_the_daily_profile() {
+  have_python || { skip "marks (python3 not available)"; return; }
+  local now html t; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=zzz -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_not_contains "$html" 'stroke-opacity="0.6"><title>' "notes that are not meals, activity or doses get no ticks"
+  assert_contains "$html" '<svg viewBox="0 0 720 300"' "and the chart keeps its size"
+  t=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:00" +%s)
+  { echo "epoch,date,time,note"
+    echo "$(( t - 86400 * 2 + 12 * 3600 + 1800 )),$(date -r $(( t - 86400 * 2 )) +%Y-%m-%d),12:30,lunch"
+    echo "$(( t - 86400 * 3 + 7 * 3600 )),$(date -r $(( t - 86400 * 3 )) +%Y-%m-%d),07:00,Walk 20 min"
+    echo "$(( t - 86400 * 3 + 7 * 3600 + 3600 )),$(date -r $(( t - 86400 * 3 )) +%Y-%m-%d),08:00,breakfast and insulin 4"
+  } > "$BASE/log/notes.csv"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '<svg viewBox="0 0 720 348"' "the chart is taller when there are ticks"
+  assert_eq "$(grep -c 'stroke="#d35400" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "2" "two meals (lunch, breakfast)"
+  assert_eq "$(grep -c 'stroke="#0b6fa4" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "1" "one activity"
+  assert_eq "$(grep -c 'stroke="#8e44ad" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "1" "one dose"
+  assert_contains "$html" 'x1="390.7" y1="298"' "lunch at 12:30 sits a little after the middle of the day"
+  assert_contains "$html" '<title>'"$(date -r $(( t - 86400 * 2 )) +%Y-%m-%d)"' 12:30 lunch</title>' "with its text as a tooltip"
+  assert_contains "$html" '>meals</text>' "the legend names the rows..."
+  assert_contains "$html" '>activity</text>' "...that have ticks"
+  assert_contains "$html" '>doses</text>' "all three"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '>posiłki</text>' "Polish"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now ACTIVITY_WORDS= -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_not_contains "$html" '>activity</text>' "an empty word list switches a row off"
+}
+
+test_the_hardest_day_of_the_week() {
+  have_python || { skip "weekdays (python3 not available)"; return; }
+  local now a; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_weekdays.py" "$BASE/log" "$now"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report 28 >/dev/null
+  a=$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-28d.html" | tr -s ' \n' ' ' | sed -e 's/.*Analysis and gentle suggestions//')
+  assert_contains "$a" "Sat is your hardest day of the week: time in range 0%, against 100% on Sun, the best (over at least 4 of each)." "Saturdays are the hard ones"
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null
+  assert_not_contains "$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html")" "hardest day of the week" "with less than three of each weekday nothing is said"
+}
+
+test_the_first_24_hours_of_sensors_side_by_side() {
+  have_python || { skip "sensors (python3 not available)"; return; }
+  local now html; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_sensors.py" "$BASE/log" "$now"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "The first 24 hours of each sensor (mg/dL)" "the chart has its heading"
+  assert_eq "$(grep -c '<path d="M' <<<"$(sed -n '/The first 24 hours of each sensor/,/<\/svg>/p' <<<"$html")")" "3" "one line per sensor"
+  assert_contains "$html" "<title>$(date -v-6d +%Y-%m-%d)</title>" "named by the day it was started"
+  assert_contains "$html" '>0 h</text>' "with an axis in hours"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Pierwsze 24 godziny każdego sensora" "Polish"
+  rm -f "$BASE/log/events.csv"; printf 'epoch,date,time,event\n%s,%s,00:00,sensor_start\n' "$(date -j -f '%Y-%m-%d %H:%M' "$(date -v-6d +%Y-%m-%d) 00:00" +%s)" "$(date -v-6d +%Y-%m-%d)" > "$BASE/log/events.csv"
+  assert_not_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "The first 24 hours of each sensor" "one sensor is nothing to compare"
 }
 
 run_tests

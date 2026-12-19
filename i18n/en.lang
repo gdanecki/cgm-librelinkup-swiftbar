@@ -322,3 +322,15 @@ T_COMPARE_BAD="Give two valid periods, each a month (YYYY-MM, month, last-month)
 T_COMPARE_OVERLAP="The two periods overlap. Choose periods that do not share a day."
 T_REP_AUTO_WEEK_SUM="Week {w}: time in range {t}%{c}, {n} low episodes, mean {m} {u}. The report is ready (Reports -> Open saved reports)."
 T_REP_AUTO_CHANGE=" ({d} points against the week before)"
+
+# forecast, weekday pattern, note marks, first 24 hours of the sensors
+T_ACTIVITY_WORDS="Exercise;Walk;Run;Gym;Bike;Sport;Training"
+T_DOSE_WORDS="Insulin;Dose;Bolus"
+T_AN_WEEKDAY="{w} is your hardest day of the week: time in range {a}%, against {b}% on {x}, the best (over at least {n} of each). What is different on that day (meals, routine, activity, sleep) is worth a look."
+T_FORECAST="In {m} min: about {v} {u} (an estimate from the last 10 minutes)"
+T_REP_MARKS_NOTE="The ticks under the chart are your notes by time of day (hover for the text): meals, activity and doses, from the words in MEAL_WORDS, ACTIVITY_WORDS and DOSE_WORDS."
+T_REP_MARK_ACTIVITY="activity"
+T_REP_MARK_DOSE="doses"
+T_REP_MARK_MEAL="meals"
+T_REP_SENSOR_FIRST="The first 24 hours of each sensor ({u})"
+T_REP_SENSOR_FIRST_NOTE="Every line is the mean glucose in half-hour steps from the moment a sensor was started, for the latest sensors that started in the period. A line that differs from the others in the first hours points to a sensor that needed time to settle (or to a different start).  The green band is your target range."

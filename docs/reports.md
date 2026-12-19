@@ -36,6 +36,8 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   fades smoothly from the middle outwards (the darker, the more of the readings; the whole shaded area holds 90% of them, 5-95%), on your target
   range: an AGP-style chart that shows *when* highs and lows tend to happen. The line and the shading are smooth curves through the hourly
   values; hover over an hour for its median, 25-75% and 5-95% and the number of readings. Hours with fewer than three readings are left out.
+- Under the daily profile, **ticks for your notes by time of day**, one row each for meals (`MEAL_WORDS`), activity (`ACTIVITY_WORDS`) and doses (`DOSE_WORDS`);
+  hover for the text. They only show where your own notes fall in the day; nothing is concluded from them.
 - **Comparison with the previous period** of the same length (e.g. the 14 days before the last 14): readings, coverage, mean,
   GMI, CV, time in range / below / above, number and total minutes of low episodes, each with the change. It appears when
   the previous period has data; with less than 70% coverage there, a note says the comparison is rough.
@@ -45,6 +47,8 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   softly tinted area and a soft halo around the line that fades out from it, with your notes (numbered under the chart) and new sensors marked.
 - **Low episodes** (the last 25): start, minutes, lowest value, the change in the 30 minutes before (a fall is a minus) and your notes from the three hours
   before, with how many started at night (`NIGHT_START` to `NIGHT_END`) and how many by day.
+- **The first 24 hours of the sensors side by side** (in the *Sensor by sensor* part, when two or more sensors started in the period): the mean glucose in half-hour
+  steps from the start of each, so a sensor that needed time to settle stands out.
 - **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day. When two or more sensors
   had readings, a **Sensor by sensor** table gives each one's readings, mean, CV, time in and below range and its mean in the first 24 hours.
 - **Week by week** (periods of three weeks or more): a stacked bar of time below, in and above the range for every week, Monday to Sunday.
@@ -61,7 +65,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Analysis and gentle suggestions** at the bottom: plain observations made by fixed rules from the numbers above, each with a general, non-binding
   idea for a steadier (more linear) curve. It covers variability (CV against the 36% consensus target), time in range, below and above range,
   the hours where the curve is highest, lowest and least predictable, nights against days, weekends against weekdays, low episodes that
-  cluster at one time of day, **repeating patterns** (an hour of the day at which the average was above the high or below the low limit on most days; a word that starts the notes shortly before most low episodes; a word whose notes are followed by a clear rise), your own goal for the time in range, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
+  cluster at one time of day, the **hardest day of the week** (the weekday with the lowest time in range, from three of each, when it is at least 15 points worse than the best), **repeating patterns** (an hour of the day at which the average was above the high or below the low limit on most days; a word that starts the notes shortly before most low episodes; a word whose notes are followed by a clear rise), your own goal for the time in range, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
   medication doses, only points to your care team, and needs at least 30% data coverage. These are not medical advice.
 
 Besides the last 7, 14 or 30 days, a report can cover **this month** (so far), **last month**, any calendar month (`--report 2026-11`) or a range of dates,
