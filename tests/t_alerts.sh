@@ -1,5 +1,6 @@
 #!/bin/bash
 # Alerts: low / high / no-data, hysteresis and cooldown, fallbacks, snooze, the predictive alert and parallel runs.
+# shards: 2
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # at MINUTE VALUE [VAR=VALUE...]: one refresh at a simulated time (minutes after T0), with a fresh reading.
@@ -183,6 +184,83 @@ test_sensor_alert_is_retried_when_no_window_can_be_shown() {
   plug NOW_FIX=$T FK_OSA=fail_all FK_SENSOR_AGE_MIN=$((13*D + 600)) >/dev/null
   assert_eq "$(alerts)" "2" "a window and then the notification both fail"
   assert_no_file "$C/alert.sensor" "so the alert is not remembered"
+}
+
+# --- the glucose has been high for a long time ---------------------------------------------------------------------------
+LONG="Glucose high for a long time"
+E() { echo $(( T0 + 60 * $1 - 5 )); }          # the time of the reading of the refresh at minute $1 (the simulated reading is 5 seconds old)
+test_long_high_alert_after_two_hours() {
+  local m
+  for m in 0 10 20 30 40 50 60 70 80 90 100 110; do at $m 200; done
+  assert_eq "$(count "$LONG")" "0" "high for 110 minutes: not yet"
+  at 120 200
+  assert_contains "$(log)" "120 alert $LONG | 200 mg/dL →: above 180 mg/dL for 2 h 0 min" "at 120 minutes: the alert, with the value and for how long"
+  assert_eq "$(cat "$C/highsince")" "$(E 0) $(E 120)" "the start and the latest reading of the streak are remembered"
+  at 130 200; at 155 200; at 179 200
+  assert_eq "$(count "$LONG")" "1" "no repeat before an hour has passed (the repeat is never shorter than 60 minutes)"
+  at 180 200
+  assert_eq "$(count "$LONG")" "2" "and then it repeats while the glucose stays high"
+  assert_contains "$(log)" "180 alert $LONG | 200 mg/dL →: above 180 mg/dL for 3 h 0 min" "with the whole time"
+}
+
+test_long_high_alert_is_independent_of_the_plain_high_alert() {
+  at 0 200 ALERT_HIGH_ON=0 ALERT_LOW_ON=0; at 20 200 ALERT_HIGH_ON=0 ALERT_LOW_ON=0; at 40 200 ALERT_HIGH_ON=0 ALERT_LOW_ON=0
+  at 125 200 ALERT_HIGH_ON=0 ALERT_LOW_ON=0
+  assert_eq "$(count "$LONG")" "0" "(a gap of 85 minutes broke the streak: it starts again at 125)"
+  echo "$(E -1) $(E 120)" > "$C/highsince"
+  at 125 200 ALERT_HIGH_ON=0 ALERT_LOW_ON=0
+  assert_eq "$(count "$LONG")" "1" "it works with the plain high alert off (the default)"
+  assert_eq "$(count 'High glucose')" "0" "which is not the one that spoke"
+}
+
+test_long_high_streak_ends_below_the_hysteresis_and_survives_inside_it() {
+  echo "$(E 0) $(E 100)" > "$C/highsince"
+  at 110 176
+  assert_eq "$(cat "$C/highsince")" "$(E 0) $(E 110)" "176 mg/dL is below 180 but inside the 5 mg/dL band: the streak goes on..."
+  assert_eq "$(count "$LONG")" "0" "...without an alert (the value is not above the limit)"
+  at 125 200
+  assert_eq "$(count "$LONG")" "1" "and when it is high again the 125 minutes count"
+  at 130 170
+  assert_no_file "$C/highsince" "170 mg/dL ends the streak"
+  at 135 200 ALERT_REPEAT_MIN=1
+  assert_eq "$(cat "$C/highsince")" "$(E 135) $(E 135)" "the next high reading starts a new one"
+  at 136 140
+  assert_no_file "$C/highsince" "in range again: nothing is kept"
+}
+
+test_long_high_streak_is_broken_by_a_gap_and_a_value_at_the_limit_does_not_start_one() {
+  echo "$(E 0) $(E 40)" > "$C/highsince"
+  at 100 200
+  assert_eq "$(cat "$C/highsince")" "$(E 100) $(E 100)" "no reading for an hour: the unknown stretch does not count as high"
+  assert_eq "$(count "$LONG")" "0" "so there is no alert for it"
+  rm -f "$C/highsince"
+  at 105 180; at 110 180
+  assert_no_file "$C/highsince" "180 mg/dL is not above GLUCOSE_HIGH: nothing starts"
+  at 115 176
+  assert_no_file "$C/highsince" "and the hysteresis band cannot start a streak"
+}
+
+test_long_high_alert_settings_snooze_and_units() {
+  echo "$(E 0) $(E 100)" > "$C/highsince"
+  at 130 200 ALERT_HIGH_LONG_MIN=0
+  assert_eq "$(count "$LONG")" "0" "ALERT_HIGH_LONG_MIN=0 switches it off"
+  assert_no_file "$C/highsince" "and keeps nothing"
+  echo "$(E 0) $(E 100)" > "$C/highsince"
+  at 130 200 ALERT_HIGH_LONG_MIN=180
+  assert_eq "$(count "$LONG")" "0" "a longer limit: 130 minutes are not enough"
+  echo "$(E 0) $(E 190)" > "$C/highsince"; at 200 200 ALERT_HIGH_LONG_MIN=180
+  assert_eq "$(count "$LONG")" "1" "180 minutes: it fires"
+  rm -f "$SB/alerts.log" "$C"/alert.*; echo "$(E 0) $(E 200)" > "$C/highsince"
+  plug NOW_FIX=$T0 -- --snooze 600; at 210 200
+  assert_eq "$(count "$LONG")" "0" "snoozed: silent, and not recorded"
+  rm -f "$C/snooze"; at 215 200
+  assert_eq "$(count "$LONG")" "1" "after the snooze it speaks at once"
+  rm -f "$SB/alerts.log" "$C"/alert.*; echo "$(E 0) $(E 120)" > "$C/highsince"
+  at 130 200 GLUCOSE_UNIT=mmol
+  assert_contains "$(log)" "130 alert $LONG | 11.1 mmol/L →: above 10.0 mmol/L for 2 h 10 min" "in mmol/L"
+  rm -f "$SB/alerts.log" "$C"/alert.*; echo "$(E 0) $(E 120)" > "$C/highsince"
+  at 130 200 LANG_CODE=pl
+  assert_contains "$(log)" "Glikemia wysoka od dłuższego czasu | 200 mg/dL →: powyżej 180 mg/dL od 2 godz. 10 min" "in Polish"
 }
 
 run_tests

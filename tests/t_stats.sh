@@ -1,5 +1,6 @@
 #!/bin/bash
 # "Last 24 h" statistics and the GMI submenu, checked against numbers computed independently from the same data.
+# shards: 2
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 NOW0=$(date +%s)

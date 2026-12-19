@@ -1,5 +1,6 @@
 #!/bin/bash
 # The HTML report and the CSV export. The report is verified against numbers recomputed independently in Python.
+# shards: 3
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 test_report_matches_an_independent_calculation() {
@@ -512,6 +513,8 @@ epoch,date,time,event
   assert_contains "$hard" 'href="#dchardp1"' "the hardest day has its own (the ids must differ)"
   assert_contains "$best" '<stop offset="0.1692" stop-color="#c76a00"/><stop offset="0.2154" stop-color="#f0a020"/><stop offset="0.4385" stop-color="#f0a020"/><stop offset="0.4846" stop-color="#2e9b4a"/><stop offset="0.8615" stop-color="#2e9b4a"/><stop offset="0.9077" stop-color="#e5322d"/>' "above 250 very high, 180-250 high, in range, below 70 low: the colours melt into each other around the limits"
   assert_eq "$(grep -c 'r="7"' <<<"$best")" "1" "the best day shows its note"
+  assert_contains "$best" '<g class="nm" data-k="dcbest-1">' "the note number sits in a group that the page can highlight..."
+  assert_contains "$html" '<span class="ni" data-k="dcbest-1">1 12:30 lunch</span>' "...together with its text under the chart (hovering over either lights up both)"
   assert_contains "$best" "12:30 lunch" "and lists it under the chart"
   assert_eq "$(grep -c 'r="7"' <<<"$hard")" "0" "the hardest day has no note"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_LOW=125 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
@@ -726,19 +729,19 @@ test_time_in_ranges_by_hour_is_a_smooth_area() {
   assert_contains "$chart" '<title>03:00: 58% below, 42% in range, 0% above (12)</title>' "03:00: 7 of 12 readings are 55 mg/dL: the shares are those of the hour, not of the curve"
 }
 
-test_heat_map_cells_melt_into_each_other() {
+test_heat_map_cells_are_sharp() {
   have_python || { skip "heat map (python3 not available)"; return; }
   local g="$ROOT/tests/oracle/gen_day.py" now html map; now=$(ep_of '2026-11-16 00:30')
   python3 "$g" "$BASE/log" 2026-11-14 100; python3 "$g" "$BASE/log" 2026-11-15 200
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   map=$(sed -n '/<h2>Heat map: every hour of every day<\/h2>/,/<\/svg>/p' <<<"$html")
-  assert_contains "$map" '<filter id="hmsoft"' "a small blur melts the cells into each other"
-  assert_contains "$map" '<clipPath id="hmclip">' "and the picture is clipped to the grid"
+  assert_not_contains "$map" '<filter' "the cells are sharp: no blur"
+  assert_not_contains "$map" 'clip-path' "and nothing is clipped"
   assert_eq "$(grep -c 'fill="#8fd19e"' <<<"$map")" "25" "two days: one coloured cell per hour of the first day (mean 100 mg/dL), and the swatch of the legend..."
   assert_eq "$(grep -c 'fill="#f0a020"' <<<"$map")" "25" "...and of the second (200 mg/dL)"
   assert_eq "$(grep -c '<title>' <<<"$map")" "48" "every hour has its tooltip (two days of 24 hours)"
   assert_contains "$map" '<title>2026-11-15 13:00: 200 mg/dL, 12</title>' "with the mean and the number of readings"
-  assert_contains "$map" 'x="50.0" y="' "the cells at the left edge run beyond the grid, so the blur does not fade the edge"
+  assert_contains "$map" 'x="62.0" y="16.0" width="27.1" height="14.0"' "the cells lie exactly on the grid"
 }
 
 run_tests

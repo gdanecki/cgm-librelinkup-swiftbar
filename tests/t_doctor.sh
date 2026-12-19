@@ -29,7 +29,7 @@ test_a_healthy_installation() {
 test_what_is_missing_is_a_failure() {
   local out
   out=$(doc LLU_EMAIL=); assert_eq "$(rc)" "1" "no e-mail: exit status 1"
-  assert_contains "$out" "FAIL  LLU_EMAIL is not set" "says so"
+  assert_contains "$out" "FAIL  LLU_EMAIL is not set (Tools -> Setup asks for it)" "says so, and where to set it"
   out=$(doc FK_NO_PASSWORD=1); assert_eq "$(rc)" "1" "no password: exit status 1"
   assert_contains "$out" "FAIL  no password in the Keychain" "says so, with the command to add it"
   out=$(doc FK_MODE=network); assert_eq "$(rc)" "1" "no server: exit status 1"

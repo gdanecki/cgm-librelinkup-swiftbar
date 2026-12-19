@@ -19,6 +19,10 @@ Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinku
 
 The folder and everything the plugin writes into it is private (mode `700` / `600`).
 
+**The quickest way:** *Tools → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
+unit, the language and whether to alert about high glucose, writes them to the config file (the other lines and comments of the file stay as they are) and, when the
+Keychain has no password yet, opens Terminal at the secure prompt of `security`: the password is never typed into a dialog. `--setup` does the same from a terminal.
+
 Settings live in **`~/.cgm-librelinkup-swiftbar/config`**, outside the script and the repository, so nothing personal is
 committed with the code. See [config.example](../config.example) for a ready template.
 
@@ -43,6 +47,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
 | `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |
 | `ALERT_RATE_ON` / `ALERT_RATE` | `1` / `3` mg/dL per minute (`0.2` mmol/L) | rapid-change alerts: a fall (with `ALERT_LOW_ON`) or a rise (with `ALERT_HIGH_ON`) of this many per minute or more, see [Alerts](#alerts) |
+| `ALERT_HIGH_LONG_MIN` | `120` | alert when the glucose has been above `GLUCOSE_HIGH` for this many minutes without a break (0 = off); independent of `ALERT_HIGH_ON`, see [Alerts](#alerts) |
 | `ALERT_SENSOR_HOURS` | `24` | one alert per sensor when this many hours of its wear time are left (0 = off; needs `SENSOR_DAYS` above 0) |
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
@@ -50,8 +55,8 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
 | `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
-| `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; see [Reports](menu.md#reports) |
-| `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Reports](menu.md#reports) |
+| `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; see [Saved reports](reports.md#saved-reports) |
+| `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Saved reports](reports.md#saved-reports) |
 | `MEAL_WORDS` | `meal;lunch;dinner;breakfast;supper;snack` (translated) | notes containing one of these words (`;`-separated, case ignored) count as meals in the report's *After meals* section |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
 | `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
@@ -172,6 +177,7 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 | Rising (predictive) | `ALERT_HIGH_ON` is on, the glucose is below `GLUCOSE_HIGH` but on course to reach it within `ALERT_PREDICT_MIN` minutes | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
 | Falling fast | `ALERT_RATE_ON`, `ALERT_LOW_ON`, the value is still above `GLUCOSE_LOW`, the sensor shows a falling arrow and the fit over the last 10 minutes falls by `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
 | Rising fast | `ALERT_RATE_ON`, `ALERT_HIGH_ON`, the value is still below `GLUCOSE_HIGH`, a rising arrow and a rise of `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
+| High for a long time | the glucose has been above `GLUCOSE_HIGH` for `ALERT_HIGH_LONG_MIN` minutes (default 120) without a break; a gap of over 30 minutes in the readings breaks it, a reading at `GLUCOSE_HIGH - ALERT_HYST` or lower ends it; works with `ALERT_HIGH_ON` off | repeats at the longer of `ALERT_REPEAT_MIN` and 60 minutes while the glucose stays high; follows the snooze |
 | Sensor ending | `ALERT_SENSOR_HOURS` or less of the sensor's wear time (`SENSOR_DAYS`) is left, or it has run out | once per sensor; follows the snooze, and a failed attempt is retried |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 

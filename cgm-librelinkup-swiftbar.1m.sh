@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.19.1</xbar.version>
+# <xbar.version>v1.20.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.19.1"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.20.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -55,7 +55,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -149,7 +149,8 @@ apply_settings() {
   *) cfg_warn invalid REPORT_THEME "$REPORT_THEME" auto; REPORT_THEME=auto ;;
 esac
 flag REPORT_AUTO 0        # save a weekly (Sunday evening) and a monthly report to report/archive and say so in a notification
-flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
+num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HIGH for this many minutes without a break (0 = off)
+  flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
   thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
   num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
   thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
@@ -591,6 +592,20 @@ T_REP_AUTO_WEEK="The report of week {w} is ready (Reports -> Open saved reports)
 T_REP_AUTO_MONTH="The report of {m} is ready (Reports -> Open saved reports)."
 T_REP_TIP_MEDIAN="median"
 T_REP_TIP_READINGS="readings"
+T_ALERT_LONGHIGH_TITLE="Glucose high for a long time"
+T_ALERT_LONGHIGH_MSG="{v} {u} {a}: above {hi} {u} for {t}"
+T_TOOL_SETUP="Setup…"
+T_SETUP_TITLE="LibreLinkUp setup"
+T_SETUP_EMAIL="The e-mail address of your LibreLinkUp (follower) account:"
+T_SETUP_BADMAIL="That does not look like an e-mail address (letters, digits and . _ % + - only before the @)."
+T_SETUP_REGION="Server region (eu: most of Europe; the app tells you when the account lives elsewhere):"
+T_SETUP_UNIT="Unit for the glucose:"
+T_SETUP_LANG="Language of the menu:"
+T_SETUP_HIGH="Alert when the glucose is high (above the upper limit)?"
+T_SETUP_YES="Yes"
+T_SETUP_NO="No"
+T_SETUP_AUTO="automatic"
+T_SETUP_PASSWORD="There is no password for {e} in the Keychain yet. Open Terminal to type it there now? (It is asked for by the system, never put in a dialog.)"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -743,6 +758,7 @@ print_footer() {
   # Diagnostics: a report of the installation and the connection, opened in a text editor.
   if [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "--$T_TOOL_DOCTOR | shell=$SELF param1=--doctor param2=--open terminal=false"
+    echo "--$T_TOOL_SETUP | shell=$SELF param1=--setup terminal=false refresh=true"
   fi
   # Forgets the session and the pause after a rejected sign-in: the next refresh signs in from scratch.
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
@@ -815,16 +831,16 @@ log_reading() {
 # quiet. A lock left behind by a crashed run is removed once it is older than a minute.
 alert_last() { local last=0; [ -f "$1" ] && read -r last < "$1"; [[ $last =~ ^[0-9]+$ ]] || last=0; ALERT_LAST=$last; }
 alert_due() {
-  local f="$ALERT_STATE.$1" lock="$ALERT_STATE.$1.lock"
+  local f="$ALERT_STATE.$1" lock="$ALERT_STATE.$1.lock" rep=${2:-$ALERT_REPEAT_MIN}     # the repeat interval (minutes) may be given by the caller
   alert_last "$f"
-  (( NOW - ALERT_LAST >= ALERT_REPEAT_MIN * 60 )) || return 1
+  (( NOW - ALERT_LAST >= rep * 60 )) || return 1
   ensure_dir "${f%/*}"
   if ! ( set -C; : > "$lock" ) 2>/dev/null; then
     [ -n "$(find "$lock" -mmin +1 2>/dev/null)" ] && rm -f "$lock"      # stale lock from a crashed run
     return 1
   fi
   alert_last "$f"
-  if (( NOW - ALERT_LAST >= ALERT_REPEAT_MIN * 60 )); then echo "$NOW" > "$f" 2>/dev/null; rm -f "$lock"; return 0; fi
+  if (( NOW - ALERT_LAST >= rep * 60 )); then echo "$NOW" > "$f" 2>/dev/null; rm -f "$lock"; return 0; fi
   rm -f "$lock"; return 1
 }
 # Removes the state file only if it exists (so rm is not spawned on every refresh).
@@ -969,6 +985,35 @@ check_rate_alert() {
     alert_due riserate || return 0
     show_alert riserate "$T_ALERT_RATE_RISE_TITLE" "$(tr_ "$T_ALERT_RATE_RISE_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "r=$rtext")"
   fi
+}
+
+# --- Long high alert -----------------------------------------------------------------------------------------
+# "Glucose high for a long time": the glucose has been above GLUCOSE_HIGH for ALERT_HIGH_LONG_MIN minutes without a break (default 2 hours), which a
+# single high reading, or the plain high alert, does not say. cache/highsince holds "since last": the time of the reading that started the streak and
+# of the latest one. A streak goes on while the readings stay above the limit or within the hysteresis band below it, ends with a reading at or below
+# GLUCOSE_HIGH - ALERT_HYST, and is broken by a gap of more than 30 minutes in the readings (an unknown stretch does not count as high). It does not
+# need ALERT_HIGH_ON, follows the snooze, and repeats at the longer of ALERT_REPEAT_MIN and 60 minutes.
+LONGHIGH_FILE="$CACHE_DIR/highsince"
+check_long_high_alert() {
+  local since=0 last=0 hi rep=$ALERT_REPEAT_MIN
+  [ -n "${epoch:-}" ] || return 0
+  if (( ALERT_HIGH_LONG_MIN <= 0 )); then [ -e "$LONGHIGH_FILE" ] && rm -f "$LONGHIGH_FILE"; return 0; fi
+  [ -r "$LONGHIGH_FILE" ] && read -r since last < "$LONGHIGH_FILE"
+  [[ $since =~ ^[0-9]+$ && $last =~ ^[0-9]+$ ]] || { since=0; last=0; }
+  (( since > 0 && (epoch < last || epoch - last > 1800) )) && since=0                # a gap (or a clock going back) breaks the streak
+  if (( val <= GLUCOSE_HIGH - ALERT_HYST )); then
+    [ -e "$LONGHIGH_FILE" ] && rm -f "$LONGHIGH_FILE"; alert_clear highlong; return 0
+  fi
+  if (( val > GLUCOSE_HIGH )); then (( since > 0 )) || since=$epoch
+  elif (( since == 0 )); then return 0                                               # inside the hysteresis band a streak can only go on
+  fi
+  ensure_dir "${LONGHIGH_FILE%/*}"; echo "$since $epoch" > "$LONGHIGH_FILE" 2>/dev/null
+  (( val > GLUCOSE_HIGH && epoch - since >= ALERT_HIGH_LONG_MIN * 60 )) || return 0
+  snoozed && return 0
+  (( rep < 60 )) && rep=60
+  alert_due highlong "$rep" || return 0
+  fmt_into hi "$GLUCOSE_HIGH"
+  show_alert highlong "$T_ALERT_LONGHIGH_TITLE" "$(tr_ "$T_ALERT_LONGHIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "t=$(fmt_span $(( epoch - since )))")"
 }
 
 # Threshold alerts; called only for a fresh reading.
@@ -1385,22 +1430,14 @@ END {
   nrow = (days <= 31 ? nd : 7)
   printf "HM|%d\n", htop + nrow * hch + 34
   for (hh = 0; hh <= 21; hh += 3) printf "HM|<text x=\"%.1f\" y=\"11\" font-size=\"10\" fill=\"#666\">%02d</text>\n", hl + hh * hcw, hh
-  # The cells are drawn without gaps and blurred a little, so every hour melts into its neighbours (a gradient between the colours); the cells at
-  # the edges are drawn a few pixels beyond the grid and everything is clipped to it, so the blur does not fade the outer edges. The numbers of
-  # every hour are in tooltips of transparent cells drawn on top.
-  hpad = 12
-  printf "HM|<defs><clipPath id=\"hmclip\"><rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"/></clipPath><filter id=\"hmsoft\" filterUnits=\"userSpaceOnUse\" x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"><feGaussianBlur stdDeviation=\"%.1f %.1f\"/></filter></defs>\n", hl, htop, 24 * hcw, nrow * hch, hl - hpad - 6, htop - hpad - 6, 24 * hcw + 2 * hpad + 12, nrow * hch + 2 * hpad + 12, hcw * 0.11, hch * 0.125
-  printf "HM|<g clip-path=\"url(#hmclip)\"><g filter=\"url(#hmsoft)\">\n"
+  # Sharp cells, drawn without gaps. The numbers of every hour are in tooltips of transparent cells drawn on top.
   for (r = 1; r <= nrow; r++) {
     if (days <= 31) rk = dord[r]; else rk = (r % 7)                    # Monday .. Sunday = weekday 1 .. 6, 0
     for (hh = 0; hh < 24; hh++) {
       if (days <= 31) { c = mhc[rk, hh]; s = mhs[rk, hh] } else { c = wkc[rk, hh]; s = wks[rk, hh] }
-      x0 = hl + hh * hcw - (hh == 0 ? hpad : 0); w0 = hcw + (hh == 0 ? hpad : 0) + (hh == 23 ? hpad : 0)
-      y0 = htop + (r - 1) * hch - (r == 1 ? hpad : 0); h0 = hch + (r == 1 ? hpad : 0) + (r == nrow ? hpad : 0)
-      printf "HM|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"%s\"/>\n", x0, y0, w0, h0, (c > 0 ? heatcolor(s / c) : "#eee")
+      printf "HM|<rect x=\"%.1f\" y=\"%.1f\" width=\"%.1f\" height=\"%.1f\" fill=\"%s\"/>\n", hl + hh * hcw, htop + (r - 1) * hch, hcw, hch, (c > 0 ? heatcolor(s / c) : "#eee")
     }
   }
-  printf "HM|</g></g>\n"
   for (r = 1; r <= nrow; r++) {
     if (days <= 31) { rk = dord[r]; lab = substr(rk, 9, 2) "-" substr(rk, 6, 2) }
     else { rk = (r % 7); lab = wdn[r] }
@@ -1576,20 +1613,25 @@ END {
                        tm = substr(rest, 1, index(rest, "|") - 1); txt = substr(rest, index(rest, "|") + 1); col = "#666" }
     else { idx = "S"; tm = substr(mk[i], 3); txt = sensor; col = "#c76a00" }
     split(tm, T, ":"); x = xm(T[1] * 60 + T[2])
+    if (kind == "N") printf "DC|<g class=\"nm\" data-k=\"%s-%s\">\n", gid, idx
     printf "DC|<line x1=\"%.1f\" y1=\"%d\" x2=\"%.1f\" y2=\"%d\" stroke=\"%s\" stroke-dasharray=\"3 3\"/>\n", x, top, x, top + ph, col
     printf "DC|<circle cx=\"%.1f\" cy=\"%d\" r=\"7\" fill=\"%s\"><title>%s %s</title></circle>\n", x, top + 8, col, tm, txt
     printf "DC|<text x=\"%.1f\" y=\"%d\" font-size=\"9\" text-anchor=\"middle\" fill=\"#fff\">%s</text>\n", x, top + 11, idx
+    if (kind == "N") printf "DC|</g>\n"
   }
 }'
 
 # render_day_chart DATE ID: the chart of one day (the log file of that date, its notes and the sensor starts) and the numbered notes.
+# A few lines of script: hovering over a note number in a day chart highlights its text under the chart, and the other way round.
+NOTE_HL_JS='<script>(function(){if(window.nhl)return;window.nhl=1;function m(e,on){var t=e.target.closest&&e.target.closest("[data-k]");if(!t)return;var k=t.getAttribute("data-k"),a=document.querySelectorAll("[data-k]");for(var i=0;i<a.length;i++)if(a[i].getAttribute("data-k")===k)a[i].classList[on?"add":"remove"]("hl")}document.addEventListener("mouseover",function(e){m(e,1)});document.addEventListener("mouseout",function(e){m(e,0)})})()</script>'
+
 render_day_chart() {
   local date=$1 gid=$2 f marks="" i=0 nd nt nx list="" ln
   f="$LOG_DIR/${date:8:2}-${date:5:2}-${date:0:4}.log"
   [ -r "$f" ] || return 0
   while IFS=, read -r _ nd nt nx; do
     [ "$nd" = "$date" ] || continue
-    i=$(( i + 1 )); marks="${marks}N|$i|$nt|$(html_esc "$nx")"$'\n'; list="$list$i $nt $(html_esc "$nx"); "
+    i=$(( i + 1 )); marks="${marks}N|$i|$nt|$(html_esc "$nx")"$'\n'; list="$list<span class=\"ni\" data-k=\"$gid-$i\">$i $nt $(html_esc "$nx")</span>; "
   done <<<"$nrows"
   if [ -r "$LOG_DIR/events.csv" ]; then
     while IFS= read -r ln; do marks="${marks}S|$ln"$'\n'; done < <(awk -F, -v d="$date" '$4 == "sensor_start" && $2 == d { print $3 }' "$LOG_DIR/events.csv" 2>/dev/null)
@@ -1598,7 +1640,7 @@ render_day_chart() {
   CGM_DAYMARK="$marks" LC_ALL=C awk -v d="$date" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" \
     -v sensor="$(html_esc "$T_REP_SENSOR_START")" -v gid="$gid" "$SMOOTH_AWK"$'\n'"$DAY_AWK" "$f" 2>/dev/null | sed 's/^DC|//'
   echo "<text x=\"41\" y=\"16\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">$UNIT_TXT</text></svg>"
-  [ -n "$list" ] && echo "<p class=\"muted\">${list%; }</p>"
+  [ -n "$list" ] && echo "<p class=\"muted\">${list%; }</p>$NOTE_HL_JS"
   return 0
 }
 
@@ -1806,6 +1848,7 @@ th{background:var(--th)}td:first-child,th:first-child{text-align:left}.cards{dis
 .bar.fade div{background:transparent!important}.bar,.legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
 svg{width:100%;height:auto}
+.nm{cursor:pointer}.nm.hl circle{stroke:var(--fg);stroke-width:2.5}.nm.hl line{stroke-width:2}.ni{cursor:default;border-radius:3px}.ni.hl{background:var(--th);color:var(--fg);outline:1px solid var(--border)}
 svg [fill="#fafafa"]{fill:var(--plot)}svg [fill="#dff3e1"]{fill:var(--band)}svg [fill="#eee"]{fill:var(--nodata)}svg [fill="#666"]{fill:var(--axis)}svg [fill="#444"]{fill:var(--fg2)}svg [fill="#fff"]{fill:var(--onmark)}
 svg [fill="#000"]{fill:var(--fg)}svg [stroke="#000"]{stroke:var(--fg)}svg [stroke="#ddd"]{stroke:var(--grid)}svg [stroke="#666"]{stroke:var(--axis)}svg [stroke="#888"]{stroke:var(--zero)}
 svg [fill="#7fa9e6"]{fill:var(--b2575)}svg [stroke="#1b4f9c"]{stroke:var(--line)}svg [stroke="#2563b0"]{stroke:var(--line2)}
@@ -2374,7 +2417,7 @@ doctor_cmd() {
 
   dr_head "Settings"
   if [ -r "$CONF" ]; then dr_ok "config file: $CONF"; else dr_warn "no config file ($CONF): defaults apply"; fi
-  if [ -z "$EMAIL" ]; then dr_fail "LLU_EMAIL is not set"
+  if [ -z "$EMAIL" ]; then dr_fail "LLU_EMAIL is not set (Tools -> Setup asks for it)"
   else dr_ok "LLU_EMAIL is set (${EMAIL:0:1}***@***)"; fi
   dr_info "region $REGION (API $API), unit $GLUCOSE_UNIT, range $GLUCOSE_LOW-$GLUCOSE_HIGH mg/dL, logging $( ((LOG_ENABLED)) && echo on || echo off)"
   if [ -n "$EMAIL" ]; then
@@ -2467,6 +2510,68 @@ doctor_cmd() {
   (( nfail == 0 )); exit
 }
 
+# --- first-run setup ---------------------------------------------------------------------------------------------
+# `script --setup` (Tools -> Setup, and the first thing the "no e-mail" screen offers): asks, in a few dialogs, for the e-mail address, the server region,
+# the unit, the language and whether to alert about high glucose, writes the answers to the config file (the other lines and comments of the file stay as they
+# are) and, when the Keychain has no password yet, opens Terminal at the secure prompt of `security`. The password is never typed into a dialog or put in an
+# argument: it is asked for by `security` itself. Nothing is written when a dialog is cancelled.
+# ask_choice PROMPT DEFAULT ITEM...: the item chosen in a list dialog; fails when it is cancelled.
+ask_choice() {
+  local prompt=$1 def=$2; shift 2
+  osascript -e 'on run argv' -e 'set r to choose from list (items 4 thru -1 of argv) with prompt (item 1 of argv) with title (item 3 of argv) default items {item 2 of argv} without multiple selections allowed' \
+    -e 'if r is false then error number -128' -e 'return item 1 of r' -e 'end run' "$prompt" "$def" "$T_SETUP_TITLE" "$@" 2>/dev/null
+}
+# config_set KEY VALUE: sets KEY=VALUE in the config file: replaces the first line of that key, drops further ones, adds the line at the end when there was
+# none; comments and the other keys stay. The file is written to a temporary file and moved into place.
+config_set() {
+  local key=$1 val=$2 line done=0 tmp="$CONF.tmp.$$"
+  [[ $key =~ ^[A-Z_]+$ && $val =~ ^[A-Za-z0-9._@+%-]*$ ]] || return 1
+  ensure_dir "${CONF%/*}" || return 1
+  {
+    if [ -r "$CONF" ]; then
+      while IFS= read -r line || [ -n "$line" ]; do
+        if [[ $line =~ ^[[:space:]]*${key}[[:space:]]*= ]]; then
+          (( done )) || printf '%s=%s\n' "$key" "$val"
+          done=1
+        else printf '%s\n' "$line"; fi
+      done < "$CONF"
+    else printf '# LibreLinkUp plugin settings (written by the setup; see config.example in the repository for every setting)\n'; fi
+    (( done )) || printf '%s=%s\n' "$key" "$val"
+  } > "$tmp" 2>/dev/null
+  if ! mv "$tmp" "$CONF" 2>/dev/null; then rm -f "$tmp"; return 1; fi
+}
+setup_cmd() {
+  local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q
+  [ "$GLUCOSE_UNIT" = mmol ] && cur_unit="mmol/L"
+  (( ALERT_HIGH_ON )) && cur_high=$T_SETUP_YES
+  email=$(note_dialog "$T_SETUP_EMAIL" "$T_SETUP_TITLE" "$EMAIL") || exit 0
+  email=${email//[[:space:]]/}
+  if ! [[ $email =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
+    osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_SETUP_BADMAIL" >/dev/null 2>&1; echo "$T_SETUP_BADMAIL" >&2; exit 1
+  fi
+  region=$(ask_choice "$T_SETUP_REGION" "$REGION" eu eu2 de fr us ca au ap jp ae la) || exit 0
+  [[ $region =~ ^(eu|eu2|de|fr|us|ca|au|ap|jp|ae|la)$ ]] || exit 1
+  unit=$(ask_choice "$T_SETUP_UNIT" "$cur_unit" "mg/dL" "mmol/L") || exit 0
+  langs=("$T_SETUP_AUTO")
+  if [ -n "$I18N_DIR" ]; then for l in "$I18N_DIR"/*.lang; do l=${l##*/}; l=${l%.lang}; [[ $l =~ ^[a-z]{2,3}$ ]] && langs+=("$l"); done; fi
+  lang=$(ask_choice "$T_SETUP_LANG" "${cur_lang:-$T_SETUP_AUTO}" "${langs[@]}") || exit 0
+  [ "$lang" = "$T_SETUP_AUTO" ] && lang=""
+  [[ $lang =~ ^[a-z]{0,3}$ ]] || exit 1
+  high=$(ask_choice "$T_SETUP_HIGH" "$cur_high" "$T_SETUP_YES" "$T_SETUP_NO") || exit 0
+  yes=0; [ "$high" = "$T_SETUP_YES" ] && yes=1
+  if [ "$unit" = "mmol/L" ]; then unit=mmol; else unit=mgdl; fi
+  if ! { config_set LLU_EMAIL "$email" && config_set LLU_REGION "$region" && config_set GLUCOSE_UNIT "$unit" \
+         && config_set LANG_CODE "$lang" && config_set ALERT_HIGH_ON "$yes"; }; then echo "cannot write $CONF" >&2; exit 1; fi
+  if ! security find-generic-password -s librelinkup -a "$email" >/dev/null 2>&1; then
+    pwd_q=$(ask_choice "$(tr_ "$T_SETUP_PASSWORD" "e=$email")" "$T_SETUP_YES" "$T_SETUP_YES" "$T_SETUP_NO") || exit 0
+    if [ "$pwd_q" = "$T_SETUP_YES" ]; then
+      osascript -e 'on run argv' -e 'tell application "Terminal"' -e 'activate' -e 'do script (item 1 of argv)' -e 'end tell' -e 'end run' \
+        "security add-generic-password -U -s librelinkup -a $email -w" >/dev/null 2>&1
+    fi
+  fi
+  exit 0
+}
+
 # --- the one-shot command line modes ---------------------------------------------------------------------------
 # dispatch_mode ARGS: `script --report DAYS`, `--export DAYS|all`, `--snooze MINUTES|morning|off` and `--note ...` are started
 # from the Tools / Notes / Alerts / Reports menus (or a terminal). Each mode does its job and ends the script; any other
@@ -2479,6 +2584,7 @@ dispatch_mode() {
     --note)   shift; note_cmd "$@" ;;
     --show-error) show_error_cmd ;;
     --doctor) doctor_cmd "${2:-}" ;;
+    --setup) setup_cmd ;;
   esac
 }
 
@@ -2941,7 +3047,9 @@ main() {
   fi
 
   if [ -z "$EMAIL" ]; then
-    echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"; print_footer; exit 0
+    echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"
+    if [[ $SELF == /* ]] && safe_path "$SELF"; then echo "$T_TOOL_SETUP | shell=$SELF param1=--setup terminal=false refresh=true"; fi
+    print_footer; exit 0
   fi
 
   HTTP_CODE=""; HTTP_BODY=""; reason=""; BACKOFF_LEFT=""; LOGIN_CODE=""
@@ -3075,6 +3183,7 @@ main() {
       check_predictive_alert
       check_predictive_high_alert
       check_rate_alert
+      check_long_high_alert
     else check_nodata_alert "$age"; fi
   fi
   (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert

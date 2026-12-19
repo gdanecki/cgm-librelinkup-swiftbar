@@ -12,7 +12,7 @@ FAILs. The e-mail address is masked and no password or token is shown, so the re
 | Symptom | What to check |
 |---|---|
 | The dropdown shows a **red reason line** under the offline / "No data" message | It names the cause. See the table below. |
-| `🩸 ?` and "No data / login error" (shown in your language, see `i18n/`) | Keychain password (`security find-generic-password -s librelinkup -a "your-address@example.com" -w`), the `LLU_EMAIL` setting, `LLU_REGION`, internet connection. A hint to set the e-mail means `LLU_EMAIL` is empty. |
+| `🩸 ?` and "No data / login error" (shown in your language, see `i18n/`) | Keychain password (`security find-generic-password -s librelinkup -a "your-address@example.com" -w`), the `LLU_EMAIL` setting, `LLU_REGION`, internet connection. A hint to set the e-mail means `LLU_EMAIL` is empty: click *Setup…* on that screen. |
 | SwiftBar shows a plugin error | That the script is executable (`chmod +x`). Run it in a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh`. The exit code must be `0`. |
 | The menu says **jq is not installed** | The plugin needs `jq` for the JSON. Recent macOS versions ship it in `/usr/bin`; otherwise `brew install jq`. |
 | The menu warns **Translations folder (i18n/) not found** | Only the built-in English is available. Run `./install.sh`, or copy `i18n/` to `~/.cgm-librelinkup-swiftbar/` (not into the SwiftBar plugin folder). |

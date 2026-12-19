@@ -79,7 +79,7 @@ cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # asks for the e-mail and the password
 ```
 
-Then start SwiftBar (pick a plugin folder on first launch) and choose *Refresh All*. `install.sh` copies the plugin
+Then start SwiftBar (pick a plugin folder on first launch) and choose *Refresh All*; *Tools → Setup…* walks you through the e-mail, region and unit in a few dialogs. `install.sh` copies the plugin
 into SwiftBar's plugin folder, puts the translations and a config file in `~/.cgm-librelinkup-swiftbar/`, and offers to
 store the password in the Keychain. Useful options: `--symlink` (link instead of copy, handy for development),
 `--email`, `--plugin-dir`, `--no-password`, `--yes`; `./install.sh --uninstall` removes it again
@@ -106,7 +106,8 @@ default; see [Configuration](docs/configuration.md).
 | Document | Contents |
 |---|---|
 | [docs/configuration.md](docs/configuration.md) | working directory, every setting, Keychain, region, language, units, logging, alerts |
-| [docs/menu.md](docs/menu.md) | what the menu shows: sensor, last 24 h, GMI, reports, tools, menu bar as an image |
+| [docs/menu.md](docs/menu.md) | what the menu shows: sensor, last 24 h, GMI, tools, notes, several people, menu bar as an image |
+| [docs/reports.md](docs/reports.md) | the HTML reports (every section, periods, saved reports, light and dark) and the CSV export |
 | [docs/how-it-works.md](docs/how-it-works.md) | request flow, performance, security notes |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | symptoms and fixes, reason lines, upgrading, known limitations |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each version |

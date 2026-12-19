@@ -32,6 +32,8 @@ ALERT_NODATA_MIN=20
 ALERT_PREDICT_MIN=20
 # Warn once per sensor when this many hours of its wear time are left (0 = off; needs SENSOR_DAYS above 0)
 ALERT_SENSOR_HOURS=24
+# Alert when the glucose has been above GLUCOSE_HIGH for this many minutes without a break (0 = off). It works whether or not ALERT_HIGH_ON is on.
+ALERT_HIGH_LONG_MIN=120
 # Rapid-change alerts: a fall (needs ALERT_LOW_ON) or a rise (needs ALERT_HIGH_ON) of ALERT_RATE per minute or more, in the selected
 # unit (3 mg/dL = 0.2 mmol/L per minute; the Libre arrows start at 2 mg/dL). ALERT_RATE_ON=0 switches both off.
 ALERT_RATE_ON=1

@@ -6,6 +6,16 @@ if [[ " $* " == *" -l JavaScript "* ]]; then
   [ -n "${FK_NO_RENDER:-}" ] && exit 1
   exec /usr/bin/osascript "$@"
 fi
+# The setup dialogs read their answers from a queue, $SB/answers (one line per dialog; CANCEL = the user cancelled), and opening Terminal is logged.
+if [ -s "$SB/answers" ] && { [[ "$*" == *"default answer"* ]] || [[ "$*" == *"choose from list"* ]]; }; then
+  a=$(head -1 "$SB/answers"); tail -n +2 "$SB/answers" > "$SB/answers.tmp"; mv "$SB/answers.tmp" "$SB/answers"
+  echo "dialog $*" >> "$SB/dialog.log"
+  [ "$a" = CANCEL ] && exit 1
+  printf '%s\n' "$a"; exit 0
+fi
+if [[ "$*" == *'tell application "Terminal"'* ]]; then
+  args=("$@"); echo "terminal ${args[${#args[@]}-1]}" >> "$SB/terminal.log"; exit 0
+fi
 # The "add a note" dialog: FK_NOTE is what the user types; unset = the user pressed Cancel (osascript then fails).
 if [[ "$*" == *"default answer"* ]]; then
   echo "dialog $*" >> "$SB/dialog.log"

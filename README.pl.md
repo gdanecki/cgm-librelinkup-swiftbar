@@ -79,7 +79,7 @@ cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # zapyta o e-mail i hasło
 ```
 
-Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*. `install.sh` kopiuje wtyczkę
+Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*; *Tools → Setup…* (po polsku „Konfiguracja…”) przeprowadzi Cię przez e-mail, region i jednostkę w kilku okienkach. `install.sh` kopiuje wtyczkę
 do folderu wtyczek SwiftBar, umieszcza tłumaczenia i plik konfiguracji w `~/.cgm-librelinkup-swiftbar/` i proponuje zapis
 hasła w Pęku kluczy. Przydatne opcje: `--symlink` (dowiązanie zamiast kopii, wygodne przy rozwoju), `--email`, `--plugin-dir`,
 `--no-password`, `--yes`; `./install.sh --uninstall` usuwa instalację (`--help` pokazuje wszystko). Ponowne uruchomienie
@@ -108,7 +108,8 @@ Szczegółowa dokumentacja jest po angielsku.
 | Dokument | Zawartość |
 |---|---|
 | [docs/configuration.md](docs/configuration.md) | katalog roboczy, wszystkie ustawienia, Pęk kluczy, region, język, jednostki, logi, alarmy |
-| [docs/menu.md](docs/menu.md) | co pokazuje menu: sensor, ostatnie 24 h, GMI, raporty, narzędzia, notatki, pasek menu jako obrazek |
+| [docs/menu.md](docs/menu.md) | co pokazuje menu: sensor, ostatnie 24 h, GMI, narzędzia, notatki, wiele osób, pasek menu jako obrazek |
+| [docs/reports.md](docs/reports.md) | raporty HTML (każda sekcja, okresy, zapisywane raporty, jasny i ciemny motyw) i eksport CSV |
 | [docs/how-it-works.md](docs/how-it-works.md) | przebieg zapytań, wydajność, uwagi o bezpieczeństwie |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | objawy i rozwiązania, linie z przyczyną, aktualizacja, znane ograniczenia |
 | [CHANGELOG.md](CHANGELOG.md) | co zmieniło się w każdej wersji |

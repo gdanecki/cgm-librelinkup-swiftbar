@@ -91,11 +91,15 @@ have_python() { command -v python3 >/dev/null 2>&1; }
 
 # ------------------------------------------------------------------------------------------------ test files
 # A test file defines functions named test_*; run_tests runs each one in the current shell inside a fresh sandbox
+# CGM_TEST_SHARD=I/N runs only every N-th test (the runner splits the slowest files this way).
 # (so a test may use `local` and subshells freely, but must not `exit`). finish prints the summary the runner parses.
 run_tests() {
-  local fn only=${CGM_TEST_ONLY:-}
+  local fn only=${CGM_TEST_ONLY:-} shard=${CGM_TEST_SHARD:-} n=0 want=0 of=1
+  [[ $shard =~ ^[0-9]+/[1-9][0-9]*$ ]] && { want=${shard%/*}; of=${shard#*/}; }
   for fn in $(declare -F | awk '{print $3}' | grep '^test_'); do
     [ -n "$only" ] && [[ $fn != *$only* ]] && continue
+    # CGM_TEST_SHARD=I/N (set by run.sh for files marked "# shards: N") runs every N-th test, starting with number I
+    n=$((n + 1)); [ $((n % of)) -eq "$want" ] || continue
     printf '%s\n' "- ${fn#test_}"
     sb_new
     "$fn"

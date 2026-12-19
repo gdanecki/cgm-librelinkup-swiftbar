@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-19
+
+### Changed
+- **The heat map is sharp again**: the blur is removed completely, every hour is a plain coloured cell.
+- `docs/menu.md` is split: the reports and the export have their own page, `docs/reports.md`.
+- Faster tests: the slowest files (`# shards: N` in the header) are split into parts that run side by side, one job per CPU (at most 8), and `CGM_TEST_TIMES=1` shows how long each part took. The whole suite takes about a minute.
+
+### Added
+- **Notes in the best and hardest day charts light up together**: hovering over a note number on the chart highlights its text under the chart, and hovering over the text highlights the number.
+- **First-run setup**: *Tools → Setup…* (also on the "no e-mail" screen, and `--setup` from a terminal) asks in dialogs for the e-mail, the region, the unit, the
+  language and whether to alert about high glucose; the answers are written to the config file (other lines and comments stay; nothing is written if a dialog is
+  cancelled) and, when the Keychain has no password yet, Terminal opens at the `security` prompt, so the password is never in a dialog or an argument.
+- **"Glucose high for a long time" alert** (`ALERT_HIGH_LONG_MIN`, default 120 minutes, 0 = off): the glucose has been above `GLUCOSE_HIGH` without a break for that long.
+  It works whether or not the plain high alert is on, follows the snooze and repeats at the longer of `ALERT_REPEAT_MIN` and 60 minutes. A gap of over 30 minutes
+  in the readings breaks the streak, and a reading at or below `GLUCOSE_HIGH - ALERT_HYST` ends it.
+
 ## [1.19.1] - 2026-12-19
 
 ### Fixed
@@ -370,7 +386,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.1...v1.20.0
 [1.19.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.1...v1.18.0

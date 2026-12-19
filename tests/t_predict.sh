@@ -1,6 +1,7 @@
 #!/bin/bash
 # The predictive alerts: "Glucose falling" before the low threshold and "Glucose rising" before the high one, checked
 # with simulated readings (the clock is moved minute by minute with NOW_FIX).
+# shards: 3
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 T0=$(( $(date +%s) - 7200 ))

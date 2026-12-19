@@ -102,5 +102,80 @@ test_custom_working_directory() {
   assert_file "$SB/other/cache/token" "the token is kept in the custom directory"
 }
 
+# --- the first-run setup ----------------------------------------------------------------------------------------------------
+setup_answers() { printf '%s\n' "$@" > "$SB/answers"; }       # setup_answers EMAIL REGION UNIT LANGUAGE HIGH [TERMINAL]
+test_setup_writes_the_answers_to_the_config_file() {
+  local conf="$SB/conf"
+  setup_answers me@example.com de "mmol/L" pl Yes No
+  plug LLU_CONFIG="$conf" FK_NO_PASSWORD=1 -- --setup; assert_eq "$?" "0" "the setup finishes"
+  assert_eq "$(cat "$conf")" "# LibreLinkUp plugin settings (written by the setup; see config.example in the repository for every setting)
+LLU_EMAIL=me@example.com
+LLU_REGION=de
+GLUCOSE_UNIT=mmol
+LANG_CODE=pl
+ALERT_HIGH_ON=1" "a new config file with the five answers"
+  assert_eq "$(stat -f %Lp "$conf")" "600" "private"
+  assert_contains "$(cat "$SB/dialog.log")" "The e-mail address of your LibreLinkUp (follower) account:" "the dialogs ask in English"
+  local out; out=$(plug LLU_CONFIG="$conf" LLU_EMAIL= LANG_CODE= GLUCOSE_UNIT= -- 2>&1)
+  assert_not_contains "$out" "Configuration warnings" "the plugin accepts what the setup wrote"
+  assert_no_file "$SB/terminal.log" "and Terminal was not opened (the answer was No)"
+}
+
+test_setup_keeps_the_other_lines_and_replaces_the_old_values() {
+  local conf="$SB/conf"
+  printf '# my settings\nGLUCOSE_LOW=65\nLLU_EMAIL=old@example.com   \n# GLUCOSE_UNIT=mmol\n  LLU_REGION = eu\nLLU_EMAIL=duplicate@example.com\nALERT_REPEAT_MIN=10\n' > "$conf"
+  setup_answers new@example.com us "mg/dL" automatic No
+  plug LLU_CONFIG="$conf" FK_KEYCHAIN_EXISTS=1 -- --setup
+  assert_eq "$(cat "$conf")" "# my settings
+GLUCOSE_LOW=65
+LLU_EMAIL=new@example.com
+# GLUCOSE_UNIT=mmol
+LLU_REGION=us
+ALERT_REPEAT_MIN=10
+GLUCOSE_UNIT=mgdl
+LANG_CODE=
+ALERT_HIGH_ON=0" "the answers replace the old lines in place, a duplicate is dropped, comments and other settings stay, missing keys are added"
+}
+
+test_setup_changes_nothing_when_cancelled_or_wrong() {
+  local conf="$SB/conf" out
+  setup_answers me@example.com de CANCEL
+  plug LLU_CONFIG="$conf" -- --setup; assert_eq "$?" "0" "cancelling is not an error"
+  assert_no_file "$conf" "and nothing is written, even though two questions were answered"
+  for bad in 'a;b@example.com' "x@y.z'" 'two words' 'no-at-sign' '$(touch x)@y.z'; do
+    setup_answers "$bad" eu "mg/dL" automatic No
+    out=$(plug LLU_CONFIG="$conf" -- --setup 2>&1); assert_eq "$?" "1" "'$bad' is not accepted as an address"
+  done
+  assert_contains "$out" "does not look like an e-mail address" "with a message"
+  assert_no_file "$conf" "nothing is written for them"
+  assert_no_file "$SB/x" "and nothing was run"
+  setup_answers me@example.com mars "mg/dL" automatic No
+  plug LLU_CONFIG="$conf" -- --setup; assert_eq "$?" "1" "a region that is not in the list is refused"
+  assert_no_file "$conf" "without writing anything"
+}
+
+test_setup_opens_terminal_for_the_password_only_when_there_is_none() {
+  setup_answers me@example.com eu "mg/dL" automatic No Yes
+  plug LLU_CONFIG="$SB/conf" FK_NO_PASSWORD=1 -- --setup
+  assert_eq "$(cat "$SB/terminal.log")" "terminal security add-generic-password -U -s librelinkup -a me@example.com -w" "Terminal gets the command that asks for the password itself"
+  assert_not_contains "$(cat "$SB/security.log" 2>/dev/null)" "-w " "the password is never an argument of anything"
+  rm -f "$SB/terminal.log"; setup_answers me@example.com eu "mg/dL" automatic No
+  plug LLU_CONFIG="$SB/conf2" FK_KEYCHAIN_EXISTS=1 -- --setup
+  assert_no_file "$SB/terminal.log" "a password that is already in the Keychain is not asked for again"
+  assert_eq "$(nlines "$SB/answers")" "0" "and the question is not even asked (no answer was left over)"
+  setup_answers me@example.com eu "mg/dL" automatyczny Nie Tak
+  plug LLU_CONFIG="$SB/conf3" FK_NO_PASSWORD=1 LANG_CODE=pl -- --setup
+  assert_contains "$(cat "$SB/dialog.log")" "Konfiguracja LibreLinkUp" "the dialogs are in Polish"
+}
+
+test_setup_in_the_menu() {
+  local out; out=$(plug)
+  assert_contains "$out" "--Setup… | shell=$SB/plugin.sh param1=--setup terminal=false refresh=true" "Tools -> Setup"
+  assert_contains "$(plug LANG_CODE=pl)" "--Konfiguracja… | shell=" "Polish"
+  out=$(plug LLU_EMAIL=)
+  assert_contains "$out" "Set LLU_EMAIL in" "no e-mail: the hint..."
+  assert_contains "$out" "Setup… | shell=$SB/plugin.sh param1=--setup terminal=false refresh=true" "...and a line to start the setup right there"
+}
+
 run_tests
 finish

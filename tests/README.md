@@ -4,7 +4,7 @@ A black-box test-suite for the plugin, written in plain bash (no frameworks), ru
 exactly like SwiftBar runs the plugin.
 
 ```bash
-tests/run.sh                      # everything, four files at a time (about two to three minutes)
+tests/run.sh                      # everything, one job per CPU (at most 8); slow files run in parts (about a minute)
 tests/run.sh -j 1                 # one file at a time (several times longer; or CGM_TEST_JOBS=N)
 tests/run.sh alerts login         # only tests/t_alerts.sh and tests/t_login.sh
 CGM_TEST_ONLY=snooze tests/run.sh alerts     # only tests whose name contains "snooze"
@@ -36,7 +36,7 @@ Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for
 | File | Covers |
 |---|---|
 | `t_basic.sh` | menu bar line, colours, stale / offline / error screens, languages, units, injection through API text, missing `jq` / `i18n` |
-| `t_config.sh` | config file, environment overrides, validation and warnings, thresholds from the Libre app |
+| `t_config.sh` | config file, environment overrides, validation and warnings, thresholds from the Libre app, the first-run setup (`--setup`) |
 | `t_login.sh` | token renewal, back-off, region redirect, client version, secrets kept out of arguments |
 | `t_alerts.sh` | low / high / no-data alerts, cooldown, hysteresis, fallbacks, snooze, parallel runs |
 | `t_predict.sh` | the predictive alerts (falling before the low threshold, rising before the high one) with simulated minute-by-minute readings |
