@@ -263,5 +263,24 @@ test_long_high_alert_settings_snooze_and_units() {
   assert_contains "$(log)" "Glikemia wysoka od dłuższego czasu | 200 mg/dL →: powyżej 180 mg/dL od 2 godz. 10 min" "in Polish"
 }
 
+test_night_limits_change_the_alerts_at_night() {
+  local day night; day=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 14:00" +%s); night=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 02:00" +%s)
+  plug NOW_FIX=$day FK_VAL=85 ALERT_LOW_NIGHT=90 >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "by day 85 is in range: the night limit does not apply"
+  plug NOW_FIX=$night FK_VAL=85 ALERT_LOW_NIGHT=90 >/dev/null
+  assert_eq "$(count 'Low glucose')" "1" "at night 85 is below the night limit of 90"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$night FK_VAL=85 >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "without the setting night is like day"
+  plug NOW_FIX=$night FK_VAL=150 ALERT_HIGH_ON=1 ALERT_HIGH_NIGHT=140 >/dev/null
+  assert_eq "$(count 'High glucose')" "1" "a lower high limit at night"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$day FK_VAL=150 ALERT_HIGH_ON=1 ALERT_HIGH_NIGHT=140 >/dev/null
+  assert_eq "$(count 'High glucose')" "0" "and not by day"
+  assert_contains "$(plug NOW_FIX=$night FK_VAL=85 ALERT_LOW_NIGHT=90)" "| color=red" "the value is red below the night limit"
+  assert_not_contains "$(plug NOW_FIX=$day FK_VAL=85 ALERT_LOW_NIGHT=90)" "color=red" "and not by day"
+  assert_contains "$(plug ALERT_LOW_NIGHT=300 FK_VAL=100)" "invalid value of ALERT_LOW_NIGHT" "a night low limit above the high limit is refused"
+}
+
 run_tests
 finish

@@ -68,6 +68,12 @@ Besides the last 7, 14 or 30 days, a report can cover **this month** (so far), *
 both included (`--report 2026-12-01..2026-12-15`, at most a year; *Reports → Custom range…* asks for it in a dialog). The comparison is then with the
 period before it: the month before a month, or as many days as the range had. The file is named after the period, e.g. `report-2026-11.html`.
 
+### One page for your visit
+
+*Reports → One page for your visit (PDF)* (or `--visit [DAYS]`, 14 days by default) makes a short version of the report and turns it into a PDF like
+*Save as PDF*: only the summary, the time in ranges with your goal, the consensus targets, the daily profile (the AGP-style chart) and the low episodes,
+tightened for one A4 page. It is saved as `visit-14d.html` / `.pdf` next to the full reports and does not replace them.
+
 ### Saved reports
 
 With `REPORT_AUTO=1` the plugin saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report

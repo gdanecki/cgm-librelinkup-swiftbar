@@ -166,5 +166,19 @@ test_last_24h_goal_line() {
   assert_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 LANG_CODE=pl)" "--Cel 70%:" "Polish"
 }
 
+test_sensor_line_has_the_numbers_of_the_sensor() {
+  local i
+  for (( i = 0; i < 40; i++ )); do put_row $(( NOW0 - 30 * 60 - i * 300 )) $(( i % 4 == 0 ? 250 : 120 )); done        # 40 readings; one in four is high
+  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=120 FK_SENSOR_AGE_MIN=300 FK_SENSOR_W=60 NOW_FIX=$NOW0)
+  assert_match "$out" 'Sensor: day 1 of 14, .* \| shell=/usr/bin/true' "the line is the parent of a submenu"
+  assert_match "$out" '--Since it started \(.*\): 41 readings' "readings since the activation (the current one included)"
+  assert_contains "$out" "--Average: 152 mg/dL, variability CV " "the average and the CV"
+  assert_contains "$out" "--In range (70–180 mg/dL): 76%   Below: 0%   Above: 24%" "the shares"
+  out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=120 FK_SENSOR_AGE_MIN=300 FK_SENSOR_W=60 NOW_FIX=$NOW0 STATS_ENABLED=0)
+  assert_not_contains "$out" "Since it started" "no statistics, no submenu"
+  rm -rf "$BASE/log"; put_row $(( NOW0 - 600 )) 100
+  assert_not_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=120 FK_SENSOR_AGE_MIN=300 FK_SENSOR_W=60 NOW_FIX=$NOW0)" "Since it started" "with fewer than 30 readings there is nothing to show"
+}
+
 run_tests
 finish

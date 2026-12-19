@@ -794,5 +794,26 @@ test_save_as_pdf() {
   assert_not_contains "$(plug LOG_ENABLED=0 -- --pdf 7 2>&1)" "report-7d.pdf" "no log, no PDF"
 }
 
+test_one_page_for_a_visit() {
+  have_python || { skip "visit (python3 not available)"; return; }
+  local now html; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  plug LOG_ENABLED=1 NOW_FIX=$now PDF_BROWSER="$SB/bin/fakechrome" -- --visit 7 >/dev/null
+  html=$(cat "$BASE/report/visit-7d.html")
+  assert_file "$BASE/report/visit-7d.pdf" "the PDF of the short report is written"
+  assert_no_file "$BASE/report/report-7d.html" "and the full report is not touched"
+  assert_contains "$html" "<h2>Summary</h2>" "the summary stays"
+  assert_contains "$html" "<h2>Time in ranges</h2>" "the time in ranges stays"
+  assert_contains "$html" "<h2>Against the consensus targets</h2>" "the targets stay"
+  assert_contains "$html" "<h2>Daily profile</h2>" "the daily profile stays"
+  assert_contains "$html" "<h2>Low episodes (below 70 mg/dL)</h2>" "the low episodes stay"
+  assert_not_contains "$html" "<h2>Heat map" "the heat map goes"
+  assert_not_contains "$html" "<h2>Notes</h2>" "the notes go"
+  assert_not_contains "$html" "Analysis and gentle suggestions" "and so does the analysis"
+  assert_contains "$html" "not a medical device or medical advice" "the disclaimer stays"
+  assert_contains "$html" "@page{size:A4" "with a tight A4 print layout"
+  assert_contains "$html" "</body></html>" "and the page is closed"
+}
+
 run_tests
 finish

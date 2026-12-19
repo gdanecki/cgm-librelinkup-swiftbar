@@ -301,3 +301,9 @@ T_PDF_NOBROWSER="No Chromium-based browser (Chrome, Edge, Brave, Chromium) was f
 T_REP_GOAL_MET="Your goal: {g}% in range. Reached ({r}%)."
 T_REP_GOAL_TODO="Your goal: {g}% in range. {d} points to go ({r}%)."
 T_TOOL_NOTE_RECENT="Again: {n}"
+
+# sensor statistics, one page for a visit
+T_SENSOR_STATS_SINCE="Since it started ({d}): {n} readings"
+T_SENSOR_STATS_AVG="Average: {a} {u}, variability CV {c}%"
+T_SENSOR_STATS_TIR="In range ({lo}–{hi} {u}): {r}%   Below: {b}%   Above: {a}%"
+T_TOOL_VISIT="One page for your visit (PDF)"

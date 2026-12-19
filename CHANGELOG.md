@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-19
+
+### Added
+- **The sensor line is a submenu with the numbers of this sensor** since its activation: readings, average, CV and the time in range, below and above (from 30 readings).
+- **One page for your visit**: *Reports → One page for your visit (PDF)* (`--visit [DAYS]`) cuts the report down to the summary, the time in ranges, the consensus targets, the daily profile and the low episodes, on one A4 page.
+- **Other limits at night**: `ALERT_LOW_NIGHT` and `ALERT_HIGH_NIGHT` give the alerts and the colour of the value different limits during the night (`NIGHT_START`-`NIGHT_END`); reports and statistics keep the day limits.
+
 ## [1.21.0] - 2026-12-19
 
 ### Added
@@ -394,7 +401,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.1...v1.20.0
 [1.19.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.0...v1.19.1

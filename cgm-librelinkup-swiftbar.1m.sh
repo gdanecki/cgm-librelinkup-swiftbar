@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.21.0</xbar.version>
+# <xbar.version>v1.22.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.21.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.22.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -55,7 +55,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -187,6 +187,15 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
   if (( NARROW_LOW >= NARROW_HIGH )); then
     cfg_warn invalid NARROW_LOW "$NARROW_LOW-$NARROW_HIGH" "80-140"; NARROW_LOW=80; NARROW_HIGH=140
   fi
+  # Other limits for the alerts (and the colour of the value) during the night, NIGHT_START to NIGHT_END: 0 or empty = the same as by day.
+  thr ALERT_LOW_NIGHT 0
+  thr ALERT_HIGH_NIGHT 0
+  if (( ALERT_LOW_NIGHT > 0 && ALERT_LOW_NIGHT >= GLUCOSE_HIGH )); then fmt_into lo_t "$ALERT_LOW_NIGHT"; cfg_warn invalid ALERT_LOW_NIGHT "$lo_t" 0; ALERT_LOW_NIGHT=0; fi
+  if (( ALERT_HIGH_NIGHT > 0 && ALERT_HIGH_NIGHT <= GLUCOSE_LOW )); then fmt_into hi_t "$ALERT_HIGH_NIGHT"; cfg_warn invalid ALERT_HIGH_NIGHT "$hi_t" 0; ALERT_HIGH_NIGHT=0; fi
+  if (( ALERT_LOW_NIGHT > 0 && ALERT_HIGH_NIGHT > 0 && ALERT_LOW_NIGHT >= ALERT_HIGH_NIGHT )); then
+    fmt_into lo_t "$ALERT_LOW_NIGHT"; cfg_warn invalid ALERT_LOW_NIGHT "$lo_t" 0; ALERT_LOW_NIGHT=0
+  fi
+  A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH       # the limits in force now (set_alert_limits changes them at night)
   num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
   flag STATS_ENABLED 1
   flag GMI_ENABLED 1
@@ -628,6 +637,12 @@ T_PDF_NOBROWSER="No Chromium-based browser (Chrome, Edge, Brave, Chromium) was f
 T_REP_GOAL_MET="Your goal: {g}% in range. Reached ({r}%)."
 T_REP_GOAL_TODO="Your goal: {g}% in range. {d} points to go ({r}%)."
 T_TOOL_NOTE_RECENT="Again: {n}"
+
+# sensor statistics, one page for a visit
+T_SENSOR_STATS_SINCE="Since it started ({d}): {n} readings"
+T_SENSOR_STATS_AVG="Average: {a} {u}, variability CV {c}%"
+T_SENSOR_STATS_TIR="In range ({lo}–{hi} {u}): {r}%   Below: {b}%   Above: {a}%"
+T_TOOL_VISIT="One page for your visit (PDF)"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -773,6 +788,7 @@ print_footer() {
     echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=30") | shell=$SELF param1=--report param2=30 terminal=false"
+    echo "--$T_TOOL_VISIT | shell=$SELF param1=--visit param2=14 terminal=false"
     echo "--$(tr_ "$T_TOOL_PDF" "n=14") | shell=$SELF param1=--pdf param2=14 terminal=false"
     echo "--$(tr_ "$T_TOOL_PDF" "n=30") | shell=$SELF param1=--pdf param2=30 terminal=false"
     echo "--$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
@@ -966,26 +982,26 @@ predict_eta() {
 # check_predictive_alert: called for a fresh reading that is still above the low threshold.
 check_predictive_alert() {
   local eta lo
-  (( ALERT_LOW_ON && ALERT_PREDICT_MIN > 0 && val >= GLUCOSE_LOW )) || return 0
+  (( ALERT_LOW_ON && ALERT_PREDICT_MIN > 0 && val >= A_LOW )) || return 0
   (( trend == 1 || trend == 2 )) || return 0                           # the sensor says: falling
-  (( val - GLUCOSE_LOW <= 5 * ALERT_PREDICT_MIN )) || return 0         # too far away even for a 5 mg/dL/min fall
+  (( val - A_LOW <= 5 * ALERT_PREDICT_MIN )) || return 0         # too far away even for a 5 mg/dL/min fall
   snoozed && return 0
-  eta=$(predict_eta "$GLUCOSE_LOW" -1) && [ -n "$eta" ] || return 0
+  eta=$(predict_eta "$A_LOW" -1) && [ -n "$eta" ] || return 0
   alert_due predict || return 0
-  fmt_into lo "$GLUCOSE_LOW"
+  fmt_into lo "$A_LOW"
   show_alert predict "$T_ALERT_PREDICT_TITLE" "$(tr_ "$T_ALERT_PREDICT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "lo=$lo" "m=$eta")"
 }
 # check_predictive_high_alert: the mirror image, for a reading still below the high threshold that is rising towards it.
 # Off unless the high alert is on (ALERT_HIGH_ON), like the plain high alert.
 check_predictive_high_alert() {
   local eta hi
-  (( ALERT_HIGH_ON && ALERT_PREDICT_MIN > 0 && val <= GLUCOSE_HIGH )) || return 0
+  (( ALERT_HIGH_ON && ALERT_PREDICT_MIN > 0 && val <= A_HIGH )) || return 0
   (( trend == 4 || trend == 5 )) || return 0                           # the sensor says: rising
-  (( GLUCOSE_HIGH - val <= 5 * ALERT_PREDICT_MIN )) || return 0
+  (( A_HIGH - val <= 5 * ALERT_PREDICT_MIN )) || return 0
   snoozed && return 0
-  eta=$(predict_eta "$GLUCOSE_HIGH" 1) && [ -n "$eta" ] || return 0
+  eta=$(predict_eta "$A_HIGH" 1) && [ -n "$eta" ] || return 0
   alert_due predicthigh || return 0
-  fmt_into hi "$GLUCOSE_HIGH"
+  fmt_into hi "$A_HIGH"
   show_alert predicthigh "$T_ALERT_PREDICT_HIGH_TITLE" "$(tr_ "$T_ALERT_PREDICT_HIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "m=$eta")"
 }
 
@@ -1014,8 +1030,8 @@ rate_slope() {
 check_rate_alert() {
   local dir=0 tenths rtext
   (( ALERT_RATE_ON )) || return 0
-  if (( ALERT_LOW_ON && val >= GLUCOSE_LOW && (trend == 1 || trend == 2) )); then dir=-1
-  elif (( ALERT_HIGH_ON && val <= GLUCOSE_HIGH && (trend == 4 || trend == 5) )); then dir=1; fi
+  if (( ALERT_LOW_ON && val >= A_LOW && (trend == 1 || trend == 2) )); then dir=-1
+  elif (( ALERT_HIGH_ON && val <= A_HIGH && (trend == 4 || trend == 5) )); then dir=1; fi
   (( dir != 0 )) || return 0
   snoozed && return 0
   read -r tenths rtext < <(rate_slope) || return 0
@@ -1044,19 +1060,34 @@ check_long_high_alert() {
   [ -r "$LONGHIGH_FILE" ] && read -r since last < "$LONGHIGH_FILE"
   [[ $since =~ ^[0-9]+$ && $last =~ ^[0-9]+$ ]] || { since=0; last=0; }
   (( since > 0 && (epoch < last || epoch - last > 1800) )) && since=0                # a gap (or a clock going back) breaks the streak
-  if (( val <= GLUCOSE_HIGH - ALERT_HYST )); then
+  if (( val <= A_HIGH - ALERT_HYST )); then
     [ -e "$LONGHIGH_FILE" ] && rm -f "$LONGHIGH_FILE"; alert_clear highlong; return 0
   fi
-  if (( val > GLUCOSE_HIGH )); then (( since > 0 )) || since=$epoch
+  if (( val > A_HIGH )); then (( since > 0 )) || since=$epoch
   elif (( since == 0 )); then return 0                                               # inside the hysteresis band a streak can only go on
   fi
   ensure_dir "${LONGHIGH_FILE%/*}"; echo "$since $epoch" > "$LONGHIGH_FILE" 2>/dev/null
-  (( val > GLUCOSE_HIGH && epoch - since >= ALERT_HIGH_LONG_MIN * 60 )) || return 0
+  (( val > A_HIGH && epoch - since >= ALERT_HIGH_LONG_MIN * 60 )) || return 0
   snoozed && return 0
   (( rep < 60 )) && rep=60
   alert_due highlong "$rep" || return 0
-  fmt_into hi "$GLUCOSE_HIGH"
+  fmt_into hi "$A_HIGH"
   show_alert highlong "$T_ALERT_LONGHIGH_TITLE" "$(tr_ "$T_ALERT_LONGHIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "t=$(fmt_span $(( epoch - since )))")"
+}
+
+# set_alert_limits: A_LOW and A_HIGH are GLUCOSE_LOW and GLUCOSE_HIGH, or the night limits (ALERT_LOW_NIGHT, ALERT_HIGH_NIGHT) while the local hour is
+# in the night (NIGHT_START to NIGHT_END, which may span midnight). They are what the alerts and the colour of the value use; the reports and the
+# statistics keep the day limits.
+set_alert_limits() {
+  A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH
+  (( ALERT_LOW_NIGHT > 0 || ALERT_HIGH_NIGHT > 0 )) || return 0
+  local h; h=$(date -r "$NOW" +%H 2>/dev/null) || return 0
+  h=$(( 10#$h ))
+  if (( NIGHT_START < NIGHT_END )); then (( h >= NIGHT_START && h < NIGHT_END )) || return 0
+  else (( h >= NIGHT_START || h < NIGHT_END )) || return 0; fi
+  (( ALERT_LOW_NIGHT > 0 )) && A_LOW=$ALERT_LOW_NIGHT
+  (( ALERT_HIGH_NIGHT > 0 )) && A_HIGH=$ALERT_HIGH_NIGHT
+  return 0
 }
 
 # Threshold alerts; called only for a fresh reading.
@@ -1066,13 +1097,13 @@ check_alert() {
   msg=$(tr_ "$T_ALERT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow")
   snoozed && quiet=1
   if (( ALERT_LOW_ON )); then
-    if (( val >= GLUCOSE_LOW + ALERT_HYST )); then alert_clear low
-    elif (( val < GLUCOSE_LOW )) && { (( ! quiet )) || (( val < URGENT_LOW )); } && alert_due low; then
+    if (( val >= A_LOW + ALERT_HYST )); then alert_clear low
+    elif (( val < A_LOW )) && { (( ! quiet )) || (( val < URGENT_LOW )); } && alert_due low; then
       show_alert low "$T_ALERT_LOW_TITLE" "$msg"; fi
   fi
   if (( ALERT_HIGH_ON )); then
-    if (( val <= GLUCOSE_HIGH - ALERT_HYST )); then alert_clear high
-    elif (( val > GLUCOSE_HIGH && ! quiet )) && alert_due high; then show_alert high "$T_ALERT_HIGH_TITLE" "$msg"; fi
+    if (( val <= A_HIGH - ALERT_HYST )); then alert_clear high
+    elif (( val > A_HIGH && ! quiet )) && alert_due high; then show_alert high "$T_ALERT_HIGH_TITLE" "$msg"; fi
   fi
 }
 
@@ -2070,6 +2101,7 @@ generate_report() {
 
   ensure_dir "$BASE/report" || exit 1
   local dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" lo hi vlo vhi u=$UNIT_TXT
+  [ -n "${CGM_REPORT_BRIEF:-}" ] && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/visit-${P_TAG}.html"
   ensure_dir "${dest%/*}" || exit 1
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
@@ -2354,10 +2386,23 @@ generate_report() {
       echo "<p class=\"muted\">$(html_esc "$T_REP_DISCLAIMER")</p></body></html>"
     fi
   } > "$dest.tmp.$$" 2>/dev/null
+  [ -n "${CGM_REPORT_BRIEF:-}" ] && brief_page "$dest.tmp.$$" "$(html_esc "$T_REP_SUMMARY")"$'\n'"$(html_esc "$T_REP_TIR")"$'\n'"$(html_esc "$T_REP_TG")"$'\n'"$(html_esc "$T_REP_PROFILE")"$'\n'"$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")"
   if ! mv "$dest.tmp.$$" "$dest" 2>/dev/null; then rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; fi
   echo "$dest"
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open "$dest" 2>/dev/null
   exit 0
+}
+
+# brief_page FILE HEADINGS: cuts a finished report down to a one-page summary for a visit: the part before the first section, the sections whose
+# heading is one of HEADINGS (one per line, already escaped) and the closing line with the disclaimer; the print style gets a tight A4 layout.
+brief_page() {
+  local f=$1 kept=$2
+  CGM_KEEP="$kept" LC_ALL=C awk 'BEGIN { n = split(ENVIRON["CGM_KEEP"], k, "\n"); for (i = 1; i <= n; i++) ok[k[i]] = 1; on = 1 }
+    /^<h2>/ { h = $0; sub(/^<h2>/, "", h); sub(/<\/h2>.*$/, "", h); on = (h in ok) }
+    /<\/body><\/html>$/ { print; next }
+    /^<\/style>/ { print "@media print{@page{size:A4;margin:10mm}body{font-size:11px}svg{max-height:210px}h2{margin:12px 0 4px}}" }
+    on { print }' "$f" > "$f.brief" 2>/dev/null && mv "$f.brief" "$f" 2>/dev/null
+  return 0
 }
 
 # `script --pdf [PERIOD]` (Reports -> Save as PDF): makes the report (without opening it) and turns it into a PDF with a Chromium-based
@@ -2715,6 +2760,7 @@ dispatch_mode() {
     --report) generate_report "${2:-14}" ;;
     --export) generate_export "${2:-30}" ;;
     --pdf)    pdf_cmd "${2:-14}" ;;
+    --visit)  CGM_REPORT_BRIEF=1 pdf_cmd "${2:-14}" ;;
     --snooze) snooze_cmd "${2:-}" ;;
     --note)   shift; note_cmd "$@" ;;
     --show-error) show_error_cmd ;;
@@ -3061,10 +3107,27 @@ fmt_span() {
   else tr_ "$T_SPAN_M" "m=$m"; fi
 }
 
+# compute_sensor_stats: the readings of the log since the sensor was activated (s_a): sets ss_n ss_avg ss_cv ss_in ss_below ss_above (the shares in per
+# cent, below and above the day limits). Fails when there is no log or fewer than 30 readings. Rows without an epoch are skipped.
+compute_sensor_stats() {
+  [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] || return 1
+  local days=$(( (NOW - s_a) / 86400 + 2 )) out
+  (( days > 20 )) && days=20
+  out=$(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -"$days" -print0 2>/dev/null | xargs -0 cat 2>/dev/null |
+    LC_ALL=C awk -F, -v s="$s_a" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
+      $5 ~ /^[0-9]+$/ && length($5) >= 9 && $5 + 0 >= s && !($5 in seen) { seen[$5] = 1; v = $3 + 0; if (v <= 0) next
+        n++; sum += v; sq += v * v; if (v < lo) b++; else if (v > hi) a++ }
+      END { if (n < 30) exit; m = sum / n; var = sq / n - m * m; if (var < 0) var = 0
+        pb = int(b * 100 / n + 0.5); pa = int(a * 100 / n + 0.5); pr = 100 - pb - pa; if (pr < 0) pr = 0
+        printf "%d|%d|%d|%d|%d|%d\n", n, m + 0.5, (m > 0 ? 100 * sqrt(var) / m + 0.5 : 0), pr, pb, pa }')
+  IFS='|' read -r ss_n ss_avg ss_cv ss_in ss_below ss_above <<<"$out"
+  [[ $ss_n$ss_avg$ss_cv$ss_in$ss_below$ss_above =~ ^[0-9]+$ ]]
+}
+
 # print_sensor: one dropdown line with the sensor's age and remaining time. Orange when less than a day
 # is left, red once the nominal wear time has passed; during warm-up it shows the minutes left.
 print_sensor() {
-  local el rem
+  local el rem line color="" sub=0 sa sl sh
   (( SENSOR_DAYS > 0 )) || return 0
   sensor_load
   [[ $s_a =~ ^[0-9]{9,11}$ ]] || return 0
@@ -3075,10 +3138,21 @@ print_sensor() {
   fi
   rem=$(( SENSOR_DAYS * 86400 - el ))
   if (( rem > 0 )); then
-    local line; line=$(tr_ "$T_SENSOR" "n=$(( el / 86400 + 1 ))" "t=$SENSOR_DAYS" "l=$(fmt_span "$rem")")
-    if (( rem < 86400 )); then echo "$line | color=orange"; else echo "$line"; fi
+    line=$(tr_ "$T_SENSOR" "n=$(( el / 86400 + 1 ))" "t=$SENSOR_DAYS" "l=$(fmt_span "$rem")")
+    (( rem < 86400 )) && color="color=orange"
   else
-    echo "$(tr_ "$T_SENSOR_EXPIRED" "l=$(fmt_span $(( -rem )))") | color=red"
+    line=$(tr_ "$T_SENSOR_EXPIRED" "l=$(fmt_span $(( -rem )))"); color="color=red"
+  fi
+  # the numbers of this sensor go in a submenu of the line
+  (( STATS_ENABLED )) && compute_sensor_stats && sub=1
+  if (( sub )); then echo "$line | $NOOP${color:+ $color}"
+  elif [ -n "$color" ]; then echo "$line | $color"
+  else echo "$line"; fi
+  if (( sub )); then
+    fmt_into sa "$ss_avg"; fmt_into sl "$GLUCOSE_LOW"; fmt_into sh "$GLUCOSE_HIGH"
+    echo "--$(tr_ "$T_SENSOR_STATS_SINCE" "d=$(date -r "$s_a" '+%Y-%m-%d %H:%M')" "n=$ss_n") | $NOOP"
+    echo "--$(tr_ "$T_SENSOR_STATS_AVG" "a=$sa" "u=$UNIT_TXT" "c=$ss_cv") | $NOOP"
+    echo "--$(tr_ "$T_SENSOR_STATS_TIR" "lo=$sl" "hi=$sh" "u=$UNIT_TXT" "r=$ss_in" "b=$ss_below" "a=$ss_above") | $NOOP"
   fi
 }
 
@@ -3183,6 +3257,7 @@ info_row() { if [[ $1 == *" | "* ]]; then INFO_ROWS="$INFO_ROWS--$1 $NOOP"$'\n';
 # the line at the very end starts main only when the file is run as a script.
 main() {
   dispatch_mode "$@"
+  set_alert_limits
   # jq does all the JSON work; without it nothing else can succeed, so say so plainly.
   if ! command -v jq >/dev/null 2>&1; then
     echo "🩸 ?"; echo "---"; echo "$T_ERR_NOJQ"; print_footer; exit 0
@@ -3331,8 +3406,8 @@ main() {
   (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert
 
   color=""
-  (( val < GLUCOSE_LOW ))  && color=" | color=red"
-  (( val > GLUCOSE_HIGH )) && color=" | color=orange"
+  (( val < A_LOW ))  && color=" | color=red"
+  (( val > A_HIGH )) && color=" | color=orange"
   [ -n "$stale" ] && [ -z "$color" ] && color=" | color=gray"
 
   print_menubar_title

@@ -301,3 +301,9 @@ T_PDF_NOBROWSER="Nie znaleziono przeglądarki opartej na Chromium (Chrome, Edge,
 T_REP_GOAL_MET="Twój cel: {g}% w zakresie. Osiągnięty ({r}%)."
 T_REP_GOAL_TODO="Twój cel: {g}% w zakresie. Brakuje {d} p.p. ({r}%)."
 T_TOOL_NOTE_RECENT="Jeszcze raz: {n}"
+
+# statystyki sensora, jedna strona na wizytę
+T_SENSOR_STATS_SINCE="Od startu ({d}): {n} odczytów"
+T_SENSOR_STATS_AVG="Średnia: {a} {u}, zmienność CV {c}%"
+T_SENSOR_STATS_TIR="W zakresie ({lo}–{hi} {u}): {r}%   Poniżej: {b}%   Powyżej: {a}%"
+T_TOOL_VISIT="Jedna strona na wizytę (PDF)"

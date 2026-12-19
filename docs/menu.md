@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.21.0)
+  About / documentation (v1.22.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -64,6 +64,9 @@ The API reports when the current sensor was activated (and how long its warm-up 
 setting (default 14; use 15 for a Libre 3 Plus, `0` hides the line). The line turns **orange** when less than a day is left
 and **red** once the nominal wear time has passed; while the sensor warms up it shows the minutes left. The activation
 time is cached in `cache/sensor`, so the line is also shown while offline.
+
+With logging on (and `STATS_ENABLED`), the line is also a small submenu with the numbers of this sensor since its activation: the date it started and
+the number of readings, the average and the variability (CV), and the time in range, below and above (day limits). It appears once there are 30 readings.
 
 ## Last 24 h
 

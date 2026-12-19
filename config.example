@@ -62,6 +62,10 @@ REPORT_AUTO=0
 
 # The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END, hours 0-23 (it may span midnight, e.g. 22 and 6)
 # NIGHT_START=0
+# Other limits for the alerts and the colour of the value during that night, in your unit (0 or unset = the same as by day). For example a higher
+# low limit at night, when you cannot react at once: ALERT_LOW_NIGHT=4.4 (or 80 in mg/dL). Reports and statistics keep the day limits.
+# ALERT_LOW_NIGHT=0
+# ALERT_HIGH_NIGHT=0
 # NIGHT_END=6
 
 # Notes containing one of these words (separated by ';', case ignored) count as meals in the report's "After meals" section.
