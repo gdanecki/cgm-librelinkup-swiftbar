@@ -29,7 +29,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
 - **Heat map**: every hour of every day as a coloured cell (average glucose of that hour, sharp cells; hover for the value and the number of readings), so a
   steady hour shows as a column of one colour and an unsteady day as a row that changes colour; for periods over 31 days it is weekday × hour instead.
-  Below it, the **time in ranges by hour of the day** as a smooth stacked area (the colours melt into each other along the day; hover over an hour for its shares).
+  Below it, the **time in ranges by hour of the day** as a smooth stacked area (the colours melt into each other along the day; hover over an hour for its shares); a note under the chart explains how to read it.
 - **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
   by local date.
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line over a shading that
@@ -74,9 +74,16 @@ period before it: the month before a month, or as many days as the range had. Th
 *Save as PDF*: only the summary, the time in ranges with your goal, the consensus targets, the daily profile (the AGP-style chart) and the low episodes,
 tightened for one A4 page. It is saved as `visit-14d.html` / `.pdf` next to the full reports and does not replace them.
 
-### Saved reports
+### Comparing two periods
 
-With `REPORT_AUTO=1` the plugin saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report
+*Reports → Compare two periods…* (or `--compare PERIOD PERIOD`, for example `--compare 2026-10 2026-11` or `--compare 2026-10-01..2026-10-14 2026-11-01..2026-11-14`)
+asks for two periods, each a month (`YYYY-MM`, `month`, `last-month`) or a range of dates, and makes the report of the later one with the earlier one as its *previous
+period*: the comparison table, the change in the analysis and every number then stand for these two, not for a period and the one of the same length before it. The periods
+must not share a day; the order does not matter. The file is `compare-<earlier>_vs_<later>.html` in `report/`.
+
+#### Saved reports
+
+With `REPORT_AUTO=1` the plugin saves a report of the week on Sunday evening (from 18:00; its notification gives the time in range, the change from the week before, the low episodes and the mean) and, in the first days of a month, a report
 of the month that has just ended, into `report/archive/` (`report-2026-W51.html`, `report-2026-11.html`), and shows a notification. It checks once an
 hour, builds the report in the background and never makes the same one twice; *Reports → Open saved reports* opens the folder. It is off by default.
 
@@ -94,7 +101,8 @@ name carries the number of days). It needs logging, and it is only as good as th
 the report. The page has a print stylesheet, so *Print → Save as PDF* in the browser gives a tidy handout.
 *Reports → Save as PDF: last 14 / 30 days* (or `--pdf [DAYS]`) does it in one click: it makes the report and has a Chromium-based browser (Chrome, Edge, Brave or
 Chromium from `/Applications`, or the one in `PDF_BROWSER`) print it to a PDF without opening a window, then reveals the file next to the HTML one. Without such a
-browser the report is opened and a notification says to press Cmd+P. Like everything
+browser the report is opened and a notification says to press Cmd+P; when the log has no readings for the period, a notification says so and no PDF is made. Every report ends with a footer about the plugin (name, version, codename and author, with the address of the project), taken from the header of the script.
+Like everything
 here it is an overview of CGM numbers, not medical advice. The report is meant for talking
 the patterns through with your diabetes care team.
 

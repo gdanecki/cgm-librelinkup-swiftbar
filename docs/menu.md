@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.22.0)
+  About / documentation (v1.23.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

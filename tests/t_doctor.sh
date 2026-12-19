@@ -113,5 +113,22 @@ test_diagnostics_menu_entry() {
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Diagnostyka | shell=" "Polish"
 }
 
+test_features_are_checked() {
+  healthy
+  local out; out=$(doc LLU_CONFIG="$SB/conf" PDF_BROWSER="$SB/bin/fakechrome")
+  assert_contains "$out" "OK    Save as PDF will use $SB/bin/fakechrome" "the browser for the PDF is named"
+  assert_contains "$out" "INFO  no night limits" "no night limits by default"
+  assert_contains "$out" "INFO  no statistics for the current sensor yet" "no sensor statistics without readings"
+  out=$(doc LLU_CONFIG="$SB/conf" PDF_BROWSER=/nonexistent)
+  assert_not_contains "$out" "Save as PDF will use /nonexistent" "a browser that is not there is not reported"
+  out=$(doc LLU_CONFIG="$SB/conf" ALERT_LOW_NIGHT=90 NOW_FIX="$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 02:00" +%s)")
+  assert_contains "$out" "INFO  night limits from 00:00 to 06:00: low 90, high as by day mg/dL; in force now" "night limits, and that they are in force now"
+  out=$(doc LLU_CONFIG="$SB/conf" ALERT_LOW_NIGHT=90 NOW_FIX="$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 14:00" +%s)")
+  assert_contains "$out" "low 90, high as by day mg/dL" "by day they are not in force..."
+  assert_not_contains "$out" "in force now" "...and it does not say so"
+  mkdir -p "$BASE/report"; : > "$BASE/report/report-7d.html.tmp.9"
+  assert_contains "$(doc LLU_CONFIG="$SB/conf")" "INFO  1 temporary report file(s) left over" "leftover temporary files are mentioned"
+}
+
 run_tests
 finish

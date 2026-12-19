@@ -7,6 +7,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-19
+
+### Added
+- **Quiet hours** (`QUIET_HOURS`, e.g. `12:00-13:00;23:00-06:30`): the alerts stay silent like during a snooze at set times of the day (a reading below 54 mg/dL still alerts); the menu says "Quiet hours until HH:MM" while one lasts, and *Diagnostics* lists them.
+- **Compare two periods** (*Reports → Compare two periods…*, `--compare PERIOD PERIOD`): any two months or ranges of dates, the earlier one as the "previous period" of the report of the later one.
+- **The weekly report's notification carries the numbers**: time in range with the change from the week before, low episodes and the mean (`REPORT_AUTO`).
+- **A note under "Time in ranges by hour of the day"** explaining the stacked shares, the limits and how to read the chart.
+- **A footer at the end of every report** with the name, version, codename and author of the plugin and the address of the project, read from the header of the script (new `xbar.codename` line).
+- **Diagnostics for the new features**: *Tools → Diagnostics* names the browser that will make the PDFs, shows the night limits (and whether they are in force now), the readings of the current sensor and leftover temporary report files.
+
+### Fixed
+- Temporary files that an interrupted report, export or PDF leaves behind (and the browser's profile folders) are removed after an hour.
+- *Save as PDF* and *One page for your visit* with no log or no readings in the period now say so in a notification and make no PDF.
+
 ## [1.22.0] - 2026-12-19
 
 ### Added
@@ -401,7 +415,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.1...v1.20.0

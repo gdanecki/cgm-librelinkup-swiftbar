@@ -2,7 +2,8 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.22.0</xbar.version>
+# <xbar.version>v1.23.0</xbar.version>
+# <xbar.codename>Jonathan Archer</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +21,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.22.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.23.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -55,7 +56,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -195,6 +196,21 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
   if (( ALERT_LOW_NIGHT > 0 && ALERT_HIGH_NIGHT > 0 && ALERT_LOW_NIGHT >= ALERT_HIGH_NIGHT )); then
     fmt_into lo_t "$ALERT_LOW_NIGHT"; cfg_warn invalid ALERT_LOW_NIGHT "$lo_t" 0; ALERT_LOW_NIGHT=0
   fi
+  # Quiet hours: "22:30-07:00" (up to four ranges, separated by ";"): the alerts are silent like during a snooze, except a reading below URGENT_LOW.
+  QUIET_FROM=(); QUIET_TO=()
+  if [ -n "${QUIET_HOURS:-}" ]; then
+    local qr qf qt qok=1 qn=0 IFS=';'
+    for qr in $QUIET_HOURS; do
+      qr=${qr//[[:space:]]/}; [ -n "$qr" ] || continue
+      if [[ $qr =~ ^([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$ ]] && (( qn < 4 )); then
+        qf=$(( 10#${BASH_REMATCH[1]} * 60 + 10#${BASH_REMATCH[2]} )); qt=$(( 10#${BASH_REMATCH[3]} * 60 + 10#${BASH_REMATCH[4]} ))
+        if (( qf == qt )); then qok=0; else QUIET_FROM[qn]=$qf; QUIET_TO[qn]=$qt; qn=$(( qn + 1 )); fi
+      else qok=0; fi
+    done
+    if (( ! qok )); then cfg_warn invalid QUIET_HOURS "$QUIET_HOURS" "22:30-07:00"; QUIET_FROM=(); QUIET_TO=(); fi
+    unset IFS
+  fi
+  QUIET_NOW=0; QUIET_END=""
   A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH       # the limits in force now (set_alert_limits changes them at night)
   num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
   flag STATS_ENABLED 1
@@ -545,6 +561,7 @@ T_REP_HEATMAP="Heat map: every hour of every day"
 T_REP_HEATMAP_WEEK="Heat map: every hour by weekday"
 T_REP_HEATMAP_NOTE="Average glucose of each hour (hover for the value and the number of readings); grey = no readings. A column that stays one colour is a steady hour of the day, a row that changes colour is an unsteady day."
 T_REP_HOURLY="Time in ranges by hour of the day"
+T_REP_HOURLY_NOTE="For every hour of the day, the share of the period's readings in each range, stacked to 100%: very low (below {vlo} {u}) at the bottom, then low (below {lo}), in range ({lo}-{hi}), high and very high (above {vhi}) at the top. A thick green band means that hour is mostly in range; a wide amber or red band shows when highs or lows tend to happen. Hover over an hour for its shares."
 T_REP_HQ_BELOW="below"
 T_REP_HQ_IN="in range"
 T_REP_HQ_ABOVE="above"
@@ -643,6 +660,20 @@ T_SENSOR_STATS_SINCE="Since it started ({d}): {n} readings"
 T_SENSOR_STATS_AVG="Average: {a} {u}, variability CV {c}%"
 T_SENSOR_STATS_TIR="In range ({lo}–{hi} {u}): {r}%   Below: {b}%   Above: {a}%"
 T_TOOL_VISIT="One page for your visit (PDF)"
+
+# report footer, PDF without data
+T_REP_FOOTER="Report made by {p}, author {a}"
+T_PDF_NODATA="There is nothing to put in a PDF: the log has no readings for this period."
+
+# quiet hours, comparing two periods, the weekly summary
+T_QUIET_ACTIVE="Quiet hours until {t} (below {x} {u} still alerts)"
+T_TOOL_COMPARE="Compare two periods…"
+T_COMPARE_TITLE="Compare two periods"
+T_COMPARE_PROMPT="Two periods separated by a space, each a month (YYYY-MM, month, last-month) or dates (YYYY-MM-DD..YYYY-MM-DD):"
+T_COMPARE_BAD="Give two valid periods, each a month (YYYY-MM, month, last-month) or dates (YYYY-MM-DD..YYYY-MM-DD, at most a year)."
+T_COMPARE_OVERLAP="The two periods overlap. Choose periods that do not share a day."
+T_REP_AUTO_WEEK_SUM="Week {w}: time in range {t}%{c}, {n} low episodes, mean {m} {u}. The report is ready (Reports -> Open saved reports)."
+T_REP_AUTO_CHANGE=" ({d} points against the week before)"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -794,6 +825,7 @@ print_footer() {
     echo "--$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
     echo "--$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
     echo "--$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
+    echo "--$T_TOOL_COMPARE | shell=$SELF param1=--compare param2=ask terminal=false"
     if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "--$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
   # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
@@ -985,7 +1017,7 @@ check_predictive_alert() {
   (( ALERT_LOW_ON && ALERT_PREDICT_MIN > 0 && val >= A_LOW )) || return 0
   (( trend == 1 || trend == 2 )) || return 0                           # the sensor says: falling
   (( val - A_LOW <= 5 * ALERT_PREDICT_MIN )) || return 0         # too far away even for a 5 mg/dL/min fall
-  snoozed && return 0
+  alert_quiet && return 0
   eta=$(predict_eta "$A_LOW" -1) && [ -n "$eta" ] || return 0
   alert_due predict || return 0
   fmt_into lo "$A_LOW"
@@ -998,7 +1030,7 @@ check_predictive_high_alert() {
   (( ALERT_HIGH_ON && ALERT_PREDICT_MIN > 0 && val <= A_HIGH )) || return 0
   (( trend == 4 || trend == 5 )) || return 0                           # the sensor says: rising
   (( A_HIGH - val <= 5 * ALERT_PREDICT_MIN )) || return 0
-  snoozed && return 0
+  alert_quiet && return 0
   eta=$(predict_eta "$A_HIGH" 1) && [ -n "$eta" ] || return 0
   alert_due predicthigh || return 0
   fmt_into hi "$A_HIGH"
@@ -1033,7 +1065,7 @@ check_rate_alert() {
   if (( ALERT_LOW_ON && val >= A_LOW && (trend == 1 || trend == 2) )); then dir=-1
   elif (( ALERT_HIGH_ON && val <= A_HIGH && (trend == 4 || trend == 5) )); then dir=1; fi
   (( dir != 0 )) || return 0
-  snoozed && return 0
+  alert_quiet && return 0
   read -r tenths rtext < <(rate_slope) || return 0
   [[ $tenths =~ ^-?[0-9]+$ ]] || return 0
   (( dir * tenths >= ALERT_RATE * 10 )) || return 0
@@ -1068,7 +1100,7 @@ check_long_high_alert() {
   fi
   ensure_dir "${LONGHIGH_FILE%/*}"; echo "$since $epoch" > "$LONGHIGH_FILE" 2>/dev/null
   (( val > A_HIGH && epoch - since >= ALERT_HIGH_LONG_MIN * 60 )) || return 0
-  snoozed && return 0
+  alert_quiet && return 0
   (( rep < 60 )) && rep=60
   alert_due highlong "$rep" || return 0
   fmt_into hi "$A_HIGH"
@@ -1090,12 +1122,30 @@ set_alert_limits() {
   return 0
 }
 
+# set_quiet_now: QUIET_NOW is 1 while the local time is inside one of the QUIET_HOURS ranges (they may span midnight); QUIET_END is the end of that range, HH:MM.
+set_quiet_now() {
+  QUIET_NOW=0; QUIET_END=""
+  (( ${#QUIET_FROM[@]} > 0 )) || return 0
+  local hm m i f t
+  hm=$(date -r "$NOW" +%H:%M 2>/dev/null) || return 0
+  m=$(( 10#${hm%:*} * 60 + 10#${hm#*:} ))
+  for i in "${!QUIET_FROM[@]}"; do
+    f=${QUIET_FROM[$i]}; t=${QUIET_TO[$i]}
+    if { (( f < t )) && (( m >= f && m < t )); } || { (( f > t )) && (( m >= f || m < t )); }; then
+      QUIET_NOW=1; printf -v QUIET_END '%02d:%02d' $(( t / 60 )) $(( t % 60 )); return 0
+    fi
+  done
+  return 0
+}
+# alert_quiet: the alerts are held back: snoozed, or inside the quiet hours (a reading below URGENT_LOW still alerts).
+alert_quiet() { snoozed || (( QUIET_NOW )); }
+
 # Threshold alerts; called only for a fresh reading.
 check_alert() {
   local val=$1 arrow=$2 msg quiet=0
   alert_clear nodata
   msg=$(tr_ "$T_ALERT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow")
-  snoozed && quiet=1
+  alert_quiet && quiet=1
   if (( ALERT_LOW_ON )); then
     if (( val >= A_LOW + ALERT_HYST )); then alert_clear low
     elif (( val < A_LOW )) && { (( ! quiet )) || (( val < URGENT_LOW )); } && alert_due low; then
@@ -1111,7 +1161,7 @@ check_alert() {
 check_nodata_alert() {
   local age=$1
   (( ALERT_NODATA_MIN > 0 && age >= ALERT_NODATA_MIN )) || return 0
-  snoozed && return 0
+  alert_quiet && return 0
   alert_due nodata && show_alert nodata "$T_ALERT_NODATA_TITLE" "$(tr_ "$T_ALERT_NODATA_MSG" "n=$age")"
   return 0
 }
@@ -1339,6 +1389,7 @@ $1 == "date" { next }
   if (thend > 0 && (ep ? ep >= thend : key >= thrend)) next                      # after the period (a range of dates, a month)
   if (ep ? ep < thre : key < thr) {                                 # the previous period of the same length
     if (ep ? ep < thre2 : key < thr2) next
+    if (pend > 0 && (ep ? ep >= pend : key >= pendkey)) next                  # the previous period may end before this one starts (two periods compared)
     v = $3 + 0; if (v <= 0) next
     split($1, D, "-"); split($2, T, ":")
     day = dn(D[1] + 0, D[2] + 0, D[3] + 0); tm = day * 1440 + T[1] * 60 + T[2]; h = day * 24 + T[1]
@@ -1794,8 +1845,8 @@ auto_reports() {
   read -r dow hr week month < <(date -r "$NOW" '+%u %H %G-W%V %Y-%m')
   if (( dow == 7 && 10#$hr >= 18 )) && [ "$(cat "$CACHE_DIR/report.week" 2>/dev/null)" != "$week" ]; then
     echo "$week" > "$CACHE_DIR/report.week" 2>/dev/null
-    ( ( CGM_REPORT_OUT="$BASE/report/archive/report-$week.html" CGM_REPORT_NO_OPEN=1 generate_report 7 ) >/dev/null 2>&1
-      [ -s "$BASE/report/archive/report-$week.html" ] && show_note "$T_REP_AUTO_TITLE" "$(tr_ "$T_REP_AUTO_WEEK" "w=$week")" ) </dev/null >/dev/null 2>&1 &
+    ( ( CGM_REPORT_SUMMARY="$CACHE_DIR/report.summary" CGM_REPORT_OUT="$BASE/report/archive/report-$week.html" CGM_REPORT_NO_OPEN=1 generate_report 7 ) >/dev/null 2>&1
+      [ -s "$BASE/report/archive/report-$week.html" ] && show_note "$T_REP_AUTO_TITLE" "$(week_summary_text "$week")" ) </dev/null >/dev/null 2>&1 &
   fi
   py=${month%-*}; pmm=$(( 10#${month#*-} - 1 )); (( pmm == 0 )) && { pmm=12; py=$(( py - 1 )); }
   pm=$(printf '%04d-%02d' "$py" "$pmm")
@@ -1805,6 +1856,20 @@ auto_reports() {
       [ -s "$BASE/report/archive/report-$pm.html" ] && show_note "$T_REP_AUTO_TITLE" "$(tr_ "$T_REP_AUTO_MONTH" "m=$pm")" ) </dev/null >/dev/null 2>&1 &
   fi
   return 0
+}
+# week_summary_text WEEK: the text of the notification about the weekly report: the time in range and its change from the week before, the low episodes
+# and the mean, from the numbers the report left in cache/report.summary (just the plain message when there are none or the week had little data).
+week_summary_text() {
+  local f="$CACHE_DIR/report.summary" tir qir lows mean cov chg="" m
+  if [ -r "$f" ]; then IFS='|' read -r tir qir lows mean cov < "$f"; rm -f "$f"; fi
+  if [[ ${tir:-} =~ ^[0-9]+$ && ${lows:-} =~ ^[0-9]+$ && ${mean:-} =~ ^[0-9]+$ && ${cov:-} =~ ^[0-9]+$ ]] && (( cov >= 50 )); then
+    if [[ $qir =~ ^[0-9]+$ ]]; then
+      m=$(( tir - qir )); (( m > 0 )) && m="+$m"
+      chg=$(tr_ "$T_REP_AUTO_CHANGE" "d=$m")
+    fi
+    fmt_into mean "$mean"
+    tr_ "$T_REP_AUTO_WEEK_SUM" "w=$1" "t=$tir" "c=$chg" "n=$lows" "m=$mean" "u=$UNIT_TXT"
+  else tr_ "$T_REP_AUTO_WEEK" "w=$1"; fi
 }
 # show_note TITLE MESSAGE: a system notification (the text goes in as an argument, never into the AppleScript code).
 show_note() {
@@ -1976,6 +2041,7 @@ th{background:var(--th)}td:first-child,th:first-child{text-align:left}.cards{dis
 .legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
 .goal{display:flex;align-items:center;gap:10px;margin:4px 0}.goalbar{width:160px;height:8px;border-radius:4px;background:var(--rowline);overflow:hidden;flex:none}.goalbar i{display:block;height:100%}.goalbar i.met{background:var(--in)}.goalbar i.todo{background:var(--high)}
 svg{width:100%;height:auto}
+.footer{margin-top:18px;border-top:1px solid var(--border);padding-top:6px}.footer a{color:var(--muted)}
 .nm{cursor:pointer}.nm.hl circle{stroke:var(--fg);stroke-width:2.5}.nm.hl line{stroke-width:2}.ni{cursor:default;border-radius:3px}.ni.hl{background:var(--th);color:var(--fg);outline:1px solid var(--border)}
 svg [fill="#fafafa"]{fill:var(--plot)}svg [fill="#dff3e1"]{fill:var(--band)}svg [fill="#eee"]{fill:var(--nodata)}svg [fill="#666"]{fill:var(--axis)}svg [fill="#444"]{fill:var(--fg2)}svg [fill="#fff"]{fill:var(--onmark)}
 svg [fill="#000"]{fill:var(--fg)}svg [stroke="#000"]{stroke:var(--fg)}svg [stroke="#ddd"]{stroke:var(--grid)}svg [stroke="#666"]{stroke:var(--axis)}svg [stroke="#888"]{stroke:var(--zero)}
@@ -2041,6 +2107,42 @@ report_period() {
   return 0
 }
 
+# plugin_meta TAG: the value of "# <xbar.TAG>value</xbar.TAG>" in the header of this script (empty when the script cannot be read).
+plugin_meta() {
+  local l v
+  [ -r "$SELF" ] || return 0
+  while IFS= read -r l; do
+    case $l in "# <xbar.$1>"*"</xbar.$1>") v=${l#"# <xbar.$1>"}; printf '%s' "${v%"</xbar.$1>"}"; return 0 ;; esac
+  done < <(head -n 20 "$SELF" 2>/dev/null)
+}
+# report_footer: the last line of a report, from the metadata in the header: the name, version and codename of the plugin, its author and the
+# address of the project.
+report_footer() {
+  local name ver code author url what
+  name=$(plugin_meta title); ver=$(plugin_meta version); code=$(plugin_meta codename); author=$(plugin_meta author); url=$(plugin_meta abouturl)
+  ver=${ver#v}; : "${name:=cgm-librelinkup-swiftbar}" "${ver:=$VERSION}"
+  what="$name v$ver"; [ -n "$code" ] && what="$what "'“'"$code"'”'
+  printf '<p class="muted footer">%s' "$(html_esc "$(tr_ "$T_REP_FOOTER" "p=$what" "a=${author:-?}")")"
+  if [[ $url =~ ^https://[A-Za-z0-9./_-]+$ ]]; then printf ' &middot; <a href="%s">%s</a>' "$url" "$url"; fi
+  echo "</p>"
+}
+# clean_report_tmp: removes what an interrupted report, export or PDF left behind (temporary files and profile folders older than an hour).
+clean_report_tmp() {
+  find "$BASE/report" "$BASE/export" -maxdepth 2 -name '*.tmp.*' -mmin +60 -delete 2>/dev/null
+  find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'cgmpdf.*' -mmin +60 -exec rm -rf {} + 2>/dev/null
+  return 0
+}
+# find_pdf_browser: sets PDF_BIN to the browser that makes the PDFs (PDF_BROWSER, or the first Chromium-based one in /Applications); empty when none.
+find_pdf_browser() {
+  local c; PDF_BIN=""
+  if [ -n "$PDF_BROWSER" ] && [[ $PDF_BROWSER == /* ]] && [ -x "$PDF_BROWSER" ]; then PDF_BIN=$PDF_BROWSER; return 0; fi
+  for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" \
+           "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
+    [ -x "$c" ] && { PDF_BIN=$c; return 0; }
+  done
+  return 0
+}
+
 # generate_report ARG: writes and opens the HTML report for the period ARG (see report_period); exit status 0 on success.
 generate_report() {
   if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
@@ -2050,9 +2152,21 @@ generate_report() {
     report_period "$1" || { echo "$T_REP_ASK_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_REP_ASK_BAD" >/dev/null 2>&1; exit 1; }
   fi
   local days t0 t1 f out k a b c d e f2 g mm meal_rise_mg=0 meal_n="" custom=0
-  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B
+  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B P_QE=0 q_s q_e q_tag cmpmode=0
   local -a files=()
-  if ! report_period "$1"; then
+  if [ -n "${CGM_COMPARE_PREV:-}" ]; then
+    # two periods side by side: the second argument is the current one, CGM_COMPARE_PREV the one it is compared with (the older of the two is "previous")
+    report_period "$CGM_COMPARE_PREV" && [ -n "$P_A" ] || { echo "$T_COMPARE_BAD" >&2; exit 1; }
+    q_s=$P_S; q_e=$P_E; q_tag=$P_TAG
+    report_period "$1" && [ -n "$P_A" ] || { echo "$T_COMPARE_BAD" >&2; exit 1; }
+    if (( q_s > P_S )); then   # the older one first: the period that was given first is the current one after all
+      local c_s=$P_S c_e=$P_E c_t=$P_TAG
+      report_period "$CGM_COMPARE_PREV" || { echo "$T_COMPARE_BAD" >&2; exit 1; }
+      q_s=$c_s; q_e=$c_e; q_tag=$c_t
+    fi
+    (( q_e <= P_S )) || { echo "$T_COMPARE_OVERLAP" >&2; exit 1; }
+    P_PS=$q_s; P_QE=$q_e; P_PHRS=$(( (q_e - q_s) / 3600 )); (( P_PHRS >= 1 )) || P_PHRS=1; cmpmode=1
+  elif ! report_period "$1"; then
     [ -n "$1" ] && echo "unknown period '$1' (use DAYS, YYYY-MM-DD..YYYY-MM-DD, YYYY-MM, month or last-month): using 14 days" >&2
     report_period 14
   fi
@@ -2088,7 +2202,7 @@ generate_report() {
   [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v pend="$P_QE" -v pendkey="$(date -r "$P_QE" "+%Y-%m-%d %H:%M" 2>/dev/null)" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -2100,8 +2214,10 @@ generate_report() {
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
   ensure_dir "$BASE/report" || exit 1
+  clean_report_tmp
   local dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" lo hi vlo vhi u=$UNIT_TXT
   [ -n "${CGM_REPORT_BRIEF:-}" ] && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/visit-${P_TAG}.html"
+  (( cmpmode )) && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/compare-${q_tag}_vs_${P_TAG}.html"
   ensure_dir "${dest%/*}" || exit 1
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
@@ -2192,7 +2308,7 @@ generate_report() {
         sgn() { local d=$1; if (( d > 0 )); then printf '+%d' "$d"; else printf '%d' "$d"; fi; }   # 0 and negatives as they are
         local cmp_h cmp_p cmp_c pa pb
         if (( custom )); then
-          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( P_S - 86400 )) +%Y-%m-%d)
+          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( (cmpmode ? P_QE : P_S) - 86400 )) +%Y-%m-%d)
           cmp_h=$T_REP_CMP_R; cmp_p=$(tr_ "$T_REP_CMP_PREV_R" "a=$pa" "b=$pb"); cmp_c=$(tr_ "$T_REP_CMP_CUR_R" "a=$P_A" "b=$P_B")
         else cmp_h=$(tr_ "$T_REP_CMP" "n=$days"); cmp_p=$(tr_ "$T_REP_CMP_PREV" "n=$days"); cmp_c=$(tr_ "$T_REP_CMP_CUR" "n=$days"); fi
         echo "<h2>$(html_esc "$cmp_h")</h2>"
@@ -2255,7 +2371,7 @@ generate_report() {
         echo "</svg><p class=\"muted\">$(html_esc "$T_REP_HEATMAP_NOTE")</p>"
         echo "<h2>$(html_esc "$T_REP_HOURLY")</h2><svg viewBox=\"0 0 720 170\" xmlns=\"http://www.w3.org/2000/svg\">"
         grep '^HQ|<' <<<"$out" | sed 's/^HQ|//'
-        echo "</svg>"
+        echo "</svg><p class=\"muted\">$(html_esc "$(tr_ "$T_REP_HOURLY_NOTE" "vlo=$vlo" "lo=$lo" "hi=$hi" "vhi=$vhi" "u=$u")")</p>"
       fi
       # --- week by week, for a period of three weeks or more
       if (( days >= 21 )) && [ "$(grep -c '^K|' <<<"$out")" -ge 3 ]; then
@@ -2382,8 +2498,13 @@ generate_report() {
         grep '^Y|' <<<"$out" | while IFS='|' read -r k a b; do echo "<tr><td>$a</td><td>$(html_esc "$(fmt_span $(( b * 60 )))")</td></tr>"; done
         echo "</table>"
       else echo "<p>$(html_esc "$T_REP_GAPS_NONE")</p>"; fi
+      if [ -n "${CGM_REPORT_SUMMARY:-}" ]; then   # a few numbers for the notification of an automatic report: time in range, the one before, low episodes, mean, coverage
+        printf '%s|%s|%s|%s|%s\n' "$pir" "$( [ -n "${pline:-}" ] && (( ${qcov:-0} >= 50 )) && echo "$qir" )" "$(grep -c '^E|' <<<"$out")" "${mean%.*}" "$cov" > "$CGM_REPORT_SUMMARY" 2>/dev/null
+      fi
       report_analysis
-      echo "<p class=\"muted\">$(html_esc "$T_REP_DISCLAIMER")</p></body></html>"
+      echo "<p class=\"muted disc\">$(html_esc "$T_REP_DISCLAIMER")</p>"
+      report_footer
+      echo "</body></html>"
     fi
   } > "$dest.tmp.$$" 2>/dev/null
   [ -n "${CGM_REPORT_BRIEF:-}" ] && brief_page "$dest.tmp.$$" "$(html_esc "$T_REP_SUMMARY")"$'\n'"$(html_esc "$T_REP_TIR")"$'\n'"$(html_esc "$T_REP_TG")"$'\n'"$(html_esc "$T_REP_PROFILE")"$'\n'"$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")"
@@ -2399,27 +2520,39 @@ brief_page() {
   local f=$1 kept=$2
   CGM_KEEP="$kept" LC_ALL=C awk 'BEGIN { n = split(ENVIRON["CGM_KEEP"], k, "\n"); for (i = 1; i <= n; i++) ok[k[i]] = 1; on = 1 }
     /^<h2>/ { h = $0; sub(/^<h2>/, "", h); sub(/<\/h2>.*$/, "", h); on = (h in ok) }
-    /<\/body><\/html>$/ { print; next }
+    /<\/body><\/html>$/ || /^<p class="muted (disc|footer)">/ { print; next }
     /^<\/style>/ { print "@media print{@page{size:A4;margin:10mm}body{font-size:11px}svg{max-height:210px}h2{margin:12px 0 4px}}" }
     on { print }' "$f" > "$f.brief" 2>/dev/null && mv "$f.brief" "$f" 2>/dev/null
   return 0
+}
+
+# `script --compare PERIOD PERIOD` (Reports -> Compare two periods...): a report of the later period with the earlier one as its "previous period", so any two
+# periods (months, ranges of dates) can be compared, not only a period and the one of the same length before it. `--compare ask` asks in a dialog for both,
+# separated by a space (default: last month and this month).
+compare_cmd() {
+  local a=${1:-} b=${2:-} ans
+  if [ "$a" = ask ]; then
+    ans=$(note_dialog "$T_COMPARE_PROMPT" "$T_COMPARE_TITLE" "last-month month") || exit 0
+    read -r a b _ <<<"$ans"
+  fi
+  if [ -z "$a" ] || [ -z "$b" ]; then
+    echo "$T_COMPARE_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_COMPARE_BAD" >/dev/null 2>&1; exit 1
+  fi
+  CGM_COMPARE_PREV=$a generate_report "$b"
 }
 
 # `script --pdf [PERIOD]` (Reports -> Save as PDF): makes the report (without opening it) and turns it into a PDF with a Chromium-based
 # browser (PDF_BROWSER, or Chrome, Edge, Brave or Chromium from /Applications) running without a window; the print style of the report
 # is light and compact. Without such a browser the report is opened and a notification explains how to print it to a PDF.
 pdf_cmd() {
-  local per=${1:-14} html out b="" c prof pid i
+  local per=${1:-14} html out b="" prof pid i
+  if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; show_note "$T_REP_AUTO_TITLE" "$T_REP_NOLOG"; exit 1; fi
+  clean_report_tmp
   html=$( CGM_REPORT_NO_OPEN=1 generate_report "$per" ) || exit 1
   html=${html##*$'\n'}
   [ -s "$html" ] || exit 1
-  if [ -n "$PDF_BROWSER" ] && [[ $PDF_BROWSER == /* ]] && [ -x "$PDF_BROWSER" ]; then b=$PDF_BROWSER
-  else
-    for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" \
-             "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
-      [ -x "$c" ] && { b=$c; break; }
-    done
-  fi
+  if ! grep -q '<h2>' "$html" 2>/dev/null; then echo "$T_PDF_NODATA" >&2; show_note "$T_REP_AUTO_TITLE" "$T_PDF_NODATA"; exit 1; fi    # the report says "no readings"
+  find_pdf_browser; b=$PDF_BIN
   if [ -z "$b" ]; then open "$html" 2>/dev/null; show_note "$T_REP_AUTO_TITLE" "$T_PDF_NOBROWSER"; exit 0; fi
   out="${html%.html}.pdf"; rm -f "$out"
   prof=$(mktemp -d "${TMPDIR:-/tmp}/cgmpdf.XXXXXX") || exit 1
@@ -2455,6 +2588,7 @@ generate_export() {
   fi
   (( ${#files[@]} )) || { echo "no log files" >&2; exit 1; }
   ensure_dir "$BASE/export" || exit 1
+  clean_report_tmp
   dest="$BASE/export/glucose-$([ "$days" -gt 0 ] && echo "${days}d" || echo all).csv"
   cat "${files[@]}" | sort -t, -k1,1 -k2,2 -k5,5n | awk -F, -v thr="$t0" -v thre="$(( days > 0 ? NOW - days * 86400 : 0 ))" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" '
     BEGIN { print "date,time,glucose_mg_dl,trend,epoch" (mmol ? ",glucose_mmol_l" : "") }
@@ -2664,6 +2798,24 @@ doctor_cmd() {
     [ -f "$LOG_DIR/events.csv" ] && dr_info "$(( $(wc -l < "$LOG_DIR/events.csv") - 1 )) sensor starts recorded"
   fi
 
+  dr_head "Features"
+  find_pdf_browser
+  if [ -n "$PDF_BIN" ]; then dr_ok "Save as PDF will use $PDF_BIN"
+  else dr_info "no Chromium-based browser found for Save as PDF (Chrome, Edge, Brave, Chromium, or PDF_BROWSER): the report is opened instead"; fi
+  if (( ALERT_LOW_NIGHT > 0 || ALERT_HIGH_NIGHT > 0 )); then
+    local nl nh nowtxt=""; fmt_into nl "${ALERT_LOW_NIGHT:-0}"; fmt_into nh "${ALERT_HIGH_NIGHT:-0}"
+    set_alert_limits; if (( A_LOW != GLUCOSE_LOW || A_HIGH != GLUCOSE_HIGH )); then nowtxt="; in force now"; fi
+    dr_info "night limits from $(printf '%02d' "$NIGHT_START"):00 to $(printf '%02d' "$NIGHT_END"):00: low $( ((ALERT_LOW_NIGHT)) && echo "$nl" || echo "as by day"), high $( ((ALERT_HIGH_NIGHT)) && echo "$nh" || echo "as by day") $UNIT_TXT$nowtxt"
+  else dr_info "no night limits (ALERT_LOW_NIGHT, ALERT_HIGH_NIGHT)"; fi
+  if (( ${#QUIET_FROM[@]} > 0 )); then
+    set_quiet_now; dr_info "quiet hours: $QUIET_HOURS$( ((QUIET_NOW)) && echo "; in force now, until $QUIET_END" )"
+  else dr_info "no quiet hours (QUIET_HOURS)"; fi
+  sensor_load
+  if [[ $s_a =~ ^[0-9]{9,11}$ ]] && compute_sensor_stats; then dr_ok "the current sensor has $ss_n readings in the log since $(date -r "$s_a" '+%Y-%m-%d %H:%M')"
+  else dr_info "no statistics for the current sensor yet (needs logging and 30 readings since it started)"; fi
+  local tmpn; tmpn=$(find "$BASE/report" "$BASE/export" -maxdepth 2 -name '*.tmp.*' 2>/dev/null | wc -l | tr -d ' ')
+  if (( tmpn > 0 )); then dr_info "$tmpn temporary report file(s) left over (removed after an hour, at the next report)"; fi
+
   dr_head "SwiftBar"
   if pgrep -x SwiftBar >/dev/null 2>&1; then dr_ok "SwiftBar is running"; else dr_warn "SwiftBar is not running"; fi
   d=$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null)
@@ -2759,6 +2911,7 @@ dispatch_mode() {
   case ${1:-} in
     --report) generate_report "${2:-14}" ;;
     --export) generate_export "${2:-30}" ;;
+    --compare) compare_cmd "${2:-}" "${3:-}" ;;
     --pdf)    pdf_cmd "${2:-14}" ;;
     --visit)  CGM_REPORT_BRIEF=1 pdf_cmd "${2:-14}" ;;
     --snooze) snooze_cmd "${2:-}" ;;
@@ -3175,7 +3328,7 @@ check_sensor_alert() {
   (( el >= 0 && el < 400 * 86400 )) || return 0
   rem=$(( SENSOR_DAYS * 86400 - el ))
   (( rem <= ALERT_SENSOR_HOURS * 3600 )) || return 0
-  snoozed && return 0
+  alert_quiet && return 0
   [ -r "$ALERT_STATE.sensor" ] && read -r seen < "$ALERT_STATE.sensor"
   [ "$seen" = "$s_a" ] && return 0
   ensure_dir "${ALERT_STATE%/*}"; echo "$s_a" > "$ALERT_STATE.sensor" 2>/dev/null || return 0
@@ -3258,6 +3411,7 @@ info_row() { if [[ $1 == *" | "* ]]; then INFO_ROWS="$INFO_ROWS--$1 $NOOP"$'\n';
 main() {
   dispatch_mode "$@"
   set_alert_limits
+  set_quiet_now
   # jq does all the JSON work; without it nothing else can succeed, so say so plainly.
   if ! command -v jq >/dev/null 2>&1; then
     echo "🩸 ?"; echo "---"; echo "$T_ERR_NOJQ"; print_footer; exit 0
@@ -3420,6 +3574,9 @@ main() {
   if snoozed; then
     fmt_into urgent_txt "$URGENT_LOW"
     echo "$(tr_ "$T_SNOOZE_ACTIVE" "t=$(date -r "$snooze_until" +%H:%M)" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
+  elif (( QUIET_NOW )); then
+    fmt_into urgent_txt "$URGENT_LOW"
+    echo "$(tr_ "$T_QUIET_ACTIVE" "t=$QUIET_END" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
   fi
   if [ -n "$offline" ]; then
     echo "$T_OFFLINE_MSG | color=red"

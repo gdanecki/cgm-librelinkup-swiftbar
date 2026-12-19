@@ -282,5 +282,30 @@ test_night_limits_change_the_alerts_at_night() {
   assert_contains "$(plug ALERT_LOW_NIGHT=300 FK_VAL=100)" "invalid value of ALERT_LOW_NIGHT" "a night low limit above the high limit is refused"
 }
 
+test_quiet_hours_hold_the_alerts_back() {
+  local in out; in=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 23:30" +%s); out=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 12:00" +%s)
+  plug NOW_FIX=$in FK_VAL=60 QUIET_HOURS=23:00-06:30 >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "a low at 23:30 inside 23:00-06:30 (a range that spans midnight) is held back"
+  plug NOW_FIX=$out FK_VAL=60 QUIET_HOURS=23:00-06:30 >/dev/null
+  assert_eq "$(count 'Low glucose')" "1" "at noon the same low alerts"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$in FK_VAL=50 QUIET_HOURS=23:00-06:30 >/dev/null
+  assert_eq "$(count 'Low glucose')" "1" "a reading below 54 mg/dL alerts even in the quiet hours"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$out FK_VAL=60 'QUIET_HOURS=07:00-08:00; 11:30-12:30' >/dev/null
+  assert_eq "$(count 'Low glucose')" "0" "several ranges, spaces allowed: noon is in the second"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$in FK_VAL=250 ALERT_HIGH_ON=1 QUIET_HOURS=23:00-06:30 >/dev/null
+  assert_eq "$(count 'High glucose')" "0" "the high alert is held back too"
+  assert_contains "$(plug NOW_FIX=$in FK_VAL=100 QUIET_HOURS=23:00-06:30)" "Quiet hours until 06:30 (below 54 mg/dL still alerts) | color=orange" "the menu says until when"
+  assert_not_contains "$(plug NOW_FIX=$out FK_VAL=100 QUIET_HOURS=23:00-06:30)" "Quiet hours" "and says nothing outside them"
+  assert_contains "$(plug NOW_FIX=$in FK_VAL=100 QUIET_HOURS=23:00-06:30 LANG_CODE=pl)" "Godziny ciszy do 06:30" "Polish"
+  assert_contains "$(plug QUIET_HOURS=25:00-06:00 FK_VAL=100)" "invalid value of QUIET_HOURS" "a wrong range is reported"
+  assert_contains "$(plug QUIET_HOURS=10:00-10:00 FK_VAL=100)" "invalid value of QUIET_HOURS" "an empty range too"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  plug NOW_FIX=$in FK_VAL=60 QUIET_HOURS=25:00-06:00 >/dev/null
+  assert_eq "$(count 'Low glucose')" "1" "and then the alerts work as usual"
+}
+
 run_tests
 finish

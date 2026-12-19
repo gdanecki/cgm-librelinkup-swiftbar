@@ -719,6 +719,8 @@ test_time_in_ranges_by_hour_is_a_smooth_area() {
   python3 "$g" "$BASE/log" 2026-11-14 100 dip
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   chart=$(sed -n '/<h2>Time in ranges by hour of the day<\/h2>/,/<\/svg>/p' <<<"$html")
+  assert_contains "$html" "very low (below 54 mg/dL) at the bottom, then low (below 70), in range (70-180), high and very high (above 250) at the top." "a note under the chart explains the stacked shares and the limits"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "na dole bardzo niskie (poniżej 54 mg/dL)" "and it is translated"
   assert_contains "$chart" '<filter id="hqsoft"' "a small blur softens the boundaries between the colours"
   assert_contains "$chart" '<clipPath id="hqclip">' "and the picture is clipped to the plot"
   assert_eq "$(grep -c '<path d=' <<<"$chart")" "2" "one area per range that has readings (in range and low; 55 mg/dL is not very low) for the one run of hours"
@@ -813,6 +815,99 @@ test_one_page_for_a_visit() {
   assert_contains "$html" "not a medical device or medical advice" "the disclaimer stays"
   assert_contains "$html" "@page{size:A4" "with a tight A4 print layout"
   assert_contains "$html" "</body></html>" "and the page is closed"
+}
+
+test_report_ends_with_a_footer_about_the_plugin() {
+  have_python || { skip "footer (python3 not available)"; return; }
+  local now html ver; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  ver=$(sed -n 's/^# <xbar.version>v\(.*\)<\/xbar.version>/\1/p' "$PLUGIN")
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "Report made by Continuous Glucose Monitoring v$ver "'“Jonathan Archer”'", author Grzegorz Danecki" "the name, the version, the codename and the author, from the header of the script"
+  assert_contains "$html" '<a href="https://github.com/gdanecki/cgm-librelinkup-swiftbar">https://github.com/gdanecki/cgm-librelinkup-swiftbar</a>' "and the link to the project"
+  assert_eq "$(tail -n 2 "$BASE/report/report-7d.html" | head -n 1 | cut -c1-30)" '<p class="muted footer">Report' "the footer is the last thing on the page"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Raport wygenerowany przez Continuous Glucose Monitoring v$ver" "Polish"
+  plug LOG_ENABLED=1 NOW_FIX=$now PDF_BROWSER="$SB/bin/fakechrome" -- --visit 7 >/dev/null
+  assert_contains "$(cat "$BASE/report/visit-7d.html")" "Report made by Continuous Glucose Monitoring" "the one-page report has it too"
+  sed -e 's/^# <xbar.codename>.*$//' -e 's/^# <xbar.abouturl>.*$//' "$SB/plugin.sh" > "$SB/plugin2.sh"; chmod +x "$SB/plugin2.sh"
+  html=$(env -i HOME="$H" PATH="$SB/bin:$ORIG_PATH" SB="$SB" LLU_EMAIL=x@y.z LANG_CODE=en ACCOUNT_TARGETS=0 LOG_ENABLED=1 CGM_REPORT_NO_OPEN=1 NOW_FIX=$now LLU_CONFIG="$SB/none" /bin/bash "$SB/plugin2.sh" --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "author Grzegorz Danecki</p>" "without a codename or an address in the header the footer simply has none"
+}
+
+test_leftover_temporary_files_are_removed() {
+  have_python || { skip "tmp (python3 not available)"; return; }
+  local now; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  mkdir -p "$BASE/report/archive" "$BASE/export"
+  : > "$BASE/report/report-7d.html.tmp.111"; : > "$BASE/report/archive/x.html.tmp.222"; : > "$BASE/export/glucose-30d.csv.tmp.333"; : > "$BASE/report/report-9d.html.tmp.444"
+  touch -t 202001010000 "$BASE/report/report-7d.html.tmp.111" "$BASE/report/archive/x.html.tmp.222" "$BASE/export/glucose-30d.csv.tmp.333"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null
+  assert_no_file "$BASE/report/report-7d.html.tmp.111" "an old temporary report file is removed"
+  assert_no_file "$BASE/report/archive/x.html.tmp.222" "also in the archive"
+  assert_no_file "$BASE/export/glucose-30d.csv.tmp.333" "and in the export folder"
+  assert_file "$BASE/report/report-9d.html.tmp.444" "a recent one may belong to a report that is being made, so it stays"
+  touch -t 202001010000 "$BASE/export/glucose-30d.csv.tmp.555" 2>/dev/null || : > "$BASE/export/glucose-30d.csv.tmp.555"; touch -t 202001010000 "$BASE/export/glucose-30d.csv.tmp.555"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --export 7 >/dev/null
+  assert_no_file "$BASE/export/glucose-30d.csv.tmp.555" "an export cleans up as well"
+}
+
+test_pdf_without_readings_says_so() {
+  local out rc
+  out=$(plug LOG_ENABLED=1 PDF_BROWSER="$SB/bin/fakechrome" -- --pdf 7 2>&1); rc=$?
+  assert_eq "$rc" "1" "no log folder: the command fails"
+  assert_contains "$out" "the log folder does not exist" "and says why"
+  mkdir -p "$BASE/log"
+  out=$(plug LOG_ENABLED=1 PDF_BROWSER="$SB/bin/fakechrome" -- --visit 7 2>&1); rc=$?
+  assert_eq "$rc" "1" "an empty log: the command fails"
+  assert_contains "$out" "There is nothing to put in a PDF" "and says so"
+  assert_no_file "$BASE/report/visit-7d.pdf" "no PDF of an empty page"
+  assert_no_file "$SB/chrome.log" "the browser is not even started"
+  assert_contains "$(settle; cat "$SB/alerts.log" 2>/dev/null)" "nothing to put in a PDF" "a notification tells the same, since the menu runs without a window"
+}
+
+test_compare_two_periods() {
+  have_python || { skip "compare (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" now out rc html f="$BASE/report/compare-2026-10_vs_2026-11.html"
+  now=$(ep_of '2026-12-05 12:00')
+  python3 "$g" "$BASE/log" 2026-10-10 100; python3 "$g" "$BASE/log" 2026-10-11 100; python3 "$g" "$BASE/log" 2026-11-10 200; python3 "$g" "$BASE/log" 2026-11-11 200
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10 2026-11 >/dev/null
+  assert_file "$f" "the report is saved as compare-<earlier>_vs_<later>"
+  html=$(cat "$f")
+  assert_contains "$html" "<th>Before (2026-10-01 to 2026-10-31)</th><th>This period (2026-11-01 to 2026-11-30)</th>" "the table compares the two months"
+  assert_contains "$html" "<tr><td>Mean glucose (mg/dL)</td><td>100</td><td>200</td><td>+100</td></tr>" "with their means"
+  assert_not_contains "$html" "Compared with the previous 30 days" "not with the 30 days before the later month"
+  rm -f "$f"; plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-11 2026-10 >/dev/null
+  assert_file "$f" "the order does not matter: the older period is the earlier one"
+  assert_contains "$(cat "$f")" "<td>Mean glucose (mg/dL)</td><td>100</td><td>200</td>" "the same numbers"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-11 2026-11 2>&1); rc=$?
+  assert_eq "$rc" "1" "the same period twice is refused"
+  assert_contains "$out" "The two periods overlap" "because they overlap"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10 7 2>&1); rc=$?
+  assert_eq "$rc" "1" "a number of days is not a period to compare"
+  assert_contains "$out" "Give two valid periods" "with a message"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10 2>&1); rc=$?
+  assert_eq "$rc" "1" "one period is not enough"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now FK_NOTE="2026-10 2026-11" -- --compare ask 2>&1); rc=$?
+  assert_eq "$rc" "0" "the dialog gives both"
+  assert_contains "$(cat "$SB/dialog.log")" "last-month month" "and proposes last month and this month"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl 2>&1; echo)" "Porównaj dwa okresy…" "the menu entry is translated"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now)" "--Compare two periods… | shell=" "and is in the Reports menu"
+  python3 "$g" "$BASE/log" 2026-11-20 130
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10-10..2026-10-11 2026-11-10..2026-11-11 >/dev/null
+  assert_file "$BASE/report/compare-2026-10-10_2026-10-11_vs_2026-11-10_2026-11-11.html" "ranges of dates work too"
+}
+
+test_the_weekly_notification_carries_the_numbers() {
+  have_python || { skip "weekly summary (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" a="$BASE/report/archive" now d
+  for d in 07 08 09 10 11 12 13; do python3 "$g" "$BASE/log" 2026-12-$d 120; done
+  for d in 14 15 16 18 19 20; do python3 "$g" "$BASE/log" 2026-12-$d 120; done
+  python3 "$g" "$BASE/log" 2026-12-17 250 dip
+  now=$(ep_of '2026-12-20 23:30')
+  plug LOG_ENABLED=1 REPORT_AUTO=1 NOW_FIX=$now >/dev/null
+  wait_for "$a/report-2026-W51.html" 20; sleep 1
+  assert_match "$(cat "$SB/alerts.log")" 'notification Glucose report \| Week 2026-W51: time in range [0-9]+% \(-[0-9]+ points against the week before\), 1 low episodes, mean [0-9]+ mg/dL\. The report is ready' "the notification gives the time in range, the change, the low episodes and the mean"
+  assert_no_file "$C/report.summary" "the helper file is removed"
 }
 
 run_tests

@@ -65,6 +65,9 @@ REPORT_AUTO=0
 # Other limits for the alerts and the colour of the value during that night, in your unit (0 or unset = the same as by day). For example a higher
 # low limit at night, when you cannot react at once: ALERT_LOW_NIGHT=4.4 (or 80 in mg/dL). Reports and statistics keep the day limits.
 # ALERT_LOW_NIGHT=0
+# Quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts). One or more ranges HH:MM-HH:MM separated by ";" (up to
+# four; a range may span midnight). For example a meeting and the night: QUIET_HOURS=12:00-13:00;23:00-06:30
+# QUIET_HOURS=
 # ALERT_HIGH_NIGHT=0
 # NIGHT_END=6
 

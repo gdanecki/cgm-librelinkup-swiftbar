@@ -58,6 +58,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
 | `ALERT_LOW_NIGHT` / `ALERT_HIGH_NIGHT` | `0` / `0` | other low and high limits for the alerts and for the colour of the value during the night (`NIGHT_START`-`NIGHT_END`), in your unit; `0` = the same as by day. Reports and statistics keep the day limits. A night low limit must be below `GLUCOSE_HIGH`, a night high limit above `GLUCOSE_LOW` |
+| `QUIET_HOURS` | empty | quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts); ranges `HH:MM-HH:MM` separated by `;`, up to four, a range may span midnight (`23:00-06:30`); while they last the menu says until when |
 | `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
 | `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; see [Saved reports](reports.md#saved-reports) |
 | `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Saved reports](reports.md#saved-reports) |
@@ -172,6 +173,9 @@ the marker file `cache/logged` is missing, nothing is filled, to avoid duplicate
 Config keys (see the table above): `GLUCOSE_LOW` (below = red and low alert), `GLUCOSE_HIGH` (above = orange and high
 alert), `ALERT_LOW_ON`, `ALERT_HIGH_ON` (off by default), `ALERT_NODATA_MIN` (0 disables), `ALERT_HYST` (re-arm
 only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN` (repeat while the condition lasts).
+
+Quiet hours (`QUIET_HOURS`, for example `12:00-13:00;23:00-06:30`) work like a snooze that comes by itself every day: all alerts are held back, except a reading
+below 54 mg/dL; the menu shows *Quiet hours until HH:MM* while one is on. A wrong value is reported in the configuration warnings and ignored.
 
 For the night (`NIGHT_START`-`NIGHT_END`) the low and high limits of the alerts, the predictive and rapid-change alerts and the colour of the value can differ: `ALERT_LOW_NIGHT` and `ALERT_HIGH_NIGHT` (`0` = the day limit). Reports and statistics keep the day limits.
 
