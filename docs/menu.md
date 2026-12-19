@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.19.0)
+  About / documentation (v1.19.1)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -150,7 +150,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Best and hardest day**: a 24-hour chart of the day with the most and the day with the least time in range (days with readings in at least 12
   hours): a smooth curve whose colour follows the glucose (green in range, amber above, red below, melting into each other around the limits) over a
-  softly tinted area, with your notes (numbered under the chart) and new sensors marked.
+  softly tinted area and a soft halo around the line that fades out from it, with your notes (numbered under the chart) and new sensors marked.
 - **Low episodes** (the last 25): start, minutes, lowest value, the change in the 30 minutes before (a fall is a minus) and your notes from the three hours
   before, with how many started at night (`NIGHT_START` to `NIGHT_END`) and how many by day.
 - **Sensors started in this period**, when the plugin has noticed them (see below); handy to explain a gap or a noisy first day. When two or more sensors

@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.19.0</xbar.version>
+# <xbar.version>v1.19.1</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.19.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.19.1"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -1389,7 +1389,7 @@ END {
   # the edges are drawn a few pixels beyond the grid and everything is clipped to it, so the blur does not fade the outer edges. The numbers of
   # every hour are in tooltips of transparent cells drawn on top.
   hpad = 12
-  printf "HM|<defs><clipPath id=\"hmclip\"><rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"/></clipPath><filter id=\"hmsoft\" filterUnits=\"userSpaceOnUse\" x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"><feGaussianBlur stdDeviation=\"%.1f %.1f\"/></filter></defs>\n", hl, htop, 24 * hcw, nrow * hch, hl - hpad - 6, htop - hpad - 6, 24 * hcw + 2 * hpad + 12, nrow * hch + 2 * hpad + 12, hcw * 0.22, hch * 0.25
+  printf "HM|<defs><clipPath id=\"hmclip\"><rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"/></clipPath><filter id=\"hmsoft\" filterUnits=\"userSpaceOnUse\" x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\"><feGaussianBlur stdDeviation=\"%.1f %.1f\"/></filter></defs>\n", hl, htop, 24 * hcw, nrow * hch, hl - hpad - 6, htop - hpad - 6, 24 * hcw + 2 * hpad + 12, nrow * hch + 2 * hpad + 12, hcw * 0.11, hch * 0.125
   printf "HM|<g clip-path=\"url(#hmclip)\"><g filter=\"url(#hmsoft)\">\n"
   for (r = 1; r <= nrow; r++) {
     if (days <= 31) rk = dord[r]; else rk = (r % 7)                    # Monday .. Sunday = weekday 1 .. 6, 0
@@ -1532,10 +1532,14 @@ DAY_AWK='
 function fv(v) { return mmol ? sprintf("%.1f", v / 18.0182) : sprintf("%d", v + 0.5) }
 function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (300 - v) / 260 }
 function xm(m) { return left + pw * m / 1440 }
-function flush(   i) {                       # one run of readings (no gap of more than 30 minutes): the area under it and the curve, both coloured by the glucose
+function flush(   i, w) {                    # one run of readings (no gap of more than 30 minutes): a soft halo, the area under it and the curve, all coloured by the glucose
   if (np > 1) {
+    seg++
+    printf "DC|<defs><path id=\"%sp%d\" d=\"%s\"/></defs>\n", gid, seg, smoothpath(np, "M")
     printf "DC|<path d=\"%s L%.1f,%.1f L%.1f,%.1f Z\" fill=\"url(#%s)\" fill-opacity=\"0.2\"/>\n", smoothpath(np, "M"), Mx[np], yy(40), Mx[1], yy(40), gid
-    printf "DC|<path d=\"%s\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", smoothpath(np, "M"), gid
+    for (w = 15; w >= 3; w -= 2)                   # seven translucent strokes, wide to narrow: where they pile up the colour is denser, so it fades out from the curve
+      printf "DC|<use href=\"#%sp%d\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"%d\" stroke-opacity=\"0.09\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", gid, seg, gid, w
+    printf "DC|<use href=\"#%sp%d\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", gid, seg, gid
   } else if (np == 1) printf "DC|<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.2\" fill=\"url(#%s)\"/>\n", Mx[1], My[1], gid
   np = 0 }
 # gradstop(v, colour): a stop of the colour gradient at the glucose value v (the gradient runs from 300 mg/dL at the top to 40 at the bottom)

@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-12-19
+
 ### Fixed
 - **CI: the ShellCheck job failed on the runner** (since 1.18.0) because the runner's older ShellCheck makes style notes about "variables modified in a subshell" that the
   version used here does not. CI now installs a fixed ShellCheck release (0.12.0, checked against its checksum), and those two notes are switched off in
@@ -17,7 +19,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - **The best and the hardest day have a gradient too**: the curve is smooth and its colour follows the glucose (green in range, amber above, red below, blending
   around the limits, with the limits you set), over a softly tinted area; the red dots below the range are gone because the line itself turns red.
-- **The heat map has gradient transitions**: the cells are drawn without gaps and blurred a little, so every hour melts into its neighbours; the tooltips
+- **The curves of the best and the hardest day have a soft halo** (seven translucent strokes around the line, wide to narrow, in the colour of the glucose), so the
+  colour fades out from the line like the shading of the daily profile; the curve is defined once and the halo refers to it.
+- **The heat map has gradient transitions**: the cells are drawn without gaps and blurred a little (half as much as in the first version), so every hour melts into its neighbours; the tooltips
   (value and number of readings) stay on transparent cells on top.
 - The means of the report are computed with more digits before they are rounded, so a mean that is almost exactly x.5 is no longer rounded twice (the independent
   check found one such case, depending on the time of day it ran).
@@ -366,7 +370,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.17.0...v1.17.1
