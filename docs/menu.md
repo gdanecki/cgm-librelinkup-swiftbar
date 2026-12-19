@@ -4,19 +4,19 @@
 
 ![The menu bar item and its dropdown](images/menu.png)
 
-Contents: [Sensor](#sensor) · [Forecast](#forecast) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Notes](#notes) · [Several people](#several-people-on-one-account) · [Menu bar as an image](#menu-bar-as-an-image)
+Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Notes](#notes) · [Several people](#several-people-on-one-account) · [Menu bar as an image](#menu-bar-as-an-image)
 
 ```
 148 →                                           <- menu bar
 ─────────────────────────────────────
-Last 24 h  ▂▅▂···········▃                      <- submenu, hourly averages
+Last 24 h  ▂▅▂·····▃                           <- submenu, averages of two hours each
   Readings: 1390
   Min / max: 62 / 241 mg/dL
   Average: 128 mg/dL
   In range (70–180 mg/dL): 74%
   Below: 6%   Above: 20%
   Variability: SD 36 mg/dL, CV 28%
-  Below 70: 3x, 95 min in total, lowest 58 mg/dL
+  Below 70: 3x, 95 min, lowest 58 mg/dL
 GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
   14 days: 6.9% (mean 148 mg/dL, data 92%)
   30 days: 7.0% (mean 151 mg/dL, data 88%)
@@ -29,15 +29,16 @@ GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
 Notes                                           <- only while logging is on
   Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
   Add an earlier note…                          <- asks how many minutes ago, then the text (a meal written down afterwards)
-  Meal                                          <- one click saves "Meal"; also Insulin, Exercise (NOTE_PRESETS)
+  🍎 Meal                                       <- one click saves "Meal"; also 💉 Insulin, 💪 Exercise (NOTE_PRESETS)
+  Recent                                        <- a submenu: your last notes, one click each (NOTE_RECENT), and Clear recent notes; only once there is a note
   Undo last note: pizza                         <- removes the note added last; only while there is one
 Alerts
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
 Reports                                         <- only while logging is on
   Last 7 days                                   <- HTML report from the log, opens in the browser
   Last 14 days
-  Last 30 days
-  This month                                    <- also: Last month, Custom range… (a dialog asks for the dates), Open saved reports
+  More…                                         <- a submenu of the submenu: One page for your visit (PDF), Save as PDF, This month, Last month,
+                                                   Custom range… (a dialog asks for the dates), Open saved reports
 Info                                            <- submenu with the facts about the reading
   Measured: 15-12-2026 13:07:05 (just now)
   Change: +4 mg/dL in 1 min                     <- vs the previous reading (1-30 min apart)
@@ -48,7 +49,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.25.0)
+  About / documentation (v1.26.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -68,18 +69,11 @@ time is cached in `cache/sensor`, so the line is also shown while offline.
 With logging on (and `STATS_ENABLED`), the line is also a small submenu with the numbers of this sensor since its activation: the date it started and
 the number of readings, the average and the variability (CV), and the time in range, below and above (day limits). It appears once there are 30 readings.
 
-## Forecast
-
-When the last ten minutes of readings give a clear straight-line trend (at least four readings over four minutes or more, a change of at least 0.5 mg/dL per
-minute), the dropdown shows `In 30 min: about 160 mg/dL (an estimate from the last 10 minutes)`, in orange or red when that value is above or below your limits.
-It is only an extrapolation of the sensor's own trend, kept between 40 and 400 mg/dL, and it is not shown for a flat or noisy curve, or for old readings.
-`FORECAST_MIN` sets the horizon (0 = off).
-
 ## Last 24 h
 
 This submenu is computed from the CSV log (today's and yesterday's file), so it needs logging (`LOG_ENABLED=1`) and
-shows up once there are at least 2 readings. The chart has one character per clock hour (average of that hour), on a
-fixed scale of 40-300 mg/dL from `▁` to `█`; `·` means no data in that hour. The percentages are the share of readings
+shows up once there are at least 2 readings. The chart has one character per two clock hours (their average; the line stays narrow), on a
+fixed scale of 40-300 mg/dL from `▁` to `█`; `·` means no data in those two hours. The percentages are the share of readings
 below, within and above `GLUCOSE_LOW`..`GLUCOSE_HIGH`. Because gap filling (`LOG_BACKFILL_MIN`) adds 15-minute points,
 statistics weigh every logged reading equally rather than every minute.
 
@@ -142,8 +136,12 @@ only for readings that have an epoch (everything logged since version 1.6.0). A 
 One-click presets (`NOTE_PRESETS`, default *Meal;Insulin;Exercise* in your language) sit in the same *Notes* menu under the dialog entry and save their own text
 without asking; give your own list separated by `;` (at most 6 entries of up to 30 characters; entries containing quotes, `|`, `=`, `\`,
 `<`, `>`, `$` or a backtick are ignored because they go into a quoted menu parameter), or set it empty to hide them.
-Below the presets the menu offers your last distinct notes as *Again: …* (`NOTE_RECENT`, default 3, 0 = none), so a note you write often is one click away
-after the first time; the ones that are already presets, and the ones that are not safe in a menu parameter, are left out.
+In front of a note the menu puts a symbol for what it is about: 🍎 for a meal (the words of `MEAL_WORDS`), 💪 for activity (`ACTIVITY_WORDS`) and 💉 for insulin
+(`INSULIN_WORDS`), any of them together (`🍎💉 breakfast and insulin`). They are only on the menu entry; the text that is saved is unchanged.
+Below the presets there is a *Recent* submenu with your last distinct notes (`NOTE_RECENT`, default 3, 0 = none), so a note you write often is two clicks away
+after the first time; the ones that are already presets, and the ones that are not safe in a menu parameter, are left out. With no recent note there is no submenu.
+The last entry of *Recent*, *Clear recent notes* (`--note --clear-recent`), empties the list: only notes added after that appear in it again, and the submenu
+is gone until one is. It deletes nothing: the notes stay in `notes.csv` and in the reports (the plugin just remembers how long the file was, in `cache/recent.cleared`).
 
 ## Several people on one account
 
@@ -172,7 +170,7 @@ back with `MENUBAR_STYLE=text`.
   menu bar's monospaced-digit font. Text goes to `osascript` only as an argument.
 - Normal and stale/offline states are **template images** (macOS tints them for light and dark menu bars; stale/offline
   is drawn lighter). Low and high readings are **coloured** red and orange (coloured images do not adapt to the menu bar).
-- Images are cached in `cache/img/` (one tiny file per value/arrow/colour/age), so drawing (~0.1 s) happens only for a
-  new combination. The folder can be deleted at any time.
-- In image mode the first dropdown line repeats the reading as text (`64 mg/dL ↘`), for readability and screen readers.
+- The picture is kept in one file with a fixed name, `cache/menubar.b64` (its key and the base64 PNG), so drawing (~0.1 s) happens only when the
+  value, arrow, colour or age changes; the file is then rewritten, none is added. It can be deleted at any time.
+- In image mode the dropdown does not repeat the reading as text: it starts straight with the other lines.
 - If drawing fails, the plugin falls back to the normal text title.

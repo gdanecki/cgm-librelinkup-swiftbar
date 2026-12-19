@@ -70,7 +70,6 @@ $1 == "date" { next }
   if (thend > 0 && (ep ? ep >= thend : key >= thrend)) next                      # after the period (a range of dates, a month)
   if (ep ? ep < thre : key < thr) {                                 # the previous period of the same length
     if (ep ? ep < thre2 : key < thr2) next
-    if (pend > 0 && (ep ? ep >= pend : key >= pendkey)) next                  # the previous period may end before this one starts (two periods compared)
     v = $3 + 0; if (v <= 0) next
     split($1, D, "-"); split($2, T, ":")
     day = dn(D[1] + 0, D[2] + 0, D[3] + 0); tm = day * 1440 + T[1] * 60 + T[2]; h = day * 24 + T[1]

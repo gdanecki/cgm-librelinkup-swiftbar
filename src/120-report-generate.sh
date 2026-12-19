@@ -7,21 +7,9 @@ generate_report() {
     report_period "$1" || { echo "$T_REP_ASK_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_REP_ASK_BAD" >/dev/null 2>&1; exit 1; }
   fi
   local days t0 t1 f out k a b c d e f2 g mm meal_rise_mg=0 meal_n="" custom=0
-  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B P_QE=0 q_s q_e q_tag cmpmode=0
+  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B
   local -a files=()
-  if [ -n "${CGM_COMPARE_PREV:-}" ]; then
-    # two periods side by side: the second argument is the current one, CGM_COMPARE_PREV the one it is compared with (the older of the two is "previous")
-    report_period "$CGM_COMPARE_PREV" && [ -n "$P_A" ] || { echo "$T_COMPARE_BAD" >&2; exit 1; }
-    q_s=$P_S; q_e=$P_E; q_tag=$P_TAG
-    report_period "$1" && [ -n "$P_A" ] || { echo "$T_COMPARE_BAD" >&2; exit 1; }
-    if (( q_s > P_S )); then   # the older one first: the period that was given first is the current one after all
-      local c_s=$P_S c_e=$P_E c_t=$P_TAG
-      report_period "$CGM_COMPARE_PREV" || { echo "$T_COMPARE_BAD" >&2; exit 1; }
-      q_s=$c_s; q_e=$c_e; q_tag=$c_t
-    fi
-    (( q_e <= P_S )) || { echo "$T_COMPARE_OVERLAP" >&2; exit 1; }
-    P_PS=$q_s; P_QE=$q_e; P_PHRS=$(( (q_e - q_s) / 3600 )); (( P_PHRS >= 1 )) || P_PHRS=1; cmpmode=1
-  elif ! report_period "$1"; then
+  if ! report_period "$1"; then
     [ -n "$1" ] && echo "unknown period '$1' (use DAYS, YYYY-MM-DD..YYYY-MM-DD, YYYY-MM, month or last-month): using 14 days" >&2
     report_period 14
   fi
@@ -59,7 +47,7 @@ generate_report() {
   while IFS= read -r se; do [ -n "$se" ] && sensor_labels="$sensor_labels$(date -r "$se" +%Y-%m-%d 2>/dev/null)"$'\n'; done <<<"$sensors"
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" CGM_SENSOR_LABELS="$sensor_labels" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v pend="$P_QE" -v pendkey="$(date -r "$P_QE" "+%Y-%m-%d %H:%M" 2>/dev/null)" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -74,7 +62,6 @@ generate_report() {
   clean_report_tmp
   local dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" lo hi vlo vhi u=$UNIT_TXT
   [ -n "${CGM_REPORT_BRIEF:-}" ] && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/visit-${P_TAG}.html"
-  (( cmpmode )) && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/compare-${q_tag}_vs_${P_TAG}.html"
   ensure_dir "${dest%/*}" || exit 1
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
@@ -165,7 +152,7 @@ generate_report() {
         sgn() { local d=$1; if (( d > 0 )); then printf '+%d' "$d"; else printf '%d' "$d"; fi; }   # 0 and negatives as they are
         local cmp_h cmp_p cmp_c pa pb
         if (( custom )); then
-          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( (cmpmode ? P_QE : P_S) - 86400 )) +%Y-%m-%d)
+          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( P_S - 86400 )) +%Y-%m-%d)
           cmp_h=$T_REP_CMP_R; cmp_p=$(tr_ "$T_REP_CMP_PREV_R" "a=$pa" "b=$pb"); cmp_c=$(tr_ "$T_REP_CMP_CUR_R" "a=$P_A" "b=$P_B")
         else cmp_h=$(tr_ "$T_REP_CMP" "n=$days"); cmp_p=$(tr_ "$T_REP_CMP_PREV" "n=$days"); cmp_c=$(tr_ "$T_REP_CMP_CUR" "n=$days"); fi
         echo "<h2>$(html_esc "$cmp_h")</h2>"
@@ -216,7 +203,7 @@ generate_report() {
       grep -q '^N|[34]|' <<<"$out" && part_table "$T_REP_WEEK" 3 4
       echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
       local pmarks; pmarks=$(profile_marks "$nrows")
-      echo "<svg viewBox=\"0 0 720 $([ -n "$pmarks" ] && echo 348 || echo 300)\" xmlns=\"http://www.w3.org/2000/svg\">"
+      echo "<svg viewBox=\"0 0 720 $([ -n "$pmarks" ] && echo 336 || echo 300)\" xmlns=\"http://www.w3.org/2000/svg\">"
       grep '^G|' <<<"$out" | sed 's/^G|//'
       echo "<text x=\"6\" y=\"290\" font-size=\"11\" fill=\"#666\">$u</text>"
       [ -n "$pmarks" ] && echo "$pmarks"
@@ -391,21 +378,6 @@ brief_page() {
     /^<\/style>/ { print "@media print{@page{size:A4;margin:10mm}body{font-size:11px}svg{max-height:210px}h2{margin:12px 0 4px}}" }
     on { print }' "$f" > "$f.brief" 2>/dev/null && mv "$f.brief" "$f" 2>/dev/null
   return 0
-}
-
-# `script --compare PERIOD PERIOD` (Reports -> Compare two periods...): a report of the later period with the earlier one as its "previous period", so any two
-# periods (months, ranges of dates) can be compared, not only a period and the one of the same length before it. `--compare ask` asks in a dialog for both,
-# separated by a space (default: last month and this month).
-compare_cmd() {
-  local a=${1:-} b=${2:-} ans
-  if [ "$a" = ask ]; then
-    ans=$(note_dialog "$T_COMPARE_PROMPT" "$T_COMPARE_TITLE" "last-month month") || exit 0
-    read -r a b _ <<<"$ans"
-  fi
-  if [ -z "$a" ] || [ -z "$b" ]; then
-    echo "$T_COMPARE_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_COMPARE_BAD" >/dev/null 2>&1; exit 1
-  fi
-  CGM_COMPARE_PREV=$a generate_report "$b"
 }
 
 # `script --pdf [PERIOD]` (Reports -> Save as PDF): makes the report (without opening it) and turns it into a PDF with a Chromium-based

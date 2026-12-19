@@ -54,11 +54,10 @@ note_in_list() {
   shopt -u nocasematch
   return $r
 }
-# profile_marks NOTES: SVG ticks for the notes of the period under the daily profile, by time of day: one row for meals (MEAL_WORDS), one for activity
-# (ACTIVITY_WORDS) and one for doses (DOSE_WORDS); the legend names the rows that have a tick. Prints nothing when no note belongs to a row. The notes
-# are only shown, never evaluated.
+# profile_marks NOTES: SVG ticks for the notes of the period under the daily profile, by time of day: one row for meals (MEAL_WORDS) and one for activity
+# (ACTIVITY_WORDS); the legend names the rows that have a tick. Prints nothing when no note belongs to a row. The notes are only shown, never evaluated.
 profile_marks() {
-  local nd nt nx hh mm x10 xs t row_meal="" row_act="" row_dose="" leg="" lx=46 aw=${ACTIVITY_WORDS-$T_ACTIVITY_WORDS} dw=${DOSE_WORDS-$T_DOSE_WORDS}
+  local nd nt nx hh mm x10 xs t row_meal="" row_act="" leg="" lx=46 aw=${ACTIVITY_WORDS-$T_ACTIVITY_WORDS}
   [ -n "$1" ] || return 0
   while IFS=, read -r _ nd nt nx; do
     [[ $nt =~ ^([0-9]{2}):([0-9]{2})$ ]] || continue
@@ -68,13 +67,11 @@ profile_marks() {
     t=$(html_esc "$nd $nt $nx")
     if is_meal_note "$nx"; then row_meal="$row_meal<line x1=\"$xs\" y1=\"298\" x2=\"$xs\" y2=\"304\" stroke=\"#d35400\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
     if note_in_list "$nx" "$aw"; then row_act="$row_act<line x1=\"$xs\" y1=\"306\" x2=\"$xs\" y2=\"312\" stroke=\"#0b6fa4\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
-    if note_in_list "$nx" "$dw"; then row_dose="$row_dose<line x1=\"$xs\" y1=\"314\" x2=\"$xs\" y2=\"320\" stroke=\"#8e44ad\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
   done <<<"$1"
-  [ -n "$row_meal$row_act$row_dose" ] || return 0
-  printf '%s%s%s' "$row_meal" "$row_act" "$row_dose"
-  if [ -n "$row_meal" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#d35400\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_MEAL")</text>"$'\n'; lx=$(( lx + 120 )); fi
-  if [ -n "$row_act" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#0b6fa4\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_ACTIVITY")</text>"$'\n'; lx=$(( lx + 120 )); fi
-  if [ -n "$row_dose" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#8e44ad\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_DOSE")</text>"$'\n'; fi
+  [ -n "$row_meal$row_act" ] || return 0
+  printf '%s%s' "$row_meal" "$row_act"
+  if [ -n "$row_meal" ]; then leg="$leg<line x1=\"$lx\" y1=\"324\" x2=\"$((lx + 14))\" y2=\"324\" stroke=\"#d35400\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"328\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_MEAL")</text>"$'\n'; lx=$(( lx + 120 )); fi
+  if [ -n "$row_act" ]; then leg="$leg<line x1=\"$lx\" y1=\"324\" x2=\"$((lx + 14))\" y2=\"324\" stroke=\"#0b6fa4\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"328\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_ACTIVITY")</text>"$'\n'; fi
   printf '%s' "$leg"
   return 0
 }

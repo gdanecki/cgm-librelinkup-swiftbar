@@ -71,12 +71,12 @@ REPORT_AUTO=0
 # Other quiet hours for Saturdays and Sundays (unset = the same as QUIET_HOURS). The day of the current time decides, so Friday 23:30 follows QUIET_HOURS
 # and Saturday 02:00 follows this one.
 # QUIET_HOURS_WEEKEND=
-# The dropdown shows where the trend leads in this many minutes (default 30, 0 = off, at most 60). An estimate, only shown when the trend is clear.
-FORECAST_MIN=30
-# The words that mark a note as activity or a dose in the ticks under the report's daily profile, separated by ';' (unset = the translation's defaults,
+# The words that mark a note as activity (a flexed arm in the Notes menu, a tick under the report's daily profile), separated by ';' (unset = the translation's defaults,
 # empty = none). Meals come from MEAL_WORDS.
 # ACTIVITY_WORDS=Exercise;Walk;Run;Gym;Bike;Sport;Training
-# DOSE_WORDS=Insulin;Dose;Bolus
+# The words that put a syringe in front of a note in the Notes menu (unset = the translation's defaults, empty = none). The apple comes from MEAL_WORDS, the
+# flexed arm from ACTIVITY_WORDS.
+# INSULIN_WORDS=Insulin;Dose;Bolus
 # ALERT_HIGH_NIGHT=0
 # NIGHT_END=6
 
@@ -86,7 +86,7 @@ FORECAST_MIN=30
 
 # One-click notes in Tools, separated by ';' (up to 6, 30 characters each). Unset = Meal;Insulin;Exercise (translated), empty = none
 # NOTE_PRESETS=Meal;Insulin;Exercise
-# The last distinct notes you wrote, shown as one-click "Again: ..." notes under the presets (default 3, 0 = none, at most 5).
+# The last distinct notes you wrote, shown as one-click notes in the Notes -> Recent submenu (default 3, 0 = none, at most 5).
 NOTE_RECENT=3
 # The browser that makes the PDF in Reports -> Save as PDF: the full path of a Chromium-based browser. Empty = Chrome, Edge, Brave or Chromium from /Applications.
 # PDF_BROWSER=

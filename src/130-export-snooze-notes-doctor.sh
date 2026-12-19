@@ -65,6 +65,11 @@ note_cmd() {
   while [ $# -gt 0 ]; do
     case $1 in
       --undo) undo=1; shift ;;
+      --clear-recent)     # the recent notes of the menu start afresh: remember how many lines the notes file has now; nothing is deleted
+        ensure_dir "$CACHE_DIR" || exit 1
+        if [ -s "$f" ]; then ep=$(wc -l < "$f"); else ep=0; fi
+        echo "${ep//[[:space:]]/}" > "$CACHE_DIR/recent.cleared" 2>/dev/null || exit 1
+        exit 0 ;;
       --ago)
         if [ "${2:-}" = ask ]; then
           ago=$(note_dialog "$T_NOTE_AGO_PROMPT" "$T_NOTE_TITLE" 30) || exit 0
@@ -246,7 +251,14 @@ doctor_cmd() {
   if (( tmpn > 0 )); then dr_info "$tmpn temporary report file(s) left over (removed after an hour, at the next report)"; fi
 
   dr_head "SwiftBar"
-  if pgrep -x SwiftBar >/dev/null 2>&1; then dr_ok "SwiftBar is running"; else dr_warn "SwiftBar is not running"; fi
+  # pgrep says 0 = found, 1 = nothing found, anything else = it could not look at the processes (a restricted environment, e.g. a sandboxed terminal);
+  # only "nothing found" is a warning, and then a second look with ps and lsappinfo before saying so.
+  pgrep -x SwiftBar >/dev/null 2>&1; local pg=$?
+  # shellcheck disable=SC2009
+  if (( pg == 0 )); then dr_ok "SwiftBar is running"
+  elif ps -axco comm 2>/dev/null | grep -qx SwiftBar || lsappinfo list 2>/dev/null | grep -q 'com.ameba.SwiftBar'; then dr_ok "SwiftBar is running"
+  elif (( pg == 1 )); then dr_warn "SwiftBar is not running"
+  else dr_info "could not tell whether SwiftBar is running (pgrep failed with status $pg: no access to the list of processes from here)"; fi
   d=$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null)
   if [ -n "$d" ] && [ -d "$d" ]; then
     dr_info "plugin folder: $d"

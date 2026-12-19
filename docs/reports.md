@@ -8,7 +8,7 @@ Contents: [Reports](#reports) · [Saved reports](#saved-reports) · [Light and d
 
 [![A complete 7 day report](images/report.png)](images/report.png)
 
-*Reports → Last 7 / 14 / 30 days* builds a self-contained HTML page from the CSV log and opens it in the default
+*Reports → Last 7 / 14 days* builds a self-contained HTML page from the CSV log and opens it in the default
 browser (`~/.cgm-librelinkup-swiftbar/report/report-7d.html`, mode `600`, overwritten each time). Nothing is sent
 anywhere; it is computed locally in a fraction of a second. A complete sample made from synthetic data is in
 [examples/report-7d.pdf](examples/report-7d.pdf) (and the page itself: [examples/report-7d.html](examples/report-7d.html)). It contains:
@@ -36,7 +36,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   fades smoothly from the middle outwards (the darker, the more of the readings; the whole shaded area holds 90% of them, 5-95%), on your target
   range: an AGP-style chart that shows *when* highs and lows tend to happen. The line and the shading are smooth curves through the hourly
   values; hover over an hour for its median, 25-75% and 5-95% and the number of readings. Hours with fewer than three readings are left out.
-- Under the daily profile, **ticks for your notes by time of day**, one row each for meals (`MEAL_WORDS`), activity (`ACTIVITY_WORDS`) and doses (`DOSE_WORDS`);
+- Under the daily profile, **ticks for your notes by time of day**, one row each for meals (`MEAL_WORDS`) and activity (`ACTIVITY_WORDS`);
   hover for the text. They only show where your own notes fall in the day; nothing is concluded from them.
 - **Comparison with the previous period** of the same length (e.g. the 14 days before the last 14): readings, coverage, mean,
   GMI, CV, time in range / below / above, number and total minutes of low episodes, each with the change. It appears when
@@ -68,28 +68,21 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   cluster at one time of day, the **hardest day of the week** (the weekday with the lowest time in range, from three of each, when it is at least 15 points worse than the best), **repeating patterns** (an hour of the day at which the average was above the high or below the low limit on most days; a word that starts the notes shortly before most low episodes; a word whose notes are followed by a clear rise), your own goal for the time in range, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
   medication doses, only points to your care team, and needs at least 30% data coverage. These are not medical advice.
 
-Besides the last 7, 14 or 30 days, a report can cover **this month** (so far), **last month**, any calendar month (`--report 2026-11`) or a range of dates,
-both included (`--report 2026-12-01..2026-12-15`, at most a year; *Reports → Custom range…* asks for it in a dialog). The comparison is then with the
+Besides the last 7 or 14 days, a report can cover **this month** (so far), **last month**, any calendar month (`--report 2026-11`) or a range of dates,
+both included (`--report 2026-12-01..2026-12-15`, at most a year; *Reports → More… → Custom range…* asks for it in a dialog). The comparison is then with the
 period before it: the month before a month, or as many days as the range had. The file is named after the period, e.g. `report-2026-11.html`.
 
 ### One page for your visit
 
-*Reports → One page for your visit (PDF)* (or `--visit [DAYS]`, 14 days by default) makes a short version of the report and turns it into a PDF like
+*Reports → More… → One page for your visit (PDF)* (or `--visit [DAYS]`, 14 days by default) makes a short version of the report and turns it into a PDF like
 *Save as PDF*: only the summary, the time in ranges with your goal, the consensus targets, the daily profile (the AGP-style chart) and the low episodes,
 tightened for one A4 page. It is saved as `visit-14d.html` / `.pdf` next to the full reports and does not replace them.
-
-### Comparing two periods
-
-*Reports → Compare two periods…* (or `--compare PERIOD PERIOD`, for example `--compare 2026-10 2026-11` or `--compare 2026-10-01..2026-10-14 2026-11-01..2026-11-14`)
-asks for two periods, each a month (`YYYY-MM`, `month`, `last-month`) or a range of dates, and makes the report of the later one with the earlier one as its *previous
-period*: the comparison table, the change in the analysis and every number then stand for these two, not for a period and the one of the same length before it. The periods
-must not share a day; the order does not matter. The file is `compare-<earlier>_vs_<later>.html` in `report/`.
 
 #### Saved reports
 
 With `REPORT_AUTO=1` the plugin saves a report of the week on Sunday evening (from 18:00; its notification gives the time in range, the change from the week before, the low episodes and the mean) and, in the first days of a month, a report
 of the month that has just ended, into `report/archive/` (`report-2026-W51.html`, `report-2026-11.html`), and shows a notification. It checks once an
-hour, builds the report in the background and never makes the same one twice; *Reports → Open saved reports* opens the folder. It is off by default.
+hour, builds the report in the background and never makes the same one twice; *Reports → More… → Open saved reports* opens the folder. It is off by default.
 
 ### Light and dark
 
@@ -103,7 +96,7 @@ use a page of ink. A sample is in [examples/report-7d-dark.html](examples/report
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
 name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in
 the report. The page has a print stylesheet, so *Print → Save as PDF* in the browser gives a tidy handout.
-*Reports → Save as PDF: last 14 / 30 days* (or `--pdf [DAYS]`) does it in one click: it makes the report and has a Chromium-based browser (Chrome, Edge, Brave or
+*Reports → More… → Save as PDF: last 14 days* (or `--pdf [DAYS]`) does it in one click: it makes the report and has a Chromium-based browser (Chrome, Edge, Brave or
 Chromium from `/Applications`, or the one in `PDF_BROWSER`) print it to a PDF without opening a window, then reveals the file next to the HTML one. Without such a
 browser the report is opened and a notification says to press Cmd+P; when the log has no readings for the period, a notification says so and no PDF is made. Every report ends with a footer about the plugin (name, version, codename and author, with the address of the project), taken from the header of the script.
 Like everything

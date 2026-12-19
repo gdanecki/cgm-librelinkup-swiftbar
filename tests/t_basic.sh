@@ -145,7 +145,7 @@ test_footer_tools() {
   assert_not_contains "$out" "Reports |" "and no Reports menu"
   mkdir -p "$BASE/log"; out=$(plug LOG_ENABLED=1)
   assert_contains "$out" "--Last 14 days | shell=$SB/plugin.sh param1=--report param2=14" "report entries (logging on)"
-  assert_contains "$out" "--Last 30 days | shell=$SB/plugin.sh param1=--report param2=30 terminal=false" "including 30 days"
+  assert_not_contains "$out" "--Last 30 days" "there is no 30 day entry (any number of days still works from a terminal)"
   assert_contains "$out" "Export CSV: all data" "export entries (logging on)"
   assert_contains "$out" "--Open log folder | shell=/usr/bin/open" "open the log folder"
 }
@@ -154,29 +154,6 @@ test_unknown_arguments_fall_through_to_the_menu() {
   assert_eq "$(first_line "$(plug -- --bogus)")" "120 →" "an unknown option is ignored: the normal menu"
   assert_eq "$(first_line "$(plug -- --report-not 7)")" "120 →" "so is something that only starts like a mode"
   assert_eq "$(first_line "$(plug -- 7)")" "120 →" "and a bare word"
-}
-
-test_forecast_line() {
-  local now=$(( $(date +%s) )) k out
-  mkdir -p "$C"
-  for (( k = 8; k >= 1; k-- )); do echo "$(( now - 5 - 60 * k )) $(( 150 - 3 * k ))" >> "$C/recent"; done
-  out=$(plug NOW_FIX=$now FK_VAL=150 ALERT_LOW_ON=1)
-  assert_contains "$out" "In 30 min: about 240 mg/dL (an estimate from the last 10 minutes) | color=orange" "a rise of 3 mg/dL per minute leads above the high limit in 30 minutes"
-  assert_contains "$(plug NOW_FIX=$now FK_VAL=150 GLUCOSE_UNIT=mmol)" "In 30 min: about 13.3 mmol/L" "in mmol/L"
-  assert_contains "$(plug NOW_FIX=$now FK_VAL=150 FORECAST_MIN=15)" "In 15 min: about 195 mg/dL" "another horizon"
-  assert_not_contains "$(plug NOW_FIX=$now FK_VAL=150 FORECAST_MIN=0)" "In 30 min" "0 switches it off"
-  assert_contains "$(plug NOW_FIX=$now FK_VAL=150 LANG_CODE=pl)" "Za 30 min: około 240 mg/dL" "Polish"
-  assert_contains "$(plug NOW_FIX=$now FK_VAL=150 FORECAST_MIN=90)" "invalid value of FORECAST_MIN" "a horizon over an hour is refused"
-  rm -f "$C/recent"
-  for (( k = 8; k >= 1; k-- )); do echo "$(( now - 5 - 60 * k )) 150" >> "$C/recent"; done
-  assert_not_contains "$(plug NOW_FIX=$now FK_VAL=150)" "In 30 min" "a flat curve has no forecast"
-  rm -f "$C/recent"
-  for (( k = 8; k >= 1; k-- )); do echo "$(( now - 5 - 60 * k )) $(( 150 - 3 * k ))" >> "$C/recent"; done
-  assert_not_contains "$(plug NOW_FIX=$now FK_VAL=150 FK_AGE_MIN=30)" "In 30 min" "an old reading has none"
-  rm -f "$C/recent"
-  for (( k = 8; k >= 1; k-- )); do echo "$(( now - 5 - 60 * k )) $(( 150 - 3 * k ))" >> "$C/recent"; done
-  out=$(plug NOW_FIX=$now FK_VAL=150 | grep -c "In 30 min")
-  assert_eq "$out" "1" "one line"
 }
 
 run_tests

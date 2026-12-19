@@ -6,7 +6,6 @@ dispatch_mode() {
   case ${1:-} in
     --report) generate_report "${2:-14}" ;;
     --export) generate_export "${2:-30}" ;;
-    --compare) compare_cmd "${2:-}" "${3:-}" ;;
     --pdf)    pdf_cmd "${2:-14}" ;;
     --visit)  CGM_REPORT_BRIEF=1 pdf_cmd "${2:-14}" ;;
     --snooze) snooze_cmd "${2:-}" ;;
@@ -180,9 +179,10 @@ compute_stats() {
       if (n < 2) exit
       if (inep) epmin += eplast - epstart + 1
       mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
-      for (h = first; h <= last; h++) {
-        if (bc[h] > 0) hrs++
-        if (bc[h] > 0) { l = int((bs[h] / bc[h] - 40) / 260 * 8); if (l < 0) l = 0; if (l > 7) l = 7; sp = sp c[l] }
+      for (h = first; h <= last; h++) if (bc[h] > 0) hrs++
+      for (h = first; h <= last; h += 2) {                               # the chart: one character per two clock hours (half as wide as one per hour)
+        cc = bc[h] + bc[h + 1]
+        if (cc > 0) { l = int(((bs[h] + bs[h + 1]) / cc - 40) / 260 * 8); if (l < 0) l = 0; if (l > 7) l = 7; sp = sp c[l] }
         else sp = sp "·"
       }
       pb = int(b * 100 / n + 0.5); pa = int(a * 100 / n + 0.5); pr = 100 - pb - pa; if (pr < 0) pr = 0

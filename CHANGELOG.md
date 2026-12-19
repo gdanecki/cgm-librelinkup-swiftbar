@@ -7,6 +7,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-19
+
+### Changed
+- **In image mode the dropdown no longer starts with the reading as text** (`120 mg/dL →`): the picture in the menu bar already shows it.
+- **The "Last 24 h" line is half as wide**: the chart in its title has one character per two hours instead of one per hour (it was the widest line of the whole menu, 386 px against about 250 px for the rest).
+- **The "Last 24 h" submenu is narrower**: the low-episodes line ("Below 70: 1x, 21 min, lowest 60 mg/dL") and the goal line ("Goal 70%: ▰▰▰▰▰▰▰▰▰▰ reached") are shorter; the percentage of the goal is in the "In range" line above.
+- **The menu bar picture lives in one file with a fixed name** (`cache/menubar.b64`, rewritten when the value, arrow, colour or age changes) instead of a new file in `cache/img/` for every value; the old folder is removed.
+- **The Reports menu is shorter**: *Last 7 days* and *Last 14 days* stay on top, everything else (the one page for your visit, Save as PDF, this and last month, a custom range, the saved reports) is in a submenu *More…*, one level deeper.
+- **Symbols in front of notes in the Notes menu**: 🍎 for a meal, 💪 for activity and 💉 for insulin (`INSULIN_WORDS`, new; `MEAL_WORDS`, `ACTIVITY_WORDS`), on the presets and the recent notes; the saved text is unchanged. The recent notes (*Again: …*) are now in a *Recent* submenu of *Notes*, which appears only when there is a note to offer and ends with *Clear recent notes* (the notes themselves stay in the file and in the reports).
+
+### Fixed
+- *Diagnostics* no longer claims "SwiftBar is not running" when `pgrep` merely could not look at the processes (a restricted environment): only "nothing found" is a warning, `ps` and `lsappinfo` get a second look first, and otherwise it says it could not tell.
+- Every entry of the Notes menu that adds, undoes or clears a note now refreshes the menu at once, so a new note shows in *Recent* without waiting for the next minute.
+- The header line of `notes.csv` could show up as a recent note called "note" while the file was short.
+
+### Removed
+- **The 30 minute forecast** in the dropdown (`FORECAST_MIN`), **comparing two periods** (`--compare`, *Reports → Compare two periods…*) and the **dose ticks** under the report's daily profile (`DOSE_WORDS`): the least used of the recent additions. A setting that is still in a config file is reported as an unknown one.
+- **The "Last 30 days" report** (and *Save as PDF: last 30 days*) are gone from the Reports menu; the 7 and 14 day reports, a month and a custom range remain, and `--report 30` (any 1-365 days) still works from a terminal.
+
 ## [1.25.0] - 2026-12-19
 
 ### Changed
@@ -429,7 +448,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.25.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.26.0...HEAD
+[1.26.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.22.0...v1.23.0

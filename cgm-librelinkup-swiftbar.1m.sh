@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.25.0</xbar.version>
+# <xbar.version>v1.26.0</xbar.version>
 # <xbar.codename>Jonathan Archer</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.25.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.26.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -58,7 +58,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS DOSE_WORDS FORECAST_MIN "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -160,8 +160,6 @@ apply_settings() {
   flag ALERT_HIGH_ON 0
   num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
   num ALERT_REPEAT_MIN 15
-  num FORECAST_MIN 30          # the dropdown shows where the trend leads in this many minutes (0 = off, at most 60)
-  if (( FORECAST_MIN > 60 )); then cfg_warn invalid FORECAST_MIN "$FORECAST_MIN" 30; FORECAST_MIN=30; fi
   num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
   LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
   case ${REPORT_THEME:-auto} in                        # the look of the reports: follow the system (auto), or always light or dark
@@ -418,7 +416,7 @@ T_SPAN_HM="{h} h {m} min"
 T_SPAN_M="{m} min"
 T_STATS_TITLE_PART="Last 24 h ({h} h of data)"
 T_STATS_VAR="Variability: SD {s} {u}, CV {c}%"
-T_STATS_LOWS="Below {lo}: {n}x, {m} min in total, lowest {v} {u}"
+T_STATS_LOWS="Below {lo}: {n}x, {m} min, lowest {v} {u}"
 T_REP_TITLE="Glucose report"
 T_REP_PERIOD="Last {n} days"
 T_REP_GENERATED="generated {t} from the local log files; nothing is sent anywhere"
@@ -622,6 +620,7 @@ T_REP_QUALITY="Data quality"
 T_REP_GAPS="{c} gaps of more than 30 minutes in the readings, {t} in all ({p}% of the period). The longest:"
 T_REP_GAPS_NONE="No gaps of more than 30 minutes in the readings."
 T_REP_COL_LEN="Length"
+T_TOOL_MORE="More…"
 T_TOOL_REPORT_MONTH="This month"
 T_TOOL_REPORT_LAST="Last month"
 T_TOOL_REPORT_RANGE="Custom range…"
@@ -651,8 +650,8 @@ T_SETUP_PASSWORD="There is no password for {e} in the Keychain yet. Open Termina
 
 # time-in-range goal, patterns, PDF, recent notes
 T_STATS_GOAL="Goal {g}%: {bar} {st}"
-T_STATS_GOAL_MET="reached ({r}%)"
-T_STATS_GOAL_TODO="{d} points to go ({r}%)"
+T_STATS_GOAL_MET="reached"
+T_STATS_GOAL_TODO="{d} points to go"
 T_AN_GOAL_MET="Your own goal for the time in range is {g}%: you are at {tir}%, so it is reached."
 T_AN_GOAL_MISS="Your own goal for the time in range is {g}%: you are at {tir}%, {d} points short."
 T_AN_PAT_HIGH="Around {h}:00 the average was above the high limit on {k} of {n} days. A repeating high at one time of day usually has one repeating cause (a meal, a dose, a habit), which is easier to find than a random one."
@@ -664,7 +663,8 @@ T_PDF_DONE="The PDF is saved"
 T_PDF_NOBROWSER="No Chromium-based browser (Chrome, Edge, Brave, Chromium) was found, so the report is opened instead: press Cmd+P and choose Save as PDF."
 T_REP_GOAL_MET="Your goal: {g}% in range. Reached ({r}%)."
 T_REP_GOAL_TODO="Your goal: {g}% in range. {d} points to go ({r}%)."
-T_TOOL_NOTE_RECENT="Again: {n}"
+T_TOOL_RECENT_CLEAR="Clear recent notes"
+T_TOOL_RECENT="Recent"
 
 # sensor statistics, one page for a visit
 T_SENSOR_STATS_SINCE="Since it started ({d}): {n} readings"
@@ -678,22 +678,15 @@ T_PDF_NODATA="There is nothing to put in a PDF: the log has no readings for this
 
 # quiet hours, comparing two periods, the weekly summary
 T_QUIET_ACTIVE="Quiet hours until {t} (below {x} {u} still alerts)"
-T_TOOL_COMPARE="Compare two periods…"
-T_COMPARE_TITLE="Compare two periods"
-T_COMPARE_PROMPT="Two periods separated by a space, each a month (YYYY-MM, month, last-month) or dates (YYYY-MM-DD..YYYY-MM-DD):"
-T_COMPARE_BAD="Give two valid periods, each a month (YYYY-MM, month, last-month) or dates (YYYY-MM-DD..YYYY-MM-DD, at most a year)."
-T_COMPARE_OVERLAP="The two periods overlap. Choose periods that do not share a day."
 T_REP_AUTO_WEEK_SUM="Week {w}: time in range {t}%{c}, {n} low episodes, mean {m} {u}. The report is ready (Reports -> Open saved reports)."
 T_REP_AUTO_CHANGE=" ({d} points against the week before)"
 
 # forecast, weekday pattern, note marks, first 24 hours of the sensors
 T_ACTIVITY_WORDS="Exercise;Walk;Run;Gym;Bike;Sport;Training"
-T_DOSE_WORDS="Insulin;Dose;Bolus"
+T_INSULIN_WORDS="Insulin;Dose;Bolus"
 T_AN_WEEKDAY="{w} is your hardest day of the week: time in range {a}%, against {b}% on {x}, the best (over at least {n} of each). What is different on that day (meals, routine, activity, sleep) is worth a look."
-T_FORECAST="In {m} min: about {v} {u} (an estimate from the last 10 minutes)"
-T_REP_MARKS_NOTE="The ticks under the chart are your notes by time of day (hover for the text): meals, activity and doses, from the words in MEAL_WORDS, ACTIVITY_WORDS and DOSE_WORDS."
+T_REP_MARKS_NOTE="The ticks under the chart are your notes by time of day (hover for the text): meals and activity, from the words in MEAL_WORDS and ACTIVITY_WORDS."
 T_REP_MARK_ACTIVITY="activity"
-T_REP_MARK_DOSE="doses"
 T_REP_MARK_MEAL="meals"
 T_REP_SENSOR_FIRST="The first 24 hours of each sensor ({u})"
 T_REP_SENSOR_FIRST_NOTE="Every line is the mean glucose in half-hour steps from the moment a sensor was started, for the latest sensors that started in the period. A line that differs from the others in the first hours points to a sensor that needed time to settle (or to a different start).  The green band is your target range."
@@ -751,31 +744,48 @@ note_preset_ok() {
   for c in '"' "'" '|' '\' '`' '$' '=' '<' '>'; do [[ $p == *"$c"* ]] && return 1; done
   [[ $p != *[[:cntrl:]]* ]]
 }
+# note_icons TEXT: the symbols that go in front of a note in the menu, each for the words in a list: an apple for a meal (MEAL_WORDS), a flexed arm
+# for activity (ACTIVITY_WORDS) and a syringe for insulin (INSULIN_WORDS); a space follows them. Only the menu label has them: the text that is saved
+# stays as it is.
+note_icons() {
+  local ic=""
+  is_meal_note "$1" && ic="🍎"
+  note_in_list "$1" "${ACTIVITY_WORDS-$T_ACTIVITY_WORDS}" && ic="$ic💪"
+  note_in_list "$1" "${INSULIN_WORDS-$T_INSULIN_WORDS}" && ic="$ic💉"
+  [ -n "$ic" ] && printf '%s ' "$ic"
+  return 0
+}
 print_note_presets() {
   local presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p cnt=0 IFS=';'
   for p in $presets; do
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
     if [ -z "$p" ] || (( ${#p} > 30 )) || ! note_preset_ok "$p"; then continue; fi
-    echo "--$(tr_ "$T_TOOL_NOTE_PRESET" "n=$p") | shell=$SELF param1=--note param2=\"$p\" terminal=false"
+    echo "--$(note_icons "$p")$(tr_ "$T_TOOL_NOTE_PRESET" "n=$p") | shell=$SELF param1=--note param2=\"$p\" terminal=false refresh=true"
     (( ++cnt >= 6 )) && break
   done
 }
-# print_note_recent: the last NOTE_RECENT distinct notes you wrote (newest first), as one-click notes, apart from the presets and the notes that are not
-# safe in a menu parameter.
+# print_note_recent: the last NOTE_RECENT distinct notes you wrote (newest first), as one-click notes in a submenu "Recent" (one level deeper), apart from
+# the presets and the notes that are not safe in a menu parameter. No note, no submenu. "Clear recent notes" (--note --clear-recent) remembers how many
+# lines notes.csv has (cache/recent.cleared): only the notes added after that are offered again; the notes themselves stay in the file.
 print_note_recent() {
-  local f="$LOG_DIR/notes.csv" line t cnt=0 seen=";" presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p IFS
+  local f="$LOG_DIR/notes.csv" line t cnt=0 seen=";" presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p rec="" cleared=0 IFS
   (( NOTE_RECENT > 0 )) && [ -s "$f" ] || return 0
+  [ -r "$CACHE_DIR/recent.cleared" ] && read -r cleared < "$CACHE_DIR/recent.cleared"; [[ $cleared =~ ^[0-9]{1,9}$ ]] || cleared=0
   IFS=';'; for p in $presets; do p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}; seen="$seen$p;"; done; unset IFS
   while IFS= read -r line; do
-    [[ $line == *,*,*,* ]] || continue
+    [[ $line == *,*,*,* && $line != "epoch,date,time,note" ]] || continue            # not the header
     t=${line#*,}; t=${t#*,}; t=${t#*,}
     t=${t#"${t%%[![:space:]]*}"}; t=${t%"${t##*[![:space:]]}"}
     if [ -z "$t" ] || (( ${#t} > 30 )) || ! note_preset_ok "$t"; then continue; fi
     [[ $seen == *";$t;"* ]] && continue
     seen="$seen$t;"
-    echo "--$(tr_ "$T_TOOL_NOTE_RECENT" "n=$t") | shell=$SELF param1=--note param2=\"$t\" terminal=false"
+    rec="$rec----$(note_icons "$t")$(tr_ "$T_TOOL_NOTE_PRESET" "n=$t") | shell=$SELF param1=--note param2=\"$t\" terminal=false refresh=true"$'\n'
     (( ++cnt >= NOTE_RECENT )) && break
-  done < <(tail -n 60 "$f" 2>/dev/null | sed '1!G;h;$!d')
+  done < <(tail -n +$(( 10#$cleared + 1 )) "$f" 2>/dev/null | tail -n 60 | sed '1!G;h;$!d')
+  if [ -n "$rec" ]; then
+    echo "--$T_TOOL_RECENT | $NOOP"; printf '%s' "$rec"
+    echo "----$T_TOOL_RECENT_CLEAR | shell=$SELF param1=--note param2=--clear-recent terminal=false refresh=true"
+  fi
   return 0
 }
 # print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
@@ -788,7 +798,7 @@ print_note_undo() {
   t=${last#*,}; t=${t#*,}; t=${t#*,}
   t=${t//|/ }; t=${t//[[:cntrl:]]/}
   (( ${#t} > 30 )) && t="${t:0:29}…"
-  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false"
+  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
 }
 # cfg_warn_text I: the text of the I-th configuration warning, in the user's language.
 cfg_warn_text() {
@@ -819,8 +829,8 @@ print_footer() {
   # and the one-click presets. Needs logging, and an absolute, safe script path.
   if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_NOTES | $NOOP"
-    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
-    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false"
+    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false refresh=true"
+    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false refresh=true"
     print_note_presets
     print_note_recent
     print_note_undo
@@ -836,20 +846,19 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
   fi
-  # Reports menu: HTML reports (7, 14 and 30 days) from the log; the plugin script itself is started with --report.
+  # Reports menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_REPORTS | $NOOP"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
-    echo "--$(tr_ "$T_TOOL_REPORT" "n=30") | shell=$SELF param1=--report param2=30 terminal=false"
-    echo "--$T_TOOL_VISIT | shell=$SELF param1=--visit param2=14 terminal=false"
-    echo "--$(tr_ "$T_TOOL_PDF" "n=14") | shell=$SELF param1=--pdf param2=14 terminal=false"
-    echo "--$(tr_ "$T_TOOL_PDF" "n=30") | shell=$SELF param1=--pdf param2=30 terminal=false"
-    echo "--$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
-    echo "--$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
-    echo "--$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
-    echo "--$T_TOOL_COMPARE | shell=$SELF param1=--compare param2=ask terminal=false"
-    if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "--$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
+    # everything else is one level deeper, in "More…" (a submenu of the submenu: four dashes)
+    echo "--$T_TOOL_MORE | $NOOP"
+    echo "----$T_TOOL_VISIT | shell=$SELF param1=--visit param2=14 terminal=false"
+    echo "----$(tr_ "$T_TOOL_PDF" "n=14") | shell=$SELF param1=--pdf param2=14 terminal=false"
+    echo "----$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
+    echo "----$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
+    echo "----$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
+    if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "----$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
   # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
   if [ -n "${INFO_ROWS:-}" ]; then
@@ -1033,30 +1042,6 @@ predict_eta() {
       if (eta >= horizon) exit
       printf "%d\n", (eta < 1 ? 1 : int(eta + 0.5))
     }' "$RECENT_FILE" 2>/dev/null
-}
-# print_forecast: one line with the glucose expected in FORECAST_MIN minutes if the last ten minutes continue: the same straight line as the predictive
-# alert (at least 4 readings over 4+ minutes, a clear trend: r^2 >= 0.5) and a change of at least 0.5 mg/dL per minute. Nothing is shown otherwise: a
-# flat or noisy curve says nothing. The value is kept between 40 and 400 and is only an estimate, which the line says.
-print_forecast() {
-  (( FORECAST_MIN > 0 )) && [ -r "$RECENT_FILE" ] && [ -n "${epoch:-}" ] || return 0
-  local f ft col=""
-  f=$(LC_ALL=C awk -v now="$epoch" -v val="$val" -v horizon="$FORECAST_MIN" '
-    { if ($1 + 0 >= now - 600) { n++; x[n] = ($1 - now) / 60; y[n] = $2 + 0 } }
-    END {
-      if (n < 4 || x[n] - x[1] < 4) exit
-      for (i = 1; i <= n; i++) { sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; syy += y[i] * y[i]; sxy += x[i] * y[i] }
-      dx = n * sxx - sx * sx; dy = n * syy - sy * sy
-      if (dx <= 0 || dy <= 0) exit
-      slope = (n * sxy - sx * sy) / dx; r2 = (n * sxy - sx * sy) ^ 2 / (dx * dy)
-      if (r2 < 0.5 || slope > -0.5 && slope < 0.5) exit
-      p = val + slope * horizon; if (p < 40) p = 40; if (p > 400) p = 400
-      printf "%d\n", p + 0.5
-    }' "$RECENT_FILE" 2>/dev/null)
-  [[ $f =~ ^[0-9]+$ ]] || return 0
-  (( f < A_LOW )) && col=" | color=red"
-  (( f > A_HIGH )) && col=" | color=orange"
-  fmt_into ft "$f"
-  echo "$(tr_ "$T_FORECAST" "m=$FORECAST_MIN" "v=$ft" "u=$UNIT_TXT")${col:- | $NOOP}"
 }
 # check_predictive_alert: called for a fresh reading that is still above the low threshold.
 check_predictive_alert() {
@@ -1437,7 +1422,6 @@ $1 == "date" { next }
   if (thend > 0 && (ep ? ep >= thend : key >= thrend)) next                      # after the period (a range of dates, a month)
   if (ep ? ep < thre : key < thr) {                                 # the previous period of the same length
     if (ep ? ep < thre2 : key < thr2) next
-    if (pend > 0 && (ep ? ep >= pend : key >= pendkey)) next                  # the previous period may end before this one starts (two periods compared)
     v = $3 + 0; if (v <= 0) next
     split($1, D, "-"); split($2, T, ":")
     day = dn(D[1] + 0, D[2] + 0, D[3] + 0); tm = day * 1440 + T[1] * 60 + T[2]; h = day * 24 + T[1]
@@ -1971,11 +1955,10 @@ note_in_list() {
   shopt -u nocasematch
   return $r
 }
-# profile_marks NOTES: SVG ticks for the notes of the period under the daily profile, by time of day: one row for meals (MEAL_WORDS), one for activity
-# (ACTIVITY_WORDS) and one for doses (DOSE_WORDS); the legend names the rows that have a tick. Prints nothing when no note belongs to a row. The notes
-# are only shown, never evaluated.
+# profile_marks NOTES: SVG ticks for the notes of the period under the daily profile, by time of day: one row for meals (MEAL_WORDS) and one for activity
+# (ACTIVITY_WORDS); the legend names the rows that have a tick. Prints nothing when no note belongs to a row. The notes are only shown, never evaluated.
 profile_marks() {
-  local nd nt nx hh mm x10 xs t row_meal="" row_act="" row_dose="" leg="" lx=46 aw=${ACTIVITY_WORDS-$T_ACTIVITY_WORDS} dw=${DOSE_WORDS-$T_DOSE_WORDS}
+  local nd nt nx hh mm x10 xs t row_meal="" row_act="" leg="" lx=46 aw=${ACTIVITY_WORDS-$T_ACTIVITY_WORDS}
   [ -n "$1" ] || return 0
   while IFS=, read -r _ nd nt nx; do
     [[ $nt =~ ^([0-9]{2}):([0-9]{2})$ ]] || continue
@@ -1985,13 +1968,11 @@ profile_marks() {
     t=$(html_esc "$nd $nt $nx")
     if is_meal_note "$nx"; then row_meal="$row_meal<line x1=\"$xs\" y1=\"298\" x2=\"$xs\" y2=\"304\" stroke=\"#d35400\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
     if note_in_list "$nx" "$aw"; then row_act="$row_act<line x1=\"$xs\" y1=\"306\" x2=\"$xs\" y2=\"312\" stroke=\"#0b6fa4\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
-    if note_in_list "$nx" "$dw"; then row_dose="$row_dose<line x1=\"$xs\" y1=\"314\" x2=\"$xs\" y2=\"320\" stroke=\"#8e44ad\" stroke-width=\"3\" stroke-opacity=\"0.6\"><title>$t</title></line>"$'\n'; fi
   done <<<"$1"
-  [ -n "$row_meal$row_act$row_dose" ] || return 0
-  printf '%s%s%s' "$row_meal" "$row_act" "$row_dose"
-  if [ -n "$row_meal" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#d35400\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_MEAL")</text>"$'\n'; lx=$(( lx + 120 )); fi
-  if [ -n "$row_act" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#0b6fa4\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_ACTIVITY")</text>"$'\n'; lx=$(( lx + 120 )); fi
-  if [ -n "$row_dose" ]; then leg="$leg<line x1=\"$lx\" y1=\"336\" x2=\"$((lx + 14))\" y2=\"336\" stroke=\"#8e44ad\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"340\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_DOSE")</text>"$'\n'; fi
+  [ -n "$row_meal$row_act" ] || return 0
+  printf '%s%s' "$row_meal" "$row_act"
+  if [ -n "$row_meal" ]; then leg="$leg<line x1=\"$lx\" y1=\"324\" x2=\"$((lx + 14))\" y2=\"324\" stroke=\"#d35400\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"328\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_MEAL")</text>"$'\n'; lx=$(( lx + 120 )); fi
+  if [ -n "$row_act" ]; then leg="$leg<line x1=\"$lx\" y1=\"324\" x2=\"$((lx + 14))\" y2=\"324\" stroke=\"#0b6fa4\" stroke-width=\"3\"/><text x=\"$((lx + 19))\" y=\"328\" font-size=\"11\" fill=\"#444\">$(html_esc "$T_REP_MARK_ACTIVITY")</text>"$'\n'; fi
   printf '%s' "$leg"
   return 0
 }
@@ -2281,21 +2262,9 @@ generate_report() {
     report_period "$1" || { echo "$T_REP_ASK_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_REP_ASK_BAD" >/dev/null 2>&1; exit 1; }
   fi
   local days t0 t1 f out k a b c d e f2 g mm meal_rise_mg=0 meal_n="" custom=0
-  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B P_QE=0 q_s q_e q_tag cmpmode=0
+  local P_S P_E P_PS P_DAYS P_HRS P_PHRS P_TAG P_A P_B
   local -a files=()
-  if [ -n "${CGM_COMPARE_PREV:-}" ]; then
-    # two periods side by side: the second argument is the current one, CGM_COMPARE_PREV the one it is compared with (the older of the two is "previous")
-    report_period "$CGM_COMPARE_PREV" && [ -n "$P_A" ] || { echo "$T_COMPARE_BAD" >&2; exit 1; }
-    q_s=$P_S; q_e=$P_E; q_tag=$P_TAG
-    report_period "$1" && [ -n "$P_A" ] || { echo "$T_COMPARE_BAD" >&2; exit 1; }
-    if (( q_s > P_S )); then   # the older one first: the period that was given first is the current one after all
-      local c_s=$P_S c_e=$P_E c_t=$P_TAG
-      report_period "$CGM_COMPARE_PREV" || { echo "$T_COMPARE_BAD" >&2; exit 1; }
-      q_s=$c_s; q_e=$c_e; q_tag=$c_t
-    fi
-    (( q_e <= P_S )) || { echo "$T_COMPARE_OVERLAP" >&2; exit 1; }
-    P_PS=$q_s; P_QE=$q_e; P_PHRS=$(( (q_e - q_s) / 3600 )); (( P_PHRS >= 1 )) || P_PHRS=1; cmpmode=1
-  elif ! report_period "$1"; then
+  if ! report_period "$1"; then
     [ -n "$1" ] && echo "unknown period '$1' (use DAYS, YYYY-MM-DD..YYYY-MM-DD, YYYY-MM, month or last-month): using 14 days" >&2
     report_period 14
   fi
@@ -2333,7 +2302,7 @@ generate_report() {
   while IFS= read -r se; do [ -n "$se" ] && sensor_labels="$sensor_labels$(date -r "$se" +%Y-%m-%d 2>/dev/null)"$'\n'; done <<<"$sensors"
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" CGM_SENSOR_LABELS="$sensor_labels" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
-          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v pend="$P_QE" -v pendkey="$(date -r "$P_QE" "+%Y-%m-%d %H:%M" 2>/dev/null)" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
+          -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
@@ -2348,7 +2317,6 @@ generate_report() {
   clean_report_tmp
   local dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" lo hi vlo vhi u=$UNIT_TXT
   [ -n "${CGM_REPORT_BRIEF:-}" ] && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/visit-${P_TAG}.html"
-  (( cmpmode )) && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/compare-${q_tag}_vs_${P_TAG}.html"
   ensure_dir "${dest%/*}" || exit 1
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   local today_s; today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
@@ -2439,7 +2407,7 @@ generate_report() {
         sgn() { local d=$1; if (( d > 0 )); then printf '+%d' "$d"; else printf '%d' "$d"; fi; }   # 0 and negatives as they are
         local cmp_h cmp_p cmp_c pa pb
         if (( custom )); then
-          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( (cmpmode ? P_QE : P_S) - 86400 )) +%Y-%m-%d)
+          pa=$(date -r "$P_PS" +%Y-%m-%d); pb=$(date -r $(( P_S - 86400 )) +%Y-%m-%d)
           cmp_h=$T_REP_CMP_R; cmp_p=$(tr_ "$T_REP_CMP_PREV_R" "a=$pa" "b=$pb"); cmp_c=$(tr_ "$T_REP_CMP_CUR_R" "a=$P_A" "b=$P_B")
         else cmp_h=$(tr_ "$T_REP_CMP" "n=$days"); cmp_p=$(tr_ "$T_REP_CMP_PREV" "n=$days"); cmp_c=$(tr_ "$T_REP_CMP_CUR" "n=$days"); fi
         echo "<h2>$(html_esc "$cmp_h")</h2>"
@@ -2490,7 +2458,7 @@ generate_report() {
       grep -q '^N|[34]|' <<<"$out" && part_table "$T_REP_WEEK" 3 4
       echo "<h2>$(html_esc "$T_REP_PROFILE")</h2>"
       local pmarks; pmarks=$(profile_marks "$nrows")
-      echo "<svg viewBox=\"0 0 720 $([ -n "$pmarks" ] && echo 348 || echo 300)\" xmlns=\"http://www.w3.org/2000/svg\">"
+      echo "<svg viewBox=\"0 0 720 $([ -n "$pmarks" ] && echo 336 || echo 300)\" xmlns=\"http://www.w3.org/2000/svg\">"
       grep '^G|' <<<"$out" | sed 's/^G|//'
       echo "<text x=\"6\" y=\"290\" font-size=\"11\" fill=\"#666\">$u</text>"
       [ -n "$pmarks" ] && echo "$pmarks"
@@ -2667,21 +2635,6 @@ brief_page() {
   return 0
 }
 
-# `script --compare PERIOD PERIOD` (Reports -> Compare two periods...): a report of the later period with the earlier one as its "previous period", so any two
-# periods (months, ranges of dates) can be compared, not only a period and the one of the same length before it. `--compare ask` asks in a dialog for both,
-# separated by a space (default: last month and this month).
-compare_cmd() {
-  local a=${1:-} b=${2:-} ans
-  if [ "$a" = ask ]; then
-    ans=$(note_dialog "$T_COMPARE_PROMPT" "$T_COMPARE_TITLE" "last-month month") || exit 0
-    read -r a b _ <<<"$ans"
-  fi
-  if [ -z "$a" ] || [ -z "$b" ]; then
-    echo "$T_COMPARE_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_COMPARE_BAD" >/dev/null 2>&1; exit 1
-  fi
-  CGM_COMPARE_PREV=$a generate_report "$b"
-}
-
 # `script --pdf [PERIOD]` (Reports -> Save as PDF): makes the report (without opening it) and turns it into a PDF with a Chromium-based
 # browser (PDF_BROWSER, or Chrome, Edge, Brave or Chromium from /Applications) running without a window; the print style of the report
 # is light and compact. Without such a browser the report is opened and a notification explains how to print it to a PDF.
@@ -2777,6 +2730,11 @@ note_cmd() {
   while [ $# -gt 0 ]; do
     case $1 in
       --undo) undo=1; shift ;;
+      --clear-recent)     # the recent notes of the menu start afresh: remember how many lines the notes file has now; nothing is deleted
+        ensure_dir "$CACHE_DIR" || exit 1
+        if [ -s "$f" ]; then ep=$(wc -l < "$f"); else ep=0; fi
+        echo "${ep//[[:space:]]/}" > "$CACHE_DIR/recent.cleared" 2>/dev/null || exit 1
+        exit 0 ;;
       --ago)
         if [ "${2:-}" = ask ]; then
           ago=$(note_dialog "$T_NOTE_AGO_PROMPT" "$T_NOTE_TITLE" 30) || exit 0
@@ -2958,7 +2916,14 @@ doctor_cmd() {
   if (( tmpn > 0 )); then dr_info "$tmpn temporary report file(s) left over (removed after an hour, at the next report)"; fi
 
   dr_head "SwiftBar"
-  if pgrep -x SwiftBar >/dev/null 2>&1; then dr_ok "SwiftBar is running"; else dr_warn "SwiftBar is not running"; fi
+  # pgrep says 0 = found, 1 = nothing found, anything else = it could not look at the processes (a restricted environment, e.g. a sandboxed terminal);
+  # only "nothing found" is a warning, and then a second look with ps and lsappinfo before saying so.
+  pgrep -x SwiftBar >/dev/null 2>&1; local pg=$?
+  # shellcheck disable=SC2009
+  if (( pg == 0 )); then dr_ok "SwiftBar is running"
+  elif ps -axco comm 2>/dev/null | grep -qx SwiftBar || lsappinfo list 2>/dev/null | grep -q 'com.ameba.SwiftBar'; then dr_ok "SwiftBar is running"
+  elif (( pg == 1 )); then dr_warn "SwiftBar is not running"
+  else dr_info "could not tell whether SwiftBar is running (pgrep failed with status $pg: no access to the list of processes from here)"; fi
   d=$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null)
   if [ -n "$d" ] && [ -d "$d" ]; then
     dr_info "plugin folder: $d"
@@ -3052,7 +3017,6 @@ dispatch_mode() {
   case ${1:-} in
     --report) generate_report "${2:-14}" ;;
     --export) generate_export "${2:-30}" ;;
-    --compare) compare_cmd "${2:-}" "${3:-}" ;;
     --pdf)    pdf_cmd "${2:-14}" ;;
     --visit)  CGM_REPORT_BRIEF=1 pdf_cmd "${2:-14}" ;;
     --snooze) snooze_cmd "${2:-}" ;;
@@ -3226,9 +3190,10 @@ compute_stats() {
       if (n < 2) exit
       if (inep) epmin += eplast - epstart + 1
       mean = sum / n; var = sumsq / n - mean * mean; if (var < 0) var = 0; sd = sqrt(var)
-      for (h = first; h <= last; h++) {
-        if (bc[h] > 0) hrs++
-        if (bc[h] > 0) { l = int((bs[h] / bc[h] - 40) / 260 * 8); if (l < 0) l = 0; if (l > 7) l = 7; sp = sp c[l] }
+      for (h = first; h <= last; h++) if (bc[h] > 0) hrs++
+      for (h = first; h <= last; h += 2) {                               # the chart: one character per two clock hours (half as wide as one per hour)
+        cc = bc[h] + bc[h + 1]
+        if (cc > 0) { l = int(((bs[h] + bs[h + 1]) / cc - 40) / 260 * 8); if (l < 0) l = 0; if (l > 7) l = 7; sp = sp c[l] }
         else sp = sp "·"
       }
       pb = int(b * 100 / n + 0.5); pa = int(a * 100 / n + 0.5); pr = 100 - pb - pa; if (pr < 0) pr = 0
@@ -3479,8 +3444,8 @@ check_sensor_alert() {
 
 # --- menu bar as an image --------------------------------------------------------------------
 # The image (PNG, 2x) is drawn by AppKit through JavaScript for Automation (osascript, no dependencies) and
-# cached in cache/img/<key>.b64, so drawing (about 0.1 s) happens only for a new
-# value/arrow/colour combination. The normal and stale states are template images (templateImage: macOS
+# kept in ONE file with a fixed name, cache/menubar.b64 (the key of the picture on the first line, the base64 PNG on the second), so drawing (about 0.1 s)
+# happens only when the value, arrow, colour or age changes; the file is then rewritten, never a new one added. The normal and stale states are template images (templateImage: macOS
 # tints them for a light/dark menu bar), red and orange are coloured images. The text goes to
 # osascript only as an argument, never into the script code.
 JXA='ObjC.import("AppKit");
@@ -3504,15 +3469,17 @@ function run(argv) {
   return ObjC.unwrap(png.base64EncodedStringWithOptions(0));
 }'
 
-# menubar_image TEXT KEY R G B A: prints a base64 PNG (from the cache or freshly drawn), returns 1 on failure.
+# menubar_image TEXT KEY R G B A: prints a base64 PNG (from the cache file or freshly drawn), returns 1 on failure.
 menubar_image() {
-  local text=$1 key=$2 f="$CACHE_DIR/img/$2.b64" b64=""
-  [ -r "$f" ] && read -r b64 < "$f"
+  local text=$1 key=$2 f="$CACHE_DIR/menubar.b64" fk="" b64=""
+  [ -d "$CACHE_DIR/img" ] && rm -rf "$CACHE_DIR/img"                    # the per-value cache of the older versions
+  [ -r "$f" ] && { IFS= read -r fk; IFS= read -r b64; } < "$f"
   # (the repetition limit of bash regexes on macOS is 255, so the length is checked separately)
-  if ! { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); }; then
+  if [ "$fk" != "$key" ] || ! { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); }; then
     b64=$(osascript -l JavaScript -e "$JXA" "$text" "$3" "$4" "$5" "$6" 2>/dev/null)
     { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); } || return 1
-    ensure_dir "${f%/*}"; echo "$b64" > "$f" 2>/dev/null
+    ensure_dir "${f%/*}"
+    if printf '%s\n%s\n' "$key" "$b64" > "$f.tmp.$$" 2>/dev/null; then mv "$f.tmp.$$" "$f" 2>/dev/null || rm -f "$f.tmp.$$"; else rm -f "$f.tmp.$$"; fi
   fi
   printf '%s' "$b64"
 }
@@ -3533,7 +3500,6 @@ print_menubar_title() {
     if img=$(menubar_image "$vtxt $arrow$plain" "$key" $rgba); then
       echo "| $param=$img"
       echo "---"
-      echo "$vtxt $UNIT_TXT $arrow$stale"      # the value also as text (readability, screen readers)
       return 0
     fi
   fi
@@ -3690,7 +3656,7 @@ main() {
   # is silent) the no-data alert, computed from the age of the last known reading.
   if [ -n "$age" ]; then
     if [ -z "$offline" ] && (( age < STALE_MIN )); then
-      (( FORECAST_MIN > 0 || ((ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON)) )) && [ -n "${epoch:-}" ] && update_recent
+      (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
       check_alert "$val" "$arrow"
       check_predictive_alert
       check_predictive_high_alert
@@ -3711,7 +3677,6 @@ main() {
   [ -n "$delta_txt" ] && info_row "$delta_txt"
   sensor_txt=$(print_sensor); [ -n "$sensor_txt" ] && info_row "$sensor_txt"
   print_patient
-  [ -z "$stale" ] && [ -z "$offline" ] && print_forecast
   # While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
   if snoozed; then
     fmt_into urgent_txt "$URGENT_LOW"

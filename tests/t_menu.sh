@@ -104,12 +104,12 @@ test_changing_the_patient_drops_the_other_persons_caches() {
   assert_not_contains "$(cat "$C/delta")" "$old" "online with another person: the change line starts afresh"
 }
 
-test_reports_menu_holds_the_three_reports() {
+test_reports_menu_holds_the_two_reports() {
   local out ln i; mkdir -p "$BASE/log"; out=$(plug LOG_ENABLED=1)
   ln=$(printf '%s\n' "$out" | grep -n '^Reports | ' | head -1 | cut -d: -f1)
   assert_match "$ln" '^[0-9]+$' "there is a Reports menu"
   assert_contains "$out" "Reports | shell=/usr/bin/true terminal=false" "its parent has a harmless action (not greyed out)"
-  i=0; for d in 7 14 30; do i=$((i + 1))
+  i=0; for d in 7 14; do i=$((i + 1))
     assert_match "$(printf '%s\n' "$out" | sed -n "$((ln + i))p")" "^--Last $d days \| shell=$SB/plugin.sh param1=--report param2=$d terminal=false\$" "report of $d days is entry $i"
   done
   assert_eq "$(printf '%s\n' "$out" | sed -n "$(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1),\$p" | grep -c 'param1=--report')" "0" "none is left in Tools"
@@ -123,7 +123,7 @@ test_notes_menu_holds_the_dialog_entry_and_the_presets() {
   local out ln_notes ln_add ln_meal ln_tools; out=$(plug LOG_ENABLED=1)
   ln_notes=$(printf '%s\n' "$out" | grep -n '^Notes | ' | head -1 | cut -d: -f1)
   ln_add=$(printf '%s\n' "$out" | grep -n '^--Add a note… | ' | head -1 | cut -d: -f1)
-  ln_meal=$(printf '%s\n' "$out" | grep -n '^--Meal | ' | head -1 | cut -d: -f1)
+  ln_meal=$(printf '%s\n' "$out" | grep -n '^--🍎 Meal | ' | head -1 | cut -d: -f1)
   ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
   assert_match "$ln_notes" '^[0-9]+$' "there is a Notes menu"
   assert_eq "$(( ln_add == ln_notes + 1 && ln_meal == ln_notes + 3 && ln_notes < ln_tools ))" "1" "Add a note, Add an earlier note and the presets follow it, before Tools"
@@ -135,15 +135,15 @@ test_notes_menu_holds_the_dialog_entry_and_the_presets() {
 
 test_note_presets() {
   local out; out=$(plug LOG_ENABLED=1)
-  assert_contains "$out" "--Meal | shell=" "default presets"
-  assert_contains "$out" "param1=--note param2=\"Insulin\" terminal=false" "each starts --note with its text"
-  assert_contains "$out" "--Exercise | shell=" "three of them"
-  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Posiłek | shell=" "Polish defaults"
+  assert_contains "$out" "--🍎 Meal | shell=" "default presets (an apple on a meal)"
+  assert_contains "$out" "--💉 Insulin | shell=$SB/plugin.sh param1=--note param2=\"Insulin\" terminal=false" "each starts --note with its text only (a syringe on insulin, not in the saved text)"
+  assert_contains "$out" "--💪 Exercise | shell=" "three of them (a flexed arm on activity)"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--🍎 Posiłek | shell=" "Polish defaults"
   out=$(plug LOG_ENABLED=1 "NOTE_PRESETS=Coffee; Sport 30 ;bad\"quote;x|y;a=b;back\\slash;$(printf 'L%.0s' $(seq 1 31));Tea")
   assert_contains "$out" "--Coffee | shell=" "own presets replace the default"
-  assert_contains "$out" "--Sport 30 | shell=" "spaces around an entry are trimmed"
+  assert_contains "$out" "--💪 Sport 30 | shell=" "spaces around an entry are trimmed"
   assert_contains "$out" "--Tea | shell=" "the last one"
-  assert_not_contains "$out" "--Meal" "the defaults are gone"
+  assert_not_contains "$out" "Meal" "the defaults are gone"
   assert_eq "$(printf '%s\n' "$out" | grep -c 'param1=--note param2="')" "3" "and the unsafe or too long entries are left out"
   assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=a\;b\;c\;d\;e\;f\;g\;h)" | grep -c 'param1=--note param2="')" "6" "at most six"
   assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_PRESETS=)" | grep -c 'param1=--note param2="')" "0" "an empty setting switches them off"
@@ -157,7 +157,8 @@ test_image_mode() {
   can_render || { skip "image mode (this machine cannot draw with AppKit)"; return; }
   local out; out=$(plug MENUBAR_STYLE=image)
   assert_match "$(first_line "$out")" '^\| templateImage=[A-Za-z0-9+/=]{100,}$' "normal state is a template image"
-  assert_eq "$(printf '%s\n' "$out" | sed -n 3p)" "120 mg/dL →" "the value is also in the dropdown as text"
+  assert_eq "$(printf '%s\n' "$out" | sed -n 2p)" "---" "the dropdown starts right after the picture"
+  assert_not_contains "$(printf '%s\n' "$out" | sed -n 3p)" "120" "without the value repeated as text"
   local png; png=$(first_line "$out" | sed 's/^| templateImage=//' | base64 -D 2>/dev/null | head -c 8 | od -An -tx1 | tr -d ' \n')
   assert_eq "$png" "89504e470d0a1a0a" "it is a PNG"
   assert_match "$(first_line "$(plug MENUBAR_STYLE=image FK_VAL=55)")" '^\| image=' "low is a coloured image"
@@ -169,9 +170,16 @@ test_image_cache_and_fallback() {
   can_render || { skip "image cache (this machine cannot draw with AppKit)"; return; }
   plug MENUBAR_STYLE=image >/dev/null; plug MENUBAR_STYLE=image >/dev/null
   assert_eq "$(grep -c render "$SB/render.log")" "1" "the second run reuses the cached picture"
-  assert_eq "$(ls "$C/img")" "n_3_120_.b64" "cache key = state, trend, value"
-  assert_eq "$(find "$C/img" -type f | sed 's#.*/##' | grep -c '[^A-Za-z0-9_.]' || true)" "0" "file names contain only safe characters"
-  rm -rf "$C/img"
+  assert_eq "$(sed -n 1p "$C/menubar.b64")" "n_3_120_" "the file holds the key (state, trend, value) on its first line"
+  assert_match "$(sed -n 2p "$C/menubar.b64")" '^[A-Za-z0-9+/=]{100,}$' "and the picture on the second"
+  plug MENUBAR_STYLE=image FK_VAL=140 >/dev/null; plug MENUBAR_STYLE=image FK_VAL=250 >/dev/null; plug MENUBAR_STYLE=image FK_VAL=250 >/dev/null
+  assert_eq "$(grep -c render "$SB/render.log")" "3" "a new value is drawn once, the same one again is not"
+  assert_eq "$(ls -d "$C"/menubar* | wc -l | tr -d ' ')" "1" "the picture is always the same one file (menubar.b64): no file per value"
+  assert_eq "$(sed -n 1p "$C/menubar.b64")" "o_3_250_" "which now holds the latest picture"
+  assert_eq "$(ls "$C"/menubar* | wc -l | tr -d ' ')" "1" "and leaves no temporary file"
+  mkdir -p "$C/img"; echo old > "$C/img/n_3_100_.b64"; plug MENUBAR_STYLE=image >/dev/null
+  assert_no_file "$C/img/n_3_100_.b64" "the per-value cache folder of the older versions is removed"
+  rm -f "$C/menubar.b64"
   assert_eq "$(first_line "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1)")" "120 →" "if drawing fails the plugin shows plain text"
   assert_eq "$(first_line "$(plug)")" "120 →" "text is the default"
 }
@@ -202,20 +210,101 @@ test_every_menu_line_has_at_most_one_separator() {
   assert_eq "$bad" "" "no line has two ' | ' parameter separators"
 }
 
-test_recent_notes_are_one_click_notes() {
+test_recent_notes_are_one_click_notes_in_a_submenu() {
   mkdir -p "$BASE/log"
   printf 'epoch,date,time,note\n1,2026-01-01,08:00,Coffee\n2,2026-01-01,09:00,Meal\n3,2026-01-01,10:00,Walk 20\n4,2026-01-01,11:00,Coffee\n5,2026-01-01,12:00,bad"quote\n6,2026-01-01,13:00,Tea\n' > "$BASE/log/notes.csv"
-  local out; out=$(plug LOG_ENABLED=1)
-  assert_contains "$out" '--Again: Tea | shell=' "the newest note is offered again"
+  local out ln; out=$(plug LOG_ENABLED=1)
+  ln=$(printf '%s\n' "$out" | grep -n '^--Recent | ' | head -1 | cut -d: -f1)
+  assert_match "$ln" '^[0-9]+$' "there is a Recent submenu in Notes"
+  assert_contains "$out" '--Recent | shell=/usr/bin/true terminal=false' "not greyed out"
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln + 1))p")" '----Tea | shell=' "the newest note is first, one level deeper (four dashes)"
   assert_contains "$out" 'param1=--note param2="Tea" terminal=false' "it saves its own text"
-  assert_contains "$out" '--Again: Coffee | shell=' "an earlier note"
-  assert_contains "$out" '--Again: Walk 20 | shell=' "three in all"
-  assert_eq "$(printf '%s\n' "$out" | grep -c '^--Again: Coffee')" "1" "a note written twice is offered once"
-  assert_not_contains "$out" "Again: Meal" "a preset is not offered twice"
-  assert_not_contains "$out" 'Again: bad' "and a note that is not safe in a menu parameter is left out"
-  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_RECENT=1)" | grep -c '^--Again: ')" "1" "NOTE_RECENT limits the number"
-  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_RECENT=0)" | grep -c '^--Again: ')" "0" "0 switches them off"
-  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Jeszcze raz: Tea" "Polish"
+  assert_contains "$out" '----Coffee | shell=' "an earlier note"
+  assert_contains "$out" '----💪 Walk 20 | shell=' "three in all, with the flexed arm on the activity"
+  assert_contains "$out" 'param2="Walk 20" terminal=false' "which is not in the saved text"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^----Coffee')" "1" "a note written twice is offered once"
+  assert_not_contains "$out" "----🍎 Meal" "a preset is not offered twice"
+  assert_not_contains "$out" 'bad' "and a note that is not safe in a menu parameter is left out"
+  assert_not_contains "$out" '----note |' "the header of the file is not a note"
+  assert_not_contains "$out" "Again:" "the old Again: entries are gone"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_RECENT=1)" | grep -c '^----.*param2=\"')" "1" "NOTE_RECENT limits the number"
+  assert_not_contains "$(plug LOG_ENABLED=1 NOTE_RECENT=0)" "--Recent" "0 leaves no submenu"
+  rm -f "$BASE/log/notes.csv"
+  assert_not_contains "$(plug LOG_ENABLED=1)" "--Recent" "no note, no submenu"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Tea\n' > "$BASE/log/notes.csv"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Ostatnie | shell=/usr/bin/true" "Polish"
+}
+
+test_symbols_in_front_of_notes() {
+  mkdir -p "$BASE/log"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,breakfast and insulin 4\n2,2026-01-01,09:00,gym then lunch\n3,2026-01-01,10:00,Dose 3\n4,2026-01-01,11:00,plain\n' > "$BASE/log/notes.csv"
+  local out; out=$(plug LOG_ENABLED=1 NOTE_RECENT=5)
+  assert_contains "$out" '----🍎💉 breakfast and insulin 4 | shell=' "a meal and insulin together: the apple, then the syringe"
+  assert_contains "$out" '----🍎💪 gym then lunch | shell=' "a meal and activity: the apple, then the arm"
+  assert_contains "$out" '----💉 Dose 3 | shell=' "insulin alone"
+  assert_contains "$out" '----plain | shell=' "no symbol for a note about nothing in particular"
+  assert_contains "$out" 'param2="breakfast and insulin 4" terminal=false' "the saved text has no symbols"
+  out=$(plug LOG_ENABLED=1 NOTE_PRESETS='Snack;Bike;Bolus;Other' INSULIN_WORDS=bolus MEAL_WORDS=snack ACTIVITY_WORDS=bike)
+  assert_contains "$out" '--🍎 Snack | shell=' "own presets get the symbols of the word lists..."
+  assert_contains "$out" '--💪 Bike | shell=' "...own lists"
+  assert_contains "$out" '--💉 Bolus | shell=' "insulin too"
+  assert_contains "$out" '--Other | shell=' "and none without a match"
+  out=$(plug LOG_ENABLED=1 INSULIN_WORDS= )
+  assert_contains "$out" '--Insulin | shell=' "an empty INSULIN_WORDS leaves insulin without its syringe"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" '--💪 Wysiłek | shell=' "Polish: Wysiłek is activity"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" '--💉 Insulina | shell=' "Polish: Insulina is insulin"
+}
+
+test_reports_menu_nests_the_rest_in_more() {
+  local out ln; mkdir -p "$BASE/log" "$BASE/report/archive"; out=$(plug LOG_ENABLED=1)
+  ln=$(printf '%s\n' "$out" | grep -n '^Reports | ' | head -1 | cut -d: -f1)
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln + 3))p")" "--More… | shell=/usr/bin/true terminal=false" "after the 7 and 14 day reports comes More…, not greyed out"
+  assert_eq "$(printf '%s\n' "$out" | sed -n "$((ln + 4)),$((ln + 9))p" | grep -c '^----')" "6" "and the next six entries sit one level deeper (four dashes)"
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln + 4))p")" "----One page for your visit (PDF) | shell=" "the one page for a visit is the first of them"
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln + 5))p")" "----Save as PDF: last 14 days | shell=" "then the PDF"
+  assert_contains "$out" "----Open saved reports | shell=/usr/bin/open" "the saved reports are in there too"
+  assert_not_contains "$(printf '%s\n' "$out" | sed -n "$((ln + 1)),$((ln + 2))p")" "----" "the 7 and 14 day reports are not nested"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Więcej… | shell=/usr/bin/true" "Polish"
+}
+
+test_clear_recent_notes() {
+  mkdir -p "$BASE/log"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Coffee\n2,2026-01-01,09:00,Tea\n' > "$BASE/log/notes.csv"
+  local out ln; out=$(plug LOG_ENABLED=1)
+  ln=$(printf '%s\n' "$out" | grep -n '^--Recent | ' | head -1 | cut -d: -f1)
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln + 3))p")" '----Clear recent notes | shell=' "the last entry of Recent clears it"
+  assert_contains "$out" 'param1=--note param2=--clear-recent terminal=false refresh=true' "it runs --note --clear-recent and refreshes the menu"
+  plug LOG_ENABLED=1 -- --note --clear-recent >/dev/null; assert_eq "$?" "0" "clearing works"
+  out=$(plug LOG_ENABLED=1)
+  assert_not_contains "$out" "--Recent" "afterwards there is no Recent submenu until a new note is added..."
+  assert_not_contains "$out" "Clear recent notes" "...and nothing to clear"
+  assert_eq "$(wc -l < "$BASE/log/notes.csv" | tr -d ' ')" "3" "the notes themselves are still in notes.csv"
+  assert_contains "$(cat "$C/recent.cleared")" "3" "what is remembered is the length of the file"
+  plug LOG_ENABLED=1 FK_NOTE=Lunch -- --note >/dev/null
+  out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" "----🍎 Lunch | shell=" "a note added after that is offered"
+  assert_not_contains "$out" "----Tea" "but not the ones from before"
+  assert_not_contains "$out" "----Coffee" "or the older ones"
+  plug LOG_ENABLED=1 -- --note --undo >/dev/null
+  assert_not_contains "$(plug LOG_ENABLED=1)" "--Recent" "after Undo of the only new note the submenu is gone again"
+  plug LOG_ENABLED=1 FK_NOTE=Walk -- --note >/dev/null
+  assert_contains "$(plug LOG_ENABLED=1)" "----💪 Walk | shell=" "and a new note brings it back"
+  rm -f "$BASE/log/notes.csv" "$C/recent.cleared"
+  plug LOG_ENABLED=1 -- --note --clear-recent >/dev/null; assert_eq "$?" "0" "clearing with no notes at all is not an error"
+  assert_not_contains "$(plug LOG_ENABLED=1)" "--Recent" "no notes, no submenu"
+  assert_contains "$(plug LOG_ENABLED=0 -- --note --clear-recent 2>&1)" "Logging is off" "with logging off it says so"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Tea\n' > "$BASE/log/notes.csv"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "----Wyczyść ostatnie notatki" "Polish"
+}
+
+test_every_note_entry_refreshes_the_menu() {
+  mkdir -p "$BASE/log"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Coffee\n2,2026-01-01,09:00,Tea\n' > "$BASE/log/notes.csv"
+  local out all with; out=$(plug LOG_ENABLED=1)
+  all=$(printf '%s\n' "$out" | grep -c 'param1=--note')
+  with=$(printf '%s\n' "$out" | grep 'param1=--note' | grep -c 'refresh=true')
+  assert_eq "$all" "$with" "every entry that starts --note refreshes the menu, so a new note shows in Recent at once ($all entries)"
+  assert_eq "$(( all >= 8 ))" "1" "and there are the add, earlier, presets, recent, clear and undo entries to check"
 }
 
 run_tests

@@ -97,6 +97,11 @@ test_swiftbar_folder_and_process() {
   assert_contains "$out" "WARN  2 copies of the plugin in the folder" "two copies"
   assert_contains "$out" "WARN  files that are not plugins in the plugin folder" "stray files"
   assert_contains "$(doc FK_NO_SWIFTBAR=1)" "WARN  SwiftBar is not running" "SwiftBar not running"
+  assert_contains "$(doc FK_NO_SWIFTBAR=1 FK_PS_SWIFTBAR=1)" "OK    SwiftBar is running" "pgrep finds nothing but ps does: it is running"
+  assert_contains "$(doc FK_NO_SWIFTBAR=1 FK_LS_SWIFTBAR=1)" "OK    SwiftBar is running" "or lsappinfo does"
+  assert_contains "$(doc FK_PGREP_FAIL=1)" "INFO  could not tell whether SwiftBar is running (pgrep failed with status 3" "pgrep that cannot list the processes is not a warning"
+  assert_not_contains "$(doc FK_PGREP_FAIL=1)" "WARN  SwiftBar is not running" "so it does not claim SwiftBar is not running"
+  assert_contains "$(doc FK_PGREP_FAIL=1 FK_PS_SWIFTBAR=1)" "OK    SwiftBar is running" "and ps can still settle it"
 }
 
 test_open_writes_a_private_file_and_opens_it() {

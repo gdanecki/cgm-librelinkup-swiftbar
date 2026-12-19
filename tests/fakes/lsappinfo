@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake lsappinfo: lists the running applications; only SwiftBar when FK_LS_SWIFTBAR is set.
+[ -n "${FK_LS_SWIFTBAR:-}" ] && echo '"SwiftBar" ASN:0x0-0x1:  bundleID="com.ameba.SwiftBar"'
+exit 0

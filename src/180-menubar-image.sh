@@ -1,7 +1,7 @@
 # --- menu bar as an image --------------------------------------------------------------------
 # The image (PNG, 2x) is drawn by AppKit through JavaScript for Automation (osascript, no dependencies) and
-# cached in cache/img/<key>.b64, so drawing (about 0.1 s) happens only for a new
-# value/arrow/colour combination. The normal and stale states are template images (templateImage: macOS
+# kept in ONE file with a fixed name, cache/menubar.b64 (the key of the picture on the first line, the base64 PNG on the second), so drawing (about 0.1 s)
+# happens only when the value, arrow, colour or age changes; the file is then rewritten, never a new one added. The normal and stale states are template images (templateImage: macOS
 # tints them for a light/dark menu bar), red and orange are coloured images. The text goes to
 # osascript only as an argument, never into the script code.
 JXA='ObjC.import("AppKit");
@@ -25,15 +25,17 @@ function run(argv) {
   return ObjC.unwrap(png.base64EncodedStringWithOptions(0));
 }'
 
-# menubar_image TEXT KEY R G B A: prints a base64 PNG (from the cache or freshly drawn), returns 1 on failure.
+# menubar_image TEXT KEY R G B A: prints a base64 PNG (from the cache file or freshly drawn), returns 1 on failure.
 menubar_image() {
-  local text=$1 key=$2 f="$CACHE_DIR/img/$2.b64" b64=""
-  [ -r "$f" ] && read -r b64 < "$f"
+  local text=$1 key=$2 f="$CACHE_DIR/menubar.b64" fk="" b64=""
+  [ -d "$CACHE_DIR/img" ] && rm -rf "$CACHE_DIR/img"                    # the per-value cache of the older versions
+  [ -r "$f" ] && { IFS= read -r fk; IFS= read -r b64; } < "$f"
   # (the repetition limit of bash regexes on macOS is 255, so the length is checked separately)
-  if ! { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); }; then
+  if [ "$fk" != "$key" ] || ! { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); }; then
     b64=$(osascript -l JavaScript -e "$JXA" "$text" "$3" "$4" "$5" "$6" 2>/dev/null)
     { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); } || return 1
-    ensure_dir "${f%/*}"; echo "$b64" > "$f" 2>/dev/null
+    ensure_dir "${f%/*}"
+    if printf '%s\n%s\n' "$key" "$b64" > "$f.tmp.$$" 2>/dev/null; then mv "$f.tmp.$$" "$f" 2>/dev/null || rm -f "$f.tmp.$$"; else rm -f "$f.tmp.$$"; fi
   fi
   printf '%s' "$b64"
 }
@@ -54,7 +56,6 @@ print_menubar_title() {
     if img=$(menubar_image "$vtxt $arrow$plain" "$key" $rgba); then
       echo "| $param=$img"
       echo "---"
-      echo "$vtxt $UNIT_TXT $arrow$stale"      # the value also as text (readability, screen readers)
       return 0
     fi
   fi

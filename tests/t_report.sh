@@ -556,12 +556,12 @@ test_meal_curves() {
 
 test_reports_menu_has_months_a_custom_range_and_the_archive() {
   mkdir -p "$BASE/log"; local out; out=$(plug LOG_ENABLED=1)
-  assert_contains "$out" "--This month | shell=$SB/plugin.sh param1=--report param2=month terminal=false" "this month"
-  assert_contains "$out" "--Last month | shell=$SB/plugin.sh param1=--report param2=last-month terminal=false" "last month"
-  assert_contains "$out" "--Custom range… | shell=$SB/plugin.sh param1=--report param2=ask terminal=false" "a custom range"
+  assert_contains "$out" "----This month | shell=$SB/plugin.sh param1=--report param2=month terminal=false" "this month"
+  assert_contains "$out" "----Last month | shell=$SB/plugin.sh param1=--report param2=last-month terminal=false" "last month"
+  assert_contains "$out" "----Custom range… | shell=$SB/plugin.sh param1=--report param2=ask terminal=false" "a custom range"
   assert_not_contains "$out" "Open saved reports" "no archive entry before there is an archive"
   mkdir -p "$BASE/report/archive"
-  assert_contains "$(plug LOG_ENABLED=1)" "--Open saved reports | shell=/usr/bin/open param1=$BASE/report/archive terminal=false" "and one when there is"
+  assert_contains "$(plug LOG_ENABLED=1)" "----Open saved reports | shell=/usr/bin/open param1=$BASE/report/archive terminal=false" "and one when there is"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Dowolny zakres dat…" "Polish"
 }
 
@@ -866,38 +866,6 @@ test_pdf_without_readings_says_so() {
   assert_contains "$(settle; cat "$SB/alerts.log" 2>/dev/null)" "nothing to put in a PDF" "a notification tells the same, since the menu runs without a window"
 }
 
-test_compare_two_periods() {
-  have_python || { skip "compare (python3 not available)"; return; }
-  local g="$ROOT/tests/oracle/gen_day.py" now out rc html f="$BASE/report/compare-2026-10_vs_2026-11.html"
-  now=$(ep_of '2026-12-05 12:00')
-  python3 "$g" "$BASE/log" 2026-10-10 100; python3 "$g" "$BASE/log" 2026-10-11 100; python3 "$g" "$BASE/log" 2026-11-10 200; python3 "$g" "$BASE/log" 2026-11-11 200
-  plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10 2026-11 >/dev/null
-  assert_file "$f" "the report is saved as compare-<earlier>_vs_<later>"
-  html=$(cat "$f")
-  assert_contains "$html" "<th>Before (2026-10-01 to 2026-10-31)</th><th>This period (2026-11-01 to 2026-11-30)</th>" "the table compares the two months"
-  assert_contains "$html" "<tr><td>Mean glucose (mg/dL)</td><td>100</td><td>200</td><td>+100</td></tr>" "with their means"
-  assert_not_contains "$html" "Compared with the previous 30 days" "not with the 30 days before the later month"
-  rm -f "$f"; plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-11 2026-10 >/dev/null
-  assert_file "$f" "the order does not matter: the older period is the earlier one"
-  assert_contains "$(cat "$f")" "<td>Mean glucose (mg/dL)</td><td>100</td><td>200</td>" "the same numbers"
-  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-11 2026-11 2>&1); rc=$?
-  assert_eq "$rc" "1" "the same period twice is refused"
-  assert_contains "$out" "The two periods overlap" "because they overlap"
-  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10 7 2>&1); rc=$?
-  assert_eq "$rc" "1" "a number of days is not a period to compare"
-  assert_contains "$out" "Give two valid periods" "with a message"
-  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10 2>&1); rc=$?
-  assert_eq "$rc" "1" "one period is not enough"
-  out=$(plug LOG_ENABLED=1 NOW_FIX=$now FK_NOTE="2026-10 2026-11" -- --compare ask 2>&1); rc=$?
-  assert_eq "$rc" "0" "the dialog gives both"
-  assert_contains "$(cat "$SB/dialog.log")" "last-month month" "and proposes last month and this month"
-  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl 2>&1; echo)" "Porównaj dwa okresy…" "the menu entry is translated"
-  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now)" "--Compare two periods… | shell=" "and is in the Reports menu"
-  python3 "$g" "$BASE/log" 2026-11-20 130
-  plug LOG_ENABLED=1 NOW_FIX=$now -- --compare 2026-10-10..2026-10-11 2026-11-10..2026-11-11 >/dev/null
-  assert_file "$BASE/report/compare-2026-10-10_2026-10-11_vs_2026-11-10_2026-11-11.html" "ranges of dates work too"
-}
-
 test_the_weekly_notification_carries_the_numbers() {
   have_python || { skip "weekly summary (python3 not available)"; return; }
   local g="$ROOT/tests/oracle/gen_day.py" a="$BASE/report/archive" now d
@@ -916,7 +884,7 @@ test_ticks_for_notes_under_the_daily_profile() {
   local now html t; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
   python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=zzz -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
-  assert_not_contains "$html" 'stroke-opacity="0.6"><title>' "notes that are not meals, activity or doses get no ticks"
+  assert_not_contains "$html" 'stroke-opacity="0.6"><title>' "notes that are not meals or activity get no ticks"
   assert_contains "$html" '<svg viewBox="0 0 720 300"' "and the chart keeps its size"
   t=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:00" +%s)
   { echo "epoch,date,time,note"
@@ -925,15 +893,15 @@ test_ticks_for_notes_under_the_daily_profile() {
     echo "$(( t - 86400 * 3 + 7 * 3600 + 3600 )),$(date -r $(( t - 86400 * 3 )) +%Y-%m-%d),08:00,breakfast and insulin 4"
   } > "$BASE/log/notes.csv"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
-  assert_contains "$html" '<svg viewBox="0 0 720 348"' "the chart is taller when there are ticks"
+  assert_contains "$html" '<svg viewBox="0 0 720 336"' "the chart is taller when there are ticks"
   assert_eq "$(grep -c 'stroke="#d35400" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "2" "two meals (lunch, breakfast)"
   assert_eq "$(grep -c 'stroke="#0b6fa4" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "1" "one activity"
-  assert_eq "$(grep -c 'stroke="#8e44ad" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "1" "one dose"
+  assert_eq "$(grep -c 'stroke="#8e44ad" stroke-width="3" stroke-opacity="0.6"' <<<"$html")" "0" "and no row for doses"
   assert_contains "$html" 'x1="390.7" y1="298"' "lunch at 12:30 sits a little after the middle of the day"
   assert_contains "$html" '<title>'"$(date -r $(( t - 86400 * 2 )) +%Y-%m-%d)"' 12:30 lunch</title>' "with its text as a tooltip"
   assert_contains "$html" '>meals</text>' "the legend names the rows..."
   assert_contains "$html" '>activity</text>' "...that have ticks"
-  assert_contains "$html" '>doses</text>' "all three"
+  assert_not_contains "$html" '>doses</text>' "nothing about doses"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   assert_contains "$html" '>posiłki</text>' "Polish"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now ACTIVITY_WORDS= -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")

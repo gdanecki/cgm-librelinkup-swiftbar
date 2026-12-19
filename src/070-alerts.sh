@@ -94,30 +94,6 @@ predict_eta() {
       printf "%d\n", (eta < 1 ? 1 : int(eta + 0.5))
     }' "$RECENT_FILE" 2>/dev/null
 }
-# print_forecast: one line with the glucose expected in FORECAST_MIN minutes if the last ten minutes continue: the same straight line as the predictive
-# alert (at least 4 readings over 4+ minutes, a clear trend: r^2 >= 0.5) and a change of at least 0.5 mg/dL per minute. Nothing is shown otherwise: a
-# flat or noisy curve says nothing. The value is kept between 40 and 400 and is only an estimate, which the line says.
-print_forecast() {
-  (( FORECAST_MIN > 0 )) && [ -r "$RECENT_FILE" ] && [ -n "${epoch:-}" ] || return 0
-  local f ft col=""
-  f=$(LC_ALL=C awk -v now="$epoch" -v val="$val" -v horizon="$FORECAST_MIN" '
-    { if ($1 + 0 >= now - 600) { n++; x[n] = ($1 - now) / 60; y[n] = $2 + 0 } }
-    END {
-      if (n < 4 || x[n] - x[1] < 4) exit
-      for (i = 1; i <= n; i++) { sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; syy += y[i] * y[i]; sxy += x[i] * y[i] }
-      dx = n * sxx - sx * sx; dy = n * syy - sy * sy
-      if (dx <= 0 || dy <= 0) exit
-      slope = (n * sxy - sx * sy) / dx; r2 = (n * sxy - sx * sy) ^ 2 / (dx * dy)
-      if (r2 < 0.5 || slope > -0.5 && slope < 0.5) exit
-      p = val + slope * horizon; if (p < 40) p = 40; if (p > 400) p = 400
-      printf "%d\n", p + 0.5
-    }' "$RECENT_FILE" 2>/dev/null)
-  [[ $f =~ ^[0-9]+$ ]] || return 0
-  (( f < A_LOW )) && col=" | color=red"
-  (( f > A_HIGH )) && col=" | color=orange"
-  fmt_into ft "$f"
-  echo "$(tr_ "$T_FORECAST" "m=$FORECAST_MIN" "v=$ft" "u=$UNIT_TXT")${col:- | $NOOP}"
-}
 # check_predictive_alert: called for a fresh reading that is still above the low threshold.
 check_predictive_alert() {
   local eta lo

@@ -53,15 +53,15 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
 | `TIR_TARGET` | `70` | your own goal for the time in range in per cent (0 = no goal); shown as a progress bar in *Last 24 h* and in the reports, see [Reports](reports.md#reports) |
-| `NOTE_RECENT` | `3` | how many of your last distinct notes appear as one-click *Again: …* notes (0 = none, at most 5) |
-| `PDF_BROWSER` | empty | full path of a Chromium-based browser for *Reports → Save as PDF* (empty = Chrome, Edge, Brave or Chromium from `/Applications`) |
+| `NOTE_RECENT` | `3` | how many of your last distinct notes appear in the *Recent* submenu of *Notes* as one-click notes (0 = none, at most 5) |
+| `PDF_BROWSER` | empty | full path of a Chromium-based browser for *Reports → More… → Save as PDF* (empty = Chrome, Edge, Brave or Chromium from `/Applications`) |
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
 | `ALERT_LOW_NIGHT` / `ALERT_HIGH_NIGHT` | `0` / `0` | other low and high limits for the alerts and for the colour of the value during the night (`NIGHT_START`-`NIGHT_END`), in your unit; `0` = the same as by day. Reports and statistics keep the day limits. A night low limit must be below `GLUCOSE_HIGH`, a night high limit above `GLUCOSE_LOW` |
 | `QUIET_HOURS` | empty | quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts); ranges `HH:MM-HH:MM` separated by `;`, up to four, a range may span midnight (`23:00-06:30`); while they last the menu says until when |
 | `QUIET_HOURS_WEEKEND` | empty | quiet hours for Saturdays and Sundays instead of `QUIET_HOURS` (empty = the same); the day of the current time decides |
-| `FORECAST_MIN` | `30` | the dropdown line "In 30 min: about X" (0 = off, at most 60), shown only when the trend of the last 10 minutes is clear |
-| `ACTIVITY_WORDS` / `DOSE_WORDS` | translated defaults | words (separated by `;`) that make a note an activity or a dose tick under the report's daily profile; meals use `MEAL_WORDS` |
+| `ACTIVITY_WORDS` | translated defaults | words (separated by `;`) that make a note an activity: a 💪 in front of it in the *Notes* menu and a tick under the report's daily profile; meals use `MEAL_WORDS` (🍎) |
+| `INSULIN_WORDS` | translated defaults | words (separated by `;`) that put a 💉 in front of a note in the *Notes* menu (empty = none) |
 | `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
 | `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; see [Saved reports](reports.md#saved-reports) |
 | `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Saved reports](reports.md#saved-reports) |

@@ -40,8 +40,11 @@ test_last_24h_numbers() {
   assert_contains "$out" "--Below: ${pb}%   Above: ${pa}%" "share below and above the range"
   assert_contains "$out" "--In range (70–180 mg/dL): $(( 100 - pb - pa ))%" "time in range"
   assert_contains "$out" "--Variability: SD $sd mg/dL, CV ${cv}%" "standard deviation and CV"
-  assert_contains "$out" "--Below 70: 1x, 21 min in total, lowest 60 mg/dL" "the 21 minute low episode"
+  assert_contains "$out" "--Below 70: 1x, 21 min, lowest 60 mg/dL" "the 21 minute low episode"
   assert_match "$out" 'Last 24 h \([0-9]+ h of data\)  ' "the header says how much data there is"
+  local spark; spark=$(printf '%s\n' "$out" | grep '^Last 24 h' | head -1 | sed -e 's/ | shell=.*//' -e 's/^.*  //')
+  assert_eq "$(( $(printf '%s' "$spark" | wc -m) <= 13 ? 1 : 0 ))" "1" "the chart in the header has one character per two hours, at most 13 (it was 25 once, which made the menu wide)"
+  assert_match "$spark" '^[▁▂▃▄▅▆▇█·]+$' "and only chart characters"
 }
 
 test_last_24h_in_mmol() {
@@ -159,9 +162,9 @@ test_last_24h_goal_line() {
   local i
   for (( i = 0; i < 9; i++ )); do put_row $(( NOW0 - (10 - i) * 600 )) $(( i == 0 ? 250 : 120 )); done   # 1 high, 8 in range, plus the current 140: 9 of 10 in range
   local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0)
-  assert_contains "$out" "--Goal 70%: ▰▰▰▰▰▰▰▰▰▰ reached (90%)" "the default goal of 70% is reached, the bar is full"
+  assert_contains "$out" "--Goal 70%: ▰▰▰▰▰▰▰▰▰▰ reached" "the default goal of 70% is reached, the bar is full"
   out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=95)
-  assert_contains "$out" "--Goal 95%: ▰▰▰▰▰▰▰▰▰▱ 5 points to go (90%)" "a higher goal: the bar is partly filled and the missing points are shown"
+  assert_contains "$out" "--Goal 95%: ▰▰▰▰▰▰▰▰▰▱ 5 points to go" "a higher goal: the bar is partly filled and the missing points are shown"
   assert_not_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=0)" "Goal" "0 hides the goal"
   assert_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 LANG_CODE=pl)" "--Cel 70%:" "Polish"
 }

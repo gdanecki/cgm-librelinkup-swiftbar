@@ -143,7 +143,7 @@ main() {
   # is silent) the no-data alert, computed from the age of the last known reading.
   if [ -n "$age" ]; then
     if [ -z "$offline" ] && (( age < STALE_MIN )); then
-      (( FORECAST_MIN > 0 || ((ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON)) )) && [ -n "${epoch:-}" ] && update_recent
+      (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
       check_alert "$val" "$arrow"
       check_predictive_alert
       check_predictive_high_alert
@@ -164,7 +164,6 @@ main() {
   [ -n "$delta_txt" ] && info_row "$delta_txt"
   sensor_txt=$(print_sensor); [ -n "$sensor_txt" ] && info_row "$sensor_txt"
   print_patient
-  [ -z "$stale" ] && [ -z "$offline" ] && print_forecast
   # While alerts are snoozed, say until when (a reading below 54 mg/dL still alerts).
   if snoozed; then
     fmt_into urgent_txt "$URGENT_LOW"

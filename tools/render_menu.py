@@ -23,7 +23,8 @@ for line in lines[1:]:
     if line == "---": items.append(("sep", "", "", [])); continue
     if line.startswith("--"):
         if items and items[-1][0] == "item":
-            t, p = split(line[2:]); items[-1][3].append((t, p))
+            depth = (len(line) - len(line.lstrip("-"))) // 2          # "--" is the first level, "----" the second (shown indented)
+            t, p = split(line.lstrip("-")); items[-1][3].append((("   " * (depth - 1)) + t, p))
         continue
     if line.strip() == "": continue
     t, p = split(line); items.append(("item", t, p, []))

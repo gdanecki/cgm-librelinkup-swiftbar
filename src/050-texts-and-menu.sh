@@ -50,31 +50,48 @@ note_preset_ok() {
   for c in '"' "'" '|' '\' '`' '$' '=' '<' '>'; do [[ $p == *"$c"* ]] && return 1; done
   [[ $p != *[[:cntrl:]]* ]]
 }
+# note_icons TEXT: the symbols that go in front of a note in the menu, each for the words in a list: an apple for a meal (MEAL_WORDS), a flexed arm
+# for activity (ACTIVITY_WORDS) and a syringe for insulin (INSULIN_WORDS); a space follows them. Only the menu label has them: the text that is saved
+# stays as it is.
+note_icons() {
+  local ic=""
+  is_meal_note "$1" && ic="🍎"
+  note_in_list "$1" "${ACTIVITY_WORDS-$T_ACTIVITY_WORDS}" && ic="$ic💪"
+  note_in_list "$1" "${INSULIN_WORDS-$T_INSULIN_WORDS}" && ic="$ic💉"
+  [ -n "$ic" ] && printf '%s ' "$ic"
+  return 0
+}
 print_note_presets() {
   local presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p cnt=0 IFS=';'
   for p in $presets; do
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
     if [ -z "$p" ] || (( ${#p} > 30 )) || ! note_preset_ok "$p"; then continue; fi
-    echo "--$(tr_ "$T_TOOL_NOTE_PRESET" "n=$p") | shell=$SELF param1=--note param2=\"$p\" terminal=false"
+    echo "--$(note_icons "$p")$(tr_ "$T_TOOL_NOTE_PRESET" "n=$p") | shell=$SELF param1=--note param2=\"$p\" terminal=false refresh=true"
     (( ++cnt >= 6 )) && break
   done
 }
-# print_note_recent: the last NOTE_RECENT distinct notes you wrote (newest first), as one-click notes, apart from the presets and the notes that are not
-# safe in a menu parameter.
+# print_note_recent: the last NOTE_RECENT distinct notes you wrote (newest first), as one-click notes in a submenu "Recent" (one level deeper), apart from
+# the presets and the notes that are not safe in a menu parameter. No note, no submenu. "Clear recent notes" (--note --clear-recent) remembers how many
+# lines notes.csv has (cache/recent.cleared): only the notes added after that are offered again; the notes themselves stay in the file.
 print_note_recent() {
-  local f="$LOG_DIR/notes.csv" line t cnt=0 seen=";" presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p IFS
+  local f="$LOG_DIR/notes.csv" line t cnt=0 seen=";" presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p rec="" cleared=0 IFS
   (( NOTE_RECENT > 0 )) && [ -s "$f" ] || return 0
+  [ -r "$CACHE_DIR/recent.cleared" ] && read -r cleared < "$CACHE_DIR/recent.cleared"; [[ $cleared =~ ^[0-9]{1,9}$ ]] || cleared=0
   IFS=';'; for p in $presets; do p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}; seen="$seen$p;"; done; unset IFS
   while IFS= read -r line; do
-    [[ $line == *,*,*,* ]] || continue
+    [[ $line == *,*,*,* && $line != "epoch,date,time,note" ]] || continue            # not the header
     t=${line#*,}; t=${t#*,}; t=${t#*,}
     t=${t#"${t%%[![:space:]]*}"}; t=${t%"${t##*[![:space:]]}"}
     if [ -z "$t" ] || (( ${#t} > 30 )) || ! note_preset_ok "$t"; then continue; fi
     [[ $seen == *";$t;"* ]] && continue
     seen="$seen$t;"
-    echo "--$(tr_ "$T_TOOL_NOTE_RECENT" "n=$t") | shell=$SELF param1=--note param2=\"$t\" terminal=false"
+    rec="$rec----$(note_icons "$t")$(tr_ "$T_TOOL_NOTE_PRESET" "n=$t") | shell=$SELF param1=--note param2=\"$t\" terminal=false refresh=true"$'\n'
     (( ++cnt >= NOTE_RECENT )) && break
-  done < <(tail -n 60 "$f" 2>/dev/null | sed '1!G;h;$!d')
+  done < <(tail -n +$(( 10#$cleared + 1 )) "$f" 2>/dev/null | tail -n 60 | sed '1!G;h;$!d')
+  if [ -n "$rec" ]; then
+    echo "--$T_TOOL_RECENT | $NOOP"; printf '%s' "$rec"
+    echo "----$T_TOOL_RECENT_CLEAR | shell=$SELF param1=--note param2=--clear-recent terminal=false refresh=true"
+  fi
   return 0
 }
 # print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
@@ -87,7 +104,7 @@ print_note_undo() {
   t=${last#*,}; t=${t#*,}; t=${t#*,}
   t=${t//|/ }; t=${t//[[:cntrl:]]/}
   (( ${#t} > 30 )) && t="${t:0:29}…"
-  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false"
+  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
 }
 # cfg_warn_text I: the text of the I-th configuration warning, in the user's language.
 cfg_warn_text() {
@@ -118,8 +135,8 @@ print_footer() {
   # and the one-click presets. Needs logging, and an absolute, safe script path.
   if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_NOTES | $NOOP"
-    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
-    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false"
+    echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false refresh=true"
+    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false refresh=true"
     print_note_presets
     print_note_recent
     print_note_undo
@@ -135,20 +152,19 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
   fi
-  # Reports menu: HTML reports (7, 14 and 30 days) from the log; the plugin script itself is started with --report.
+  # Reports menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_REPORTS | $NOOP"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
-    echo "--$(tr_ "$T_TOOL_REPORT" "n=30") | shell=$SELF param1=--report param2=30 terminal=false"
-    echo "--$T_TOOL_VISIT | shell=$SELF param1=--visit param2=14 terminal=false"
-    echo "--$(tr_ "$T_TOOL_PDF" "n=14") | shell=$SELF param1=--pdf param2=14 terminal=false"
-    echo "--$(tr_ "$T_TOOL_PDF" "n=30") | shell=$SELF param1=--pdf param2=30 terminal=false"
-    echo "--$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
-    echo "--$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
-    echo "--$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
-    echo "--$T_TOOL_COMPARE | shell=$SELF param1=--compare param2=ask terminal=false"
-    if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "--$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
+    # everything else is one level deeper, in "More…" (a submenu of the submenu: four dashes)
+    echo "--$T_TOOL_MORE | $NOOP"
+    echo "----$T_TOOL_VISIT | shell=$SELF param1=--visit param2=14 terminal=false"
+    echo "----$(tr_ "$T_TOOL_PDF" "n=14") | shell=$SELF param1=--pdf param2=14 terminal=false"
+    echo "----$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
+    echo "----$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
+    echo "----$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
+    if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "----$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
   # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
   if [ -n "${INFO_ROWS:-}" ]; then

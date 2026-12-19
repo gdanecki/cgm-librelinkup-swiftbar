@@ -1,0 +1,4 @@
+#!/bin/bash
+# Fake ps (only what the diagnostics ask for: the names of the processes): nothing runs, unless FK_PS_SWIFTBAR is set.
+[ -n "${FK_PS_SWIFTBAR:-}" ] && echo SwiftBar
+exit 0

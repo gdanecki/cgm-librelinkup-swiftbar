@@ -27,7 +27,7 @@ Info                                   <- submenu: time of the measurement, chan
   reached (and "rising" before the high one), optional high glucose, and "no data" when readings stop arriving.
 - **Sensor** line: age of the current sensor and time left, with a one-time alert before it ends.
 - **Last 24 h** submenu: hourly chart, min / max / average, time in range, variability (SD, CV) and low episodes.
-- **HTML reports** (7, 14 or 30 days, a month, or any range of dates; optionally saved weekly and monthly): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
+- **HTML reports** (7 or 14 days, a month, or any range of dates; optionally saved weekly and monthly): time in ranges, an AGP-style daily profile, a comparison with the previous period and a
   day-by-day table; **CSV export** of the log.
 - **Several people**: an account that follows more than one person can choose whom to show (`LLU_PATIENT`).
 - **Diagnostics** (`--doctor`, or *Tools → Diagnostics*): checks the tools, settings, Keychain, connection, logs and SwiftBar, and prints a report that is safe to share.
