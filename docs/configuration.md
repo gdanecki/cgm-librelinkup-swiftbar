@@ -133,8 +133,8 @@ To add a language, copy `i18n/en.lang` to `i18n/<code>.lang` and translate the v
 **English is built into the script**, so the menu is complete even when the `i18n/` folder cannot be found (a script copied
 without its folder, a broken install). Only the other languages need the files; if your language is not English and the
 folder is missing, the plugin shows English plus a *Translations folder (i18n/) not found* warning. `i18n/en.lang` stays
-the one place to edit the English texts: after changing it run `tools/sync-en-lang.sh` to refresh the copy inside the
-script (`tools/sync-en-lang.sh --check` verifies it, handy for CI or a pre-commit hook).
+the one place to edit the English texts: after changing it run `tools/build.sh` to refresh the copy inside the
+script (`tools/build.sh --check` verifies it, handy for CI or a pre-commit hook).
 
 ## Logging
 

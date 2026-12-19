@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-19
+
+### Changed
+- **The source is split into pieces**: `src/NNN-name.sh` (20 files of 30-440 lines) joined by `tools/build.sh` into the one script SwiftBar loads, together with the English texts of `i18n/en.lang`. The built script is unchanged apart from a comment; it is still committed, `tools/build.sh --check` (in CI and in the tests) verifies it, and `tools/sync-en-lang.sh` is gone (the build does its job).
+
 ## [1.24.0] - 2026-12-19
 
 ### Added
@@ -424,7 +429,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.25.0...HEAD
+[1.25.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.21.0...v1.22.0

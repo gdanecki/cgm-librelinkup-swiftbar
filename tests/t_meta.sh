@@ -6,7 +6,7 @@ SCRIPT="$ROOT/cgm-librelinkup-swiftbar.1m.sh"
 
 test_all_scripts_parse_under_bash_3_2() {
   local f
-  for f in "$SCRIPT" "$ROOT/install.sh" "$ROOT/tools/sync-en-lang.sh" "$ROOT/tests/run.sh" "$ROOT"/tests/t_*.sh "$ROOT/tests/lib.sh" "$ROOT"/tests/fakes/*; do
+  for f in "$SCRIPT" "$ROOT/install.sh" "$ROOT/tools/build.sh" "$ROOT/tests/run.sh" "$ROOT"/tests/t_*.sh "$ROOT/tests/lib.sh" "$ROOT"/tests/fakes/*; do
     case $(head -1 "$f") in "#!/bin/bash"*) ;; "#!/bin/sh"*) continue ;; *) continue ;; esac
     if /bin/bash -n "$f" 2>"$SB/err"; then ok "bash -n ${f#$ROOT/}"; else fail "bash -n ${f#$ROOT/}" "$(cat "$SB/err")"; fi
   done
@@ -15,7 +15,7 @@ test_all_scripts_parse_under_bash_3_2() {
 
 test_scripts_are_executable() {
   local f
-  for f in cgm-librelinkup-swiftbar.1m.sh install.sh tools/sync-en-lang.sh tests/run.sh; do
+  for f in cgm-librelinkup-swiftbar.1m.sh install.sh tools/build.sh tests/run.sh; do
     if [ -x "$ROOT/$f" ]; then ok "$f is executable"; else fail "$f is not executable"; fi
   done
 }
@@ -45,8 +45,14 @@ test_translations_are_complete() {
   assert_eq "$(grep -c '[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]' "$ROOT/i18n/en.lang")" "0" "en.lang has no Polish characters"
 }
 
-test_embedded_english_is_in_sync() {
-  "$ROOT/tools/sync-en-lang.sh" --check >"$SB/out" 2>&1; assert_eq "$?" "0" "the English texts built into the script match i18n/en.lang ($(cat "$SB/out" | head -1))"
+test_the_script_is_built_from_src() {
+  "$ROOT/tools/build.sh" --check >"$SB/out" 2>&1; assert_eq "$?" "0" "the plugin script is what src/ and i18n/en.lang give: $(head -1 "$SB/out") (run tools/build.sh after editing them)"
+  assert_eq "$(ls "$ROOT"/src/[0-9][0-9][0-9]-*.sh | wc -l | tr -d ' ')" "$(ls "$ROOT"/src/*.sh | wc -l | tr -d ' ')" "every file in src/ is a numbered piece (NNN-name.sh), so none is left out of the build"
+  local p n=0
+  for p in "$ROOT"/src/*.sh; do [ -s "$p" ] && n=$((n + 1)); done
+  assert_eq "$n" "$(ls "$ROOT"/src/*.sh | wc -l | tr -d ' ')" "and none is empty"
+  assert_eq "$(grep -c '^# BEGIN EMBEDDED en.lang' "$ROOT"/src/*.sh | awk -F: '{ s += $2 } END { print s }')" "1" "the English texts have their one place in src/"
+  assert_contains "$(sed -n 1,20p "$SCRIPT")" "This file is BUILT" "the built script says it is built"
 }
 
 test_script_comments_are_english() {

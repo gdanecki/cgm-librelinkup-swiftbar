@@ -67,4 +67,4 @@ through `printf -v` and indirect expansion, which ShellCheck cannot follow.
 
 Add a function named `test_something` to the matching file; it runs in its own sandbox. Use `plug VAR=VALUE ...` to run the plugin
 (`plug -- --report 7` passes arguments), `assert_eq / assert_contains / assert_match / assert_file` and friends, and the
-`FK_*` knobs to shape the API's answers. When the English texts change, run `tools/sync-en-lang.sh`.
+`FK_*` knobs to shape the API's answers. When the sources in `src/` or the English texts change, run `tools/build.sh` (the tests run the built script).

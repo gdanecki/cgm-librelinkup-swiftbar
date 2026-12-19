@@ -1,0 +1,47 @@
+# --- i18n: loading the texts ---------------------------------------------------------------
+# SwiftBar treats every file in its plugin folder as a plugin, so translations must NOT live there.
+# The i18n directory is looked up in this order: next to the script (after resolving symlinks, i.e. in the clone
+# of the repository), then in the working directory ($BASE/i18n).
+# find_i18n_dir: sets SCRIPT_DIR (where the script really is, symlinks resolved) and I18N_DIR (empty when there is none).
+find_i18n_dir() {
+  local src t d
+  src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    t=$(readlink "$src"); [[ $t == /* ]] && src=$t || src="${src%/*}/$t"
+  done
+  SCRIPT_DIR=${src%/*}; [[ $src == */* ]] || SCRIPT_DIR=.
+  [[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR=$(cd "$SCRIPT_DIR" 2>/dev/null && pwd)
+  I18N_DIR=""
+  for d in "$SCRIPT_DIR/i18n" "$BASE/i18n"; do
+    [ -n "$d" ] && [ -f "$d/en.lang" ] && { I18N_DIR=$d; break; }
+  done
+}
+find_i18n_dir
+
+# choose_language: sets LANG_CODE (the configured language, else the macOS one, else English) to a language that has a file.
+choose_language() {
+  local LANG_USER LANG_CACHE out lang_re want_lang
+  LANG_USER=$LANG_CODE   # value given by the user (for a warning when there is no language file)
+  if [ -z "$LANG_CODE" ]; then
+    # First preferred macOS language, e.g. "pl-PL" => "pl". The result is cached and recomputed
+    # only after the global macOS preferences change (file newer than the cache), because `defaults` is slow.
+    LANG_CACHE="$CACHE_DIR/lang"
+    if [ -r "$LANG_CACHE" ] && [ "$LANG_CACHE" -nt "$HOME/Library/Preferences/.GlobalPreferences.plist" ]; then
+      read -r LANG_CODE < "$LANG_CACHE"
+    else
+      out=$(defaults read -g AppleLanguages 2>/dev/null)
+      lang_re='"([a-z]{2,3})[-_"]'
+      [[ $out =~ $lang_re ]] && LANG_CODE=${BASH_REMATCH[1]} || LANG_CODE=en
+      ensure_dir "${LANG_CACHE%/*}"; echo "$LANG_CODE" > "$LANG_CACHE" 2>/dev/null
+    fi
+  fi
+  # The code ends up in a file path: letters only, and the matching file must exist; otherwise English.
+  want_lang=$LANG_CODE
+  [[ $LANG_CODE =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$LANG_CODE.lang" ]] \
+    || { [ -n "$LANG_USER" ] && [ -n "$I18N_DIR" ] && cfg_warn invalid LANG_CODE "$LANG_USER" en; LANG_CODE="en"; }
+  # No i18n folder at all (a copied script, a broken install): English is built in, but someone who wants another
+  # language should be told why they do not get it.
+  [ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
+}
+choose_language
+

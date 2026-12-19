@@ -120,7 +120,7 @@ default; see [Configuration](docs/configuration.md).
 `tests/run.sh` runs the whole test-suite (about a thousand checks, two to three minutes; plain bash, nothing is installed and your real
 settings are never touched). It runs the plugin as a black box against a simulated LibreLinkUp API and cross-checks the report
 and statistics with an independent Python calculation. See [tests/README.md](tests/README.md). GitHub Actions runs it on every
-push. After editing `i18n/en.lang` run `tools/sync-en-lang.sh` (the English texts are also built into the script).
+push. The script is built from the pieces in `src/` and `i18n/en.lang`: edit those, then run `tools/build.sh` and commit the built script with them (see `CONTRIBUTING.md`).
 
 ## License
 

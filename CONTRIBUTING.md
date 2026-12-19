@@ -14,10 +14,13 @@ Needs macOS, [SwiftBar](https://github.com/swiftbar/SwiftBar), `jq`, and for the
 
 ## The rules of the code
 
-- One bash script, **bash 3.2** (the `/bin/bash` of macOS): no associative arrays, no `${var,,}`, no `mapfile`. Prefer built-ins
+- One bash script, **bash 3.2**, built from pieces: the source lives in `src/NNN-name.sh` (joined in the order of the names, nothing added),
+  and `tools/build.sh` writes the single `cgm-librelinkup-swiftbar.1m.sh` that SwiftBar loads. **Edit `src/`, never the built script**, run
+  `tools/build.sh`, and commit both (CI runs `tools/build.sh --check`). Adding a piece is just a new `src/NNN-name.sh` with a number between its neighbours.
+  Rules for the code itself: (the `/bin/bash` of macOS): no associative arrays, no `${var,,}`, no `mapfile`. Prefer built-ins
   to new processes; the script runs every minute.
 - Comments, documentation and commit messages are in English. User-visible texts are **not** hard-coded: add a key to
-  `i18n/en.lang` and `i18n/pl.lang` (same keys in both), then run `tools/sync-en-lang.sh` because the English copy is also built
+  `i18n/en.lang` and `i18n/pl.lang` (same keys in both), then run `tools/build.sh` because the English copy is also built
   into the script.
 - Treat everything from the network, the config file and translation files as untrusted (see [SECURITY.md](SECURITY.md)).
 - Document a new setting in `docs/configuration.md` and `config.example`, and add a line to `CHANGELOG.md` under `[Unreleased]`.
@@ -29,7 +32,7 @@ tests/run.sh                    # the whole suite, two to three minutes (see tes
 tests/run.sh report             # only tests/t_report.sh
 shellcheck -S style cgm-librelinkup-swiftbar.1m.sh install.sh tools/*.sh      # the plugin, the installer and the tools: clean down to style notes (CI uses ShellCheck 0.12.0)
 shellcheck -S warning tests/*.sh tests/fakes/*                                # the tests: warnings and errors
-tools/sync-en-lang.sh --check
+tools/build.sh --check
 ```
 
 Add a test for every behaviour you change. Tests run the plugin as a black box in a throw-away `HOME` against fake `curl`,
