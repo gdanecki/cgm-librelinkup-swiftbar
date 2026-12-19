@@ -202,5 +202,21 @@ test_every_menu_line_has_at_most_one_separator() {
   assert_eq "$bad" "" "no line has two ' | ' parameter separators"
 }
 
+test_recent_notes_are_one_click_notes() {
+  mkdir -p "$BASE/log"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Coffee\n2,2026-01-01,09:00,Meal\n3,2026-01-01,10:00,Walk 20\n4,2026-01-01,11:00,Coffee\n5,2026-01-01,12:00,bad"quote\n6,2026-01-01,13:00,Tea\n' > "$BASE/log/notes.csv"
+  local out; out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" '--Again: Tea | shell=' "the newest note is offered again"
+  assert_contains "$out" 'param1=--note param2="Tea" terminal=false' "it saves its own text"
+  assert_contains "$out" '--Again: Coffee | shell=' "an earlier note"
+  assert_contains "$out" '--Again: Walk 20 | shell=' "three in all"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^--Again: Coffee')" "1" "a note written twice is offered once"
+  assert_not_contains "$out" "Again: Meal" "a preset is not offered twice"
+  assert_not_contains "$out" 'Again: bad' "and a note that is not safe in a menu parameter is left out"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_RECENT=1)" | grep -c '^--Again: ')" "1" "NOTE_RECENT limits the number"
+  assert_eq "$(printf '%s\n' "$(plug LOG_ENABLED=1 NOTE_RECENT=0)" | grep -c '^--Again: ')" "0" "0 switches them off"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Jeszcze raz: Tea" "Polish"
+}
+
 run_tests
 finish

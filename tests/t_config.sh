@@ -177,5 +177,13 @@ test_setup_in_the_menu() {
   assert_contains "$out" "Setup… | shell=$SB/plugin.sh param1=--setup terminal=false refresh=true" "...and a line to start the setup right there"
 }
 
+test_goal_and_recent_notes_are_limited() {
+  conf 'TIR_TARGET=150' 'NOTE_RECENT=9'
+  local out; out=$(plug LLU_CONFIG=$SB/conf)
+  assert_contains "$out" "Configuration warnings (2)" "both are counted"
+  assert_contains "$out" "invalid value of TIR_TARGET ('150'), using default 100" "a goal above 100% is cut to 100"
+  assert_contains "$out" "invalid value of NOTE_RECENT ('9'), using default 5" "at most five recent notes"
+}
+
 run_tests
 finish

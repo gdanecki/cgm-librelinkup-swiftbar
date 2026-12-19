@@ -14,7 +14,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 [examples/report-7d.pdf](examples/report-7d.pdf) (and the page itself: [examples/report-7d.html](examples/report-7d.html)). It contains:
 
 - **Summary**: readings, data coverage, mean, GMI (only with 70% coverage), standard deviation, CV, lowest and highest.
-- **Time in ranges**: a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
+- **Time in ranges** (with a small progress bar towards your own goal, `TIR_TARGET`, default 70%): a bar with five ranges (very low `<54`, low `54`-`GLUCOSE_LOW`, in range, high up to `250`,
   very high `>250` mg/dL; shown in your unit). The neighbouring colours melt into each other over a few per cent of the bar.
 - **Against the consensus targets**: the time in range, below 70 and 54, above 180 and 250 mg/dL, and the CV, each with the international target
   (Battelino et al., 2019, for adults with type 1 or 2 diabetes) and whether it is met. It uses the consensus's fixed limits, not your own range.
@@ -61,7 +61,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Analysis and gentle suggestions** at the bottom: plain observations made by fixed rules from the numbers above, each with a general, non-binding
   idea for a steadier (more linear) curve. It covers variability (CV against the 36% consensus target), time in range, below and above range,
   the hours where the curve is highest, lowest and least predictable, nights against days, weekends against weekdays, low episodes that
-  cluster at one time of day, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
+  cluster at one time of day, **repeating patterns** (an hour of the day at which the average was above the high or below the low limit on most days; a word that starts the notes shortly before most low episodes; a word whose notes are followed by a clear rise), your own goal for the time in range, the typical rise after meals (from your notes) and the change since the previous period. It never mentions
   medication doses, only points to your care team, and needs at least 30% data coverage. These are not medical advice.
 
 Besides the last 7, 14 or 30 days, a report can cover **this month** (so far), **last month**, any calendar month (`--report 2026-11`) or a range of dates,
@@ -85,7 +85,10 @@ use a page of ink. A sample is in [examples/report-7d-dark.html](examples/report
 
 You can also run it from a terminal: `~/SwiftBar/cgm-librelinkup-swiftbar.1m.sh --report 30` (1-365 days; the file
 name carries the number of days). It needs logging, and it is only as good as the log: gaps in the log are gaps in
-the report. The page has a print stylesheet, so *Print → Save as PDF* in the browser gives a tidy handout. Like everything
+the report. The page has a print stylesheet, so *Print → Save as PDF* in the browser gives a tidy handout.
+*Reports → Save as PDF: last 14 / 30 days* (or `--pdf [DAYS]`) does it in one click: it makes the report and has a Chromium-based browser (Chrome, Edge, Brave or
+Chromium from `/Applications`, or the one in `PDF_BROWSER`) print it to a PDF without opening a window, then reveals the file next to the HTML one. Without such a
+browser the report is opened and a notification says to press Cmd+P. Like everything
 here it is an overview of CGM numbers, not medical advice. The report is meant for talking
 the patterns through with your diabetes care team.
 

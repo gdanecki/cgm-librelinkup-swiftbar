@@ -1,0 +1,4 @@
+#!/bin/bash
+# a stand-in for a Chromium-based browser: "prints" the page to the file given as --print-to-pdf=FILE
+echo "fakechrome $*" >> "$SB/chrome.log"
+for a in "$@"; do case $a in --print-to-pdf=*) printf '%%PDF-fake\n' > "${a#--print-to-pdf=}" ;; esac; done

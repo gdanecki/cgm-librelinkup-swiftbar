@@ -48,7 +48,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.20.0)
+  About / documentation (v1.21.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -78,6 +78,9 @@ Besides the basics the submenu shows the **variability** (standard deviation and
 below `GLUCOSE_LOW` (gaps of up to 20 minutes do not split a run), how many minutes they lasted in total and the lowest
 value. When the log covers fewer than 23 of the last 24 hours the header says so (`Last 24 h (7 h of data)`), so the
 numbers are not mistaken for a full day.
+
+With `TIR_TARGET` (your own goal for the time in range, default 70%) the submenu adds a goal line with a ten-step bar (`▰▰▰▰▰▰▱▱▱▱`) and
+says whether the goal is reached or how many points are missing. `TIR_TARGET=0` hides it.
 
 ## GMI (estimated A1C)
 
@@ -129,6 +132,8 @@ only for readings that have an epoch (everything logged since version 1.6.0). A 
 One-click presets (`NOTE_PRESETS`, default *Meal;Insulin;Exercise* in your language) sit in the same *Notes* menu under the dialog entry and save their own text
 without asking; give your own list separated by `;` (at most 6 entries of up to 30 characters; entries containing quotes, `|`, `=`, `\`,
 `<`, `>`, `$` or a backtick are ignored because they go into a quoted menu parameter), or set it empty to hide them.
+Below the presets the menu offers your last distinct notes as *Again: …* (`NOTE_RECENT`, default 3, 0 = none), so a note you write often is one click away
+after the first time; the ones that are already presets, and the ones that are not safe in a menu parameter, are left out.
 
 ## Several people on one account
 

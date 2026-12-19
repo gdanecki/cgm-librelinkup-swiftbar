@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.20.0</xbar.version>
+# <xbar.version>v1.21.0</xbar.version>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -20,7 +20,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.20.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.21.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -55,7 +55,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -149,6 +149,11 @@ apply_settings() {
   *) cfg_warn invalid REPORT_THEME "$REPORT_THEME" auto; REPORT_THEME=auto ;;
 esac
 flag REPORT_AUTO 0        # save a weekly (Sunday evening) and a monthly report to report/archive and say so in a notification
+num TIR_TARGET 70             # your goal for the time in range, in per cent (0 = no goal)
+if (( TIR_TARGET > 100 )); then cfg_warn invalid TIR_TARGET "$TIR_TARGET" 100; TIR_TARGET=100; fi
+num NOTE_RECENT 3             # one-click notes: the last distinct notes you wrote (0 = none, at most 5)
+if (( NOTE_RECENT > 5 )); then cfg_warn invalid NOTE_RECENT "$NOTE_RECENT" 5; NOTE_RECENT=5; fi
+PDF_BROWSER=${PDF_BROWSER:-}  # a Chromium-based browser used for "Save as PDF" (empty = look for Chrome, Edge, Brave, Chromium)
 num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HIGH for this many minutes without a break (0 = off)
   flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
   thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
@@ -606,6 +611,23 @@ T_SETUP_YES="Yes"
 T_SETUP_NO="No"
 T_SETUP_AUTO="automatic"
 T_SETUP_PASSWORD="There is no password for {e} in the Keychain yet. Open Terminal to type it there now? (It is asked for by the system, never put in a dialog.)"
+
+# time-in-range goal, patterns, PDF, recent notes
+T_STATS_GOAL="Goal {g}%: {bar} {st}"
+T_STATS_GOAL_MET="reached ({r}%)"
+T_STATS_GOAL_TODO="{d} points to go ({r}%)"
+T_AN_GOAL_MET="Your own goal for the time in range is {g}%: you are at {tir}%, so it is reached."
+T_AN_GOAL_MISS="Your own goal for the time in range is {g}%: you are at {tir}%, {d} points short."
+T_AN_PAT_HIGH="Around {h}:00 the average was above the high limit on {k} of {n} days. A repeating high at one time of day usually has one repeating cause (a meal, a dose, a habit), which is easier to find than a random one."
+T_AN_PAT_LOW="Around {h}:00 the average was below the low limit on {k} of {n} days. A low that comes back at the same time of day is worth discussing with your care team."
+T_AN_PAT_NOTE_LOWS="{k} of {c} low episodes came within 3 hours after a note starting with “{w}”. It may be a coincidence, but it is worth a look."
+T_AN_PAT_NOTE_RISE="After notes starting with “{w}” ({n} times) the glucose rose on average by {r} {u} within 3 hours."
+T_TOOL_PDF="Save as PDF: last {n} days"
+T_PDF_DONE="The PDF is saved"
+T_PDF_NOBROWSER="No Chromium-based browser (Chrome, Edge, Brave, Chromium) was found, so the report is opened instead: press Cmd+P and choose Save as PDF."
+T_REP_GOAL_MET="Your goal: {g}% in range. Reached ({r}%)."
+T_REP_GOAL_TODO="Your goal: {g}% in range. {d} points to go ({r}%)."
+T_TOOL_NOTE_RECENT="Again: {n}"
 __EN_LANG__
 # END EMBEDDED en.lang
 
@@ -669,6 +691,24 @@ print_note_presets() {
     (( ++cnt >= 6 )) && break
   done
 }
+# print_note_recent: the last NOTE_RECENT distinct notes you wrote (newest first), as one-click notes, apart from the presets and the notes that are not
+# safe in a menu parameter.
+print_note_recent() {
+  local f="$LOG_DIR/notes.csv" line t cnt=0 seen=";" presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p IFS
+  (( NOTE_RECENT > 0 )) && [ -s "$f" ] || return 0
+  IFS=';'; for p in $presets; do p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}; seen="$seen$p;"; done; unset IFS
+  while IFS= read -r line; do
+    [[ $line == *,*,*,* ]] || continue
+    t=${line#*,}; t=${t#*,}; t=${t#*,}
+    t=${t#"${t%%[![:space:]]*}"}; t=${t%"${t##*[![:space:]]}"}
+    if [ -z "$t" ] || (( ${#t} > 30 )) || ! note_preset_ok "$t"; then continue; fi
+    [[ $seen == *";$t;"* ]] && continue
+    seen="$seen$t;"
+    echo "--$(tr_ "$T_TOOL_NOTE_RECENT" "n=$t") | shell=$SELF param1=--note param2=\"$t\" terminal=false"
+    (( ++cnt >= NOTE_RECENT )) && break
+  done < <(tail -n 60 "$f" 2>/dev/null | sed '1!G;h;$!d')
+  return 0
+}
 # print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
 # could start a SwiftBar parameter ("|"), since a note is free text.
 print_note_undo() {
@@ -713,6 +753,7 @@ print_footer() {
     echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false"
     echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false"
     print_note_presets
+    print_note_recent
     print_note_undo
   fi
   # Alerts menu: the alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
@@ -732,6 +773,8 @@ print_footer() {
     echo "--$(tr_ "$T_TOOL_REPORT" "n=7") | shell=$SELF param1=--report param2=7 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=14") | shell=$SELF param1=--report param2=14 terminal=false"
     echo "--$(tr_ "$T_TOOL_REPORT" "n=30") | shell=$SELF param1=--report param2=30 terminal=false"
+    echo "--$(tr_ "$T_TOOL_PDF" "n=14") | shell=$SELF param1=--pdf param2=14 terminal=false"
+    echo "--$(tr_ "$T_TOOL_PDF" "n=30") | shell=$SELF param1=--pdf param2=30 terminal=false"
     echo "--$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
     echo "--$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
     echo "--$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
@@ -1425,6 +1468,20 @@ END {
     for (k = 0; k <= 14; k++) printf "|%s", ((i, k) in nc ? nc[i, k] : "")
     printf "\n"
   }
+  # --- patterns: the hour of the day at which the hourly mean of a date was above the high limit (PH) or below the low one (PL) on most dates
+  if (nd >= 5) {
+    for (hh = 0; hh < 24; hh++) {
+      pn = 0; pk = 0; pq = 0
+      for (i = 1; i <= nd; i++) { k = dord[i] SUBSEP hh
+        if (mhc[k] >= 3) { pn++; m = mhs[k] / mhc[k]; if (m > hi) pk++; if (m < lo) pq++ } }
+      if (pn >= 5) {
+        if (pk > phk[0] || (pk == phk[0] && pk > 0 && pk * pn > phk[0] * phn[0])) { phk[0] = pk; phn[0] = pn; phh[0] = hh }
+        if (pq > plk[0] || (pq == plk[0] && pq > 0 && pq * pn > plk[0] * pln[0])) { plk[0] = pq; pln[0] = pn; plh[0] = hh }
+      }
+    }
+    if (phk[0] > 0) printf "PH|%d|%d|%d\n", phh[0], phn[0], phk[0]
+    if (plk[0] > 0) printf "PL|%d|%d|%d\n", plh[0], pln[0], plk[0]
+  }
   # --- heat map (SVG): every date x hour for a period of up to 31 days, otherwise weekday x hour; time in ranges by hour
   Wd = 720; hl = 62; hcw = (Wd - hl - 8) / 24; hch = 14; htop = 16
   nrow = (days <= 31 ? nd : 7)
@@ -1737,6 +1794,28 @@ is_meal_note() {
   return $r
 }
 
+# note_words NOTES: "N|epoch|word" for every note (the first word of its text, lower case; notes without a usable word are skipped).
+# The rows are "epoch,date,time,text".
+note_words() {
+  awk -F, '$1 ~ /^[0-9]+$/ { split($4, tk, /[ \t]+/); w = tolower(tk[1]); sub(/[.,;:!?]+$/, "", w)
+           if (length(w) >= 3 && length(w) <= 20 && w !~ /[|]/) print "N|" $1 "|" w "|" NR }' <<<"$1"
+}
+# pattern_note_lows NOTES OUT: "episodes word count": the word that starts the most notes written within 3 hours before a low episode
+pattern_note_lows() {
+  { note_words "$1"; grep '^E|' <<<"$2" | awk -F'|' '$6 ~ /^[0-9]+$/ && $6 > 0 { print "E|" $6 }'; } |
+    awk -F'|' '$1 == "N" { nn++; ne[nn] = $2; nwd[nn] = $3 }
+               $1 == "E" { te++; for (i = 1; i <= nn; i++) if (ne[i] <= $2 && $2 - ne[i] <= 10800 && !((nwd[i], te) in sn)) { sn[nwd[i], te] = 1; cnt[nwd[i]]++ } }
+               END { for (w in cnt) if (cnt[w] > m || (cnt[w] == m && w < bw)) { m = cnt[w]; bw = w } print te + 0, (m > 0 ? bw : "-"), m + 0 }'
+}
+# pattern_note_rise NOTES OUT: "notes word rise": the word whose notes (at least 3) were followed by the biggest mean rise (the highest reading within
+# 3 hours minus the reading at the note, in mg/dL)
+pattern_note_rise() {
+  { note_words "$1" | awk -F'|' '{ print "W|" $4 "|" $3 }'; grep '^T|' <<<"$2" | awk -F'|' '{ print "T|" $2 "|" $3 "|" $4 }'; } |
+    awk -F'|' '$1 == "W" { wd[$2] = $3 }
+               $1 == "T" && $3 ~ /^[0-9.]+$/ && $4 ~ /^[0-9.]+$/ && ($2 in wd) { c[wd[$2]]++; r[wd[$2]] += $4 - $3 }
+               END { for (w in c) if (c[w] >= 3 && r[w] / c[w] > m) { m = r[w] / c[w]; bw = w; bc = c[w] } printf "%d %s %d\n", bc + 0, (bc > 0 ? bw : "-"), m + 0.5 }'
+}
+
 # report_analysis: the "Analysis and gentle suggestions" section at the bottom of the report: plain observations made by fixed
 # rules from the numbers computed above (consensus targets: CV up to 36%, time in range 70% or more, below range under 4% and very
 # low under 1%, above range under 25%), each with a general, non-binding idea. It reads the report's variables (it is called from
@@ -1751,6 +1830,9 @@ report_analysis() {
   tbr=$(( pvl + plw )); tar=$(( phg + pvh ))
   if (( cv <= 36 )); then an_add "$T_AN_CV_OK" "cv=$cv"; else an_add "$T_AN_CV_HIGH" "cv=$cv"; fi
   if (( pir >= 70 )); then an_add "$T_AN_TIR_OK" "tir=$pir"; else an_add "$T_AN_TIR_LOW" "tir=$pir"; fi
+  if (( TIR_TARGET > 0 && TIR_TARGET != 70 )); then
+    if (( pir >= TIR_TARGET )); then an_add "$T_AN_GOAL_MET" "g=$TIR_TARGET" "tir=$pir"; else an_add "$T_AN_GOAL_MISS" "g=$TIR_TARGET" "tir=$pir" "d=$(( TIR_TARGET - pir ))"; fi
+  fi
   (( tbr >= 4 || pvl >= 1 )) && an_add "$T_AN_TBR_HIGH" "tbr=$tbr" "vl=$pvl"
   (( tar >= 25 )) && an_add "$T_AN_TAR_HIGH" "tar=$tar"
   # when in the day it is highest, lowest and least predictable (hour-of-day medians and 5-95% spreads)
@@ -1790,6 +1872,20 @@ report_analysis() {
   # do the low episodes cluster at one time of the day?
   read -r a b c < <(awk -F'|' '$1 == "E" { h = substr($2, 12, 2) + 0; k[h]++; t++ } END { for (h in k) if (k[h] > m || (k[h] == m && h < bh)) { m = k[h]; bh = h } print t + 0, m + 0, bh + 0 }' <<<"$out")
   if (( a >= 3 && b >= 2 && b * 100 / a >= 40 )); then printf -v c '%02d' "$c"; an_add "$T_AN_LOWS_TIME" "k=$b" "c=$a" "h=$c"; fi
+  # repeating highs and lows at one time of the day
+  local pl pn pk
+  IFS='|' read -r _ pl pn pk <<<"$(grep -m1 '^PH|' <<<"$out")"
+  if [[ $pk =~ ^[0-9]+$ ]] && (( pn >= 5 && pk * 100 / pn >= 60 )); then printf -v pl '%02d' "$pl"; an_add "$T_AN_PAT_HIGH" "h=$pl" "k=$pk" "n=$pn"; fi
+  pk=""; IFS='|' read -r _ pl pn pk <<<"$(grep -m1 '^PL|' <<<"$out")"
+  if [[ $pk =~ ^[0-9]+$ ]] && (( pn >= 5 && pk * 100 / pn >= 40 )); then printf -v pl '%02d' "$pl"; an_add "$T_AN_PAT_LOW" "h=$pl" "k=$pk" "n=$pn"; fi
+  # what the notes have in common with the lows (a note within 3 hours before a low episode) and with the rises (the first word of the note)
+  if [ -n "$nrows" ]; then
+    local nw nk nc nr nn2
+    read -r nc nw nk <<<"$(pattern_note_lows "$nrows" "$out")"
+    if (( nc >= 3 && nk >= 2 && nk * 100 / nc >= 50 )) && [ "$nw" != - ]; then an_add "$T_AN_PAT_NOTE_LOWS" "k=$nk" "c=$nc" "w=$nw"; fi
+    read -r nn2 nw nr <<<"$(pattern_note_rise "$nrows" "$out")"
+    if (( nn2 >= 3 && nr >= 50 )) && [ "$nw" != - ]; then fmt_into nr "$nr"; an_add "$T_AN_PAT_NOTE_RISE" "w=$nw" "n=$nn2" "r=$nr" "u=$u"; fi
+  fi
   # meals (when the notes allow an "After meals" section)
   if [ -n "${meal_n:-}" ]; then
     local mr=${meal_rise_mg:-0}; (( mr < 0 )) && mr=$(( -mr )); fmt_into mr "$mr"
@@ -1847,6 +1943,7 @@ th{background:var(--th)}td:first-child,th:first-child{text-align:left}.cards{dis
 .bar{display:flex;height:26px;border-radius:4px;overflow:hidden;margin:6px 0}.bar div{color:var(--bartext);font-size:11px;text-align:center;line-height:26px}
 .bar.fade div{background:transparent!important}.bar,.legend i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .legend span{display:inline-block;margin-right:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;margin-right:4px}
+.goal{display:flex;align-items:center;gap:10px;margin:4px 0}.goalbar{width:160px;height:8px;border-radius:4px;background:var(--rowline);overflow:hidden;flex:none}.goalbar i{display:block;height:100%}.goalbar i.met{background:var(--in)}.goalbar i.todo{background:var(--high)}
 svg{width:100%;height:auto}
 .nm{cursor:pointer}.nm.hl circle{stroke:var(--fg);stroke-width:2.5}.nm.hl line{stroke-width:2}.ni{cursor:default;border-radius:3px}.ni.hl{background:var(--th);color:var(--fg);outline:1px solid var(--border)}
 svg [fill="#fafafa"]{fill:var(--plot)}svg [fill="#dff3e1"]{fill:var(--band)}svg [fill="#eee"]{fill:var(--nodata)}svg [fill="#666"]{fill:var(--axis)}svg [fill="#444"]{fill:var(--fg2)}svg [fill="#fff"]{fill:var(--onmark)}
@@ -2010,11 +2107,17 @@ generate_report() {
       if [ -n "$vmodd" ] && [ "${vmodd:0:1}" != - ]; then printf -v vtxt2 '%.0f' "$vmodd"; fmt_into vtxt2 "$vtxt2"; card "$T_REP_MODD" "$vtxt2 <small>$u</small>"; fi
       echo "</div><p class=\"muted\">$(html_esc "$T_REP_GRI_NOTE")</p>"
       [ -n "$vline" ] && echo "<p class=\"muted\">$(html_esc "$T_REP_VAR_NOTE")</p>"
+      local gt
       echo "<h2>$(html_esc "$T_REP_TIR")</h2>"
       # one coloured segment per range; labels only on segments wide enough to hold them
       seg() { local lab=""; (( $1 >= 5 )) && lab="$1%"; echo -n "<div style=\"flex:$1;background:$2\">$lab</div>"; }
       echo "<div class=\"bar fade\" style=\"background:$(fade_bg "var(--vlow) var(--low) var(--in) var(--high) var(--vhigh)" "$pvl" "$plw" "$pir" "$phg" "$pvh")\">$(seg "$pvl" '#a0151b')$(seg "$plw" '#e5322d')$(seg "$pir" '#2e9b4a')$(seg "$phg" '#f0a020')$(seg "$pvh" '#c76a00')</div>"
       echo "<div class=\"legend\"><span><i style=\"background:#a0151b\"></i>$(html_esc "$(tr_ "$T_REP_R_VLOW" "x=$vlo" "u=$u")")</span><span><i style=\"background:#e5322d\"></i>$(html_esc "$(tr_ "$T_REP_R_LOW" "x=$vlo" "lo=$lo" "u=$u")")</span><span><i style=\"background:#2e9b4a\"></i>$(html_esc "$(tr_ "$T_REP_R_IN" "lo=$lo" "hi=$hi" "u=$u")")</span><span><i style=\"background:#f0a020\"></i>$(html_esc "$(tr_ "$T_REP_R_HIGH" "hi=$hi" "x=$vhi" "u=$u")")</span><span><i style=\"background:#c76a00\"></i>$(html_esc "$(tr_ "$T_REP_R_VHIGH" "x=$vhi" "u=$u")")</span></div>"
+      if (( TIR_TARGET > 0 )); then
+        local gw=$(( pir * 100 / TIR_TARGET )); (( gw > 100 )) && gw=100
+        if (( pir >= TIR_TARGET )); then gt=$(tr_ "$T_REP_GOAL_MET" "g=$TIR_TARGET" "r=$pir"); else gt=$(tr_ "$T_REP_GOAL_TODO" "g=$TIR_TARGET" "r=$pir" "d=$(( TIR_TARGET - pir ))"); fi
+        echo "<div class=\"goal\"><div class=\"goalbar\"><i class=\"$( (( pir >= TIR_TARGET )) && echo met || echo todo )\" style=\"width:${gw}%\"></i></div><span class=\"muted\">$(html_esc "$gt")</span></div>"
+      fi
       # --- the time in ranges against the consensus targets (fixed limits 54 / 70 / 180 / 250 mg/dL)
       local tgl tg_tir tg_b70 tg_b54 tg_a180 tg_a250 l70 l180 l54 l250
       tgl=$(grep -m1 '^TG|' <<<"$out"); IFS='|' read -r _ tg_tir tg_b70 tg_b54 tg_a180 tg_a250 <<<"$tgl"
@@ -2254,6 +2357,37 @@ generate_report() {
   if ! mv "$dest.tmp.$$" "$dest" 2>/dev/null; then rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; fi
   echo "$dest"
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open "$dest" 2>/dev/null
+  exit 0
+}
+
+# `script --pdf [PERIOD]` (Reports -> Save as PDF): makes the report (without opening it) and turns it into a PDF with a Chromium-based
+# browser (PDF_BROWSER, or Chrome, Edge, Brave or Chromium from /Applications) running without a window; the print style of the report
+# is light and compact. Without such a browser the report is opened and a notification explains how to print it to a PDF.
+pdf_cmd() {
+  local per=${1:-14} html out b="" c prof pid i
+  html=$( CGM_REPORT_NO_OPEN=1 generate_report "$per" ) || exit 1
+  html=${html##*$'\n'}
+  [ -s "$html" ] || exit 1
+  if [ -n "$PDF_BROWSER" ] && [[ $PDF_BROWSER == /* ]] && [ -x "$PDF_BROWSER" ]; then b=$PDF_BROWSER
+  else
+    for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" \
+             "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" "/Applications/Chromium.app/Contents/MacOS/Chromium"; do
+      [ -x "$c" ] && { b=$c; break; }
+    done
+  fi
+  if [ -z "$b" ]; then open "$html" 2>/dev/null; show_note "$T_REP_AUTO_TITLE" "$T_PDF_NOBROWSER"; exit 0; fi
+  out="${html%.html}.pdf"; rm -f "$out"
+  prof=$(mktemp -d "${TMPDIR:-/tmp}/cgmpdf.XXXXXX") || exit 1
+  "$b" --headless=new --disable-gpu --no-first-run --no-pdf-header-footer --user-data-dir="$prof" --print-to-pdf="$out" "file://$html" >/dev/null 2>&1 &
+  pid=$!
+  for (( i = 0; i < 120; i++ )); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  rm -rf "$prof"
+  [ -s "$out" ] || { echo "the browser did not write $out" >&2; rm -f "$out"; open "$html" 2>/dev/null; exit 1; }
+  chmod 600 "$out" 2>/dev/null
+  open -R "$out" 2>/dev/null
+  show_note "$T_REP_AUTO_TITLE" "$T_PDF_DONE: ${out##*/}"
+  echo "$out"
   exit 0
 }
 
@@ -2580,6 +2714,7 @@ dispatch_mode() {
   case ${1:-} in
     --report) generate_report "${2:-14}" ;;
     --export) generate_export "${2:-30}" ;;
+    --pdf)    pdf_cmd "${2:-14}" ;;
     --snooze) snooze_cmd "${2:-}" ;;
     --note)   shift; note_cmd "$@" ;;
     --show-error) show_error_cmd ;;
@@ -2779,6 +2914,13 @@ print_stats() {
   echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
   echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in") | $NOOP"
   echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above") | $NOOP"
+  if (( TIR_TARGET > 0 )); then
+    local gf=$(( s_in * 10 / TIR_TARGET )) gb="" gi gs
+    (( gf > 10 )) && gf=10
+    for (( gi = 0; gi < 10; gi++ )); do (( gi < gf )) && gb="$gb▰" || gb="$gb▱"; done
+    if (( s_in >= TIR_TARGET )); then gs=$(tr_ "$T_STATS_GOAL_MET" "r=$s_in"); else gs=$(tr_ "$T_STATS_GOAL_TODO" "d=$(( TIR_TARGET - s_in ))" "r=$s_in"); fi
+    echo "--$(tr_ "$T_STATS_GOAL" "g=$TIR_TARGET" "bar=$gb" "st=$gs") | $NOOP"
+  fi
   echo "--$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv") | $NOOP"
   if (( s_epn > 0 )); then     # low episodes: count, total minutes and the lowest value
     fmt_into lowest "$s_eplow"

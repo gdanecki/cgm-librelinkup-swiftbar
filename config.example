@@ -32,6 +32,8 @@ ALERT_NODATA_MIN=20
 ALERT_PREDICT_MIN=20
 # Warn once per sensor when this many hours of its wear time are left (0 = off; needs SENSOR_DAYS above 0)
 ALERT_SENSOR_HOURS=24
+# Your own goal for the time in range, in per cent (default 70, 0 = no goal). The Last 24 h submenu and the reports show how close you are.
+TIR_TARGET=70
 # Alert when the glucose has been above GLUCOSE_HIGH for this many minutes without a break (0 = off). It works whether or not ALERT_HIGH_ON is on.
 ALERT_HIGH_LONG_MIN=120
 # Rapid-change alerts: a fall (needs ALERT_LOW_ON) or a rise (needs ALERT_HIGH_ON) of ALERT_RATE per minute or more, in the selected
@@ -68,6 +70,10 @@ REPORT_AUTO=0
 
 # One-click notes in Tools, separated by ';' (up to 6, 30 characters each). Unset = Meal;Insulin;Exercise (translated), empty = none
 # NOTE_PRESETS=Meal;Insulin;Exercise
+# The last distinct notes you wrote, shown as one-click "Again: ..." notes under the presets (default 3, 0 = none, at most 5).
+NOTE_RECENT=3
+# The browser that makes the PDF in Reports -> Save as PDF: the full path of a Chromium-based browser. Empty = Chrome, Edge, Brave or Chromium from /Applications.
+# PDF_BROWSER=
 
 # Sensor wear time in days, for the 'Sensor: day N of M' line (0 hides it; Libre 3 Plus = 15)
 SENSOR_DAYS=14

@@ -52,6 +52,9 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
+| `TIR_TARGET` | `70` | your own goal for the time in range in per cent (0 = no goal); shown as a progress bar in *Last 24 h* and in the reports, see [Reports](reports.md#reports) |
+| `NOTE_RECENT` | `3` | how many of your last distinct notes appear as one-click *Again: …* notes (0 = none, at most 5) |
+| `PDF_BROWSER` | empty | full path of a Chromium-based browser for *Reports → Save as PDF* (empty = Chrome, Edge, Brave or Chromium from `/Applications`) |
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
 | `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |

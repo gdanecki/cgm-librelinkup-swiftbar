@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-19
+
+### Added
+- **Repeating patterns in the report's analysis**: an hour of the day at which the average was above the high (or below the low) limit on most days, a word that starts the notes shortly before most low episodes, and a word whose notes are followed by a clear rise. Non-binding, no dosing advice.
+- **Your own time-in-range goal** (`TIR_TARGET`, default 70%, 0 = off): a goal line with a ten-step bar in *Last 24 h*, a progress bar in the report and a line in the analysis when your goal differs from the consensus 70%.
+- **Save as PDF** (*Reports → Save as PDF: last 14 / 30 days*, `--pdf [DAYS]`): a Chromium-based browser (Chrome, Edge, Brave, Chromium or `PDF_BROWSER`) prints the report to a PDF without a window; without one the report is opened and a notification explains Cmd+P.
+- **Recent notes as one-click notes**: the last distinct notes you wrote appear as *Again: …* under the presets (`NOTE_RECENT`, default 3, 0 = none).
+
 ## [1.20.0] - 2026-12-19
 
 ### Changed
@@ -386,7 +394,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.1...v1.20.0
 [1.19.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.18.0...v1.19.0

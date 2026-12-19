@@ -744,5 +744,55 @@ test_heat_map_cells_are_sharp() {
   assert_contains "$map" 'x="62.0" y="16.0" width="27.1" height="14.0"' "the cells lie exactly on the grid"
 }
 
+test_the_analysis_finds_repeating_patterns() {
+  have_python || { skip "patterns (python3 not available)"; return; }
+  local now a; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null
+  a=$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html" | tr -s ' \n' ' ' | sed -e 's/.*Analysis and gentle suggestions//')
+  assert_contains "$a" "Around 16:00 the average was above the high limit on 7 of 7 days." "the hour that is high every day"
+  assert_contains "$a" "Around 03:00 the average was below the low limit on 7 of 7 days." "the hour that is low every day"
+  assert_contains "$a" '7 of 7 low episodes came within 3 hours after a note starting with “snack”.' "the note before the lows"
+  assert_contains "$a" 'After notes starting with “pizza” (7 times) the glucose rose on average by 80 mg/dL within 3 hours.' "the note followed by a rise"
+  assert_not_contains "$a" '“snack” (7 times) the glucose rose' "a note without a rise is not reported as one"
+  a=$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html" | tr -s ' \n' ' ' | sed -e 's/.*Analysis and gentle suggestions//')
+  plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null
+  assert_contains "$(cat "$BASE/report/report-7d.html")" "Około 16:00 średnia była powyżej górnego progu w 7 z 7 dni." "Polish"
+}
+
+test_the_report_shows_your_own_goal() {
+  have_python || { skip "goal (python3 not available)"; return; }
+  local now html; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" '<div class="goalbar"><i class="met" style="width:100%"></i></div>' "the default goal of 70% is reached by this data (the bar is full)"
+  assert_contains "$html" "Your goal: 70% in range. Reached (92%)." "with the share in range"
+  assert_not_contains "$html" "Your own goal for the time in range" "and no extra line in the analysis while the goal is the consensus one"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now TIR_TARGET=95 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "Your goal: 95% in range. 3 points to go (92%)." "a higher goal: points to go"
+  assert_contains "$html" '<i class="todo" style="width:96%">' "the bar is partly filled"
+  assert_contains "$html" "Your own goal for the time in range is 95%: you are at 92%, 3 points short." "and the analysis says so"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now TIR_TARGET=0 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_not_contains "$html" 'class="goal"' "0 switches the goal off"
+}
+
+test_save_as_pdf() {
+  local now; now=$(date +%s)
+  python3 "$ROOT/tests/oracle/gen_day.py" "$BASE/log" "$(date -r $((now - 86400)) +%Y-%m-%d)" 120 2>/dev/null || mkdir -p "$BASE/log"
+  local out; out=$(plug LOG_ENABLED=1 NOW_FIX=$now PDF_BROWSER="$SB/bin/fakechrome" -- --pdf 7)
+  assert_contains "$out" "report-7d.pdf" "the path of the PDF is printed"
+  assert_file "$BASE/report/report-7d.pdf" "the PDF is written"
+  assert_eq "$(stat -f %Lp "$BASE/report/report-7d.pdf")" "600" "and it is private"
+  assert_contains "$(cat "$SB/chrome.log")" "--headless=new" "the browser runs without a window..."
+  assert_contains "$(cat "$SB/chrome.log")" "--print-to-pdf=$BASE/report/report-7d.pdf file://$BASE/report/report-7d.html" "...and prints the report"
+  assert_contains "$(cat "$SB/chrome.log")" "--user-data-dir=" "with a profile of its own, so a running browser does not take the job over"
+  assert_contains "$(cat "$SB/open.log")" "open -R $BASE/report/report-7d.pdf" "the file is revealed in Finder"
+  assert_not_contains "$(cat "$SB/open.log")" "report-7d.html" "the HTML report is not opened"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now PDF_BROWSER=/nonexistent/browser -- --pdf 7; echo "rc=$?")
+  assert_not_contains "$(cat "$SB/chrome.log")" "nonexistent" "a browser that is not there is not run"
+  assert_file "$BASE/report/report-7d.html" "without a browser the HTML report stays"
+  assert_not_contains "$(plug LOG_ENABLED=0 -- --pdf 7 2>&1)" "report-7d.pdf" "no log, no PDF"
+}
+
 run_tests
 finish

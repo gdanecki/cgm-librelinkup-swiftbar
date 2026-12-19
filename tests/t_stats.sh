@@ -155,5 +155,16 @@ test_epoch_beats_local_time_in_the_window() {
   assert_contains "$out" "--Min / max: 100 / 120" "so its 300 is not in the maximum"
 }
 
+test_last_24h_goal_line() {
+  local i
+  for (( i = 0; i < 9; i++ )); do put_row $(( NOW0 - (10 - i) * 600 )) $(( i == 0 ? 250 : 120 )); done   # 1 high, 8 in range, plus the current 140: 9 of 10 in range
+  local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0)
+  assert_contains "$out" "--Goal 70%: ▰▰▰▰▰▰▰▰▰▰ reached (90%)" "the default goal of 70% is reached, the bar is full"
+  out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=95)
+  assert_contains "$out" "--Goal 95%: ▰▰▰▰▰▰▰▰▰▱ 5 points to go (90%)" "a higher goal: the bar is partly filled and the missing points are shown"
+  assert_not_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=0)" "Goal" "0 hides the goal"
+  assert_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 LANG_CODE=pl)" "--Cel 70%:" "Polish"
+}
+
 run_tests
 finish
