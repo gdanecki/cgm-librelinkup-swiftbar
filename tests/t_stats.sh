@@ -175,6 +175,8 @@ test_sensor_line_has_the_numbers_of_the_sensor() {
   local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=120 FK_SENSOR_AGE_MIN=300 FK_SENSOR_W=60 NOW_FIX=$NOW0)
   assert_match "$out" 'Sensor: day 1 of 14, .* \| shell=/usr/bin/true' "the line is the parent of a submenu"
   assert_match "$out" '--Since it started \(.*\): 41 readings' "readings since the activation (the current one included)"
+  assert_match "$out" '(^|'$'\n'')------Since it started' "the numbers of the sensor are one level deeper than the sensor line, which is in Info, in Tools (six dashes)"
+  assert_not_contains "$(printf '%s\n' "$out" | grep '^--[A-Z]' | grep -v 'Open\|Forget\|Export\|Diag\|Setup\|Info\|About\|Add\|More\|Recent\|Last\|Snooze\|Resume\|🍎\|💉\|💪')" "Since it started" "none of them is a stray entry of Tools"
   assert_contains "$out" "--Average: 152 mg/dL, variability CV " "the average and the CV"
   assert_contains "$out" "--In range (70–180 mg/dL): 76%   Below: 0%   Above: 24%" "the shares"
   out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=120 FK_SENSOR_AGE_MIN=300 FK_SENSOR_W=60 NOW_FIX=$NOW0 STATS_ENABLED=0)

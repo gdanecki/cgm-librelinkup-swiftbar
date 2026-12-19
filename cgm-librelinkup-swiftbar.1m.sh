@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.26.0</xbar.version>
+# <xbar.version>v1.27.0</xbar.version>
 # <xbar.codename>Jonathan Archer</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.26.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.27.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -798,7 +798,7 @@ print_note_undo() {
   t=${last#*,}; t=${t#*,}; t=${t#*,}
   t=${t//|/ }; t=${t//[[:cntrl:]]/}
   (( ${#t} > 30 )) && t="${t:0:29}…"
-  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
+  echo "----$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
 }
 # cfg_warn_text I: the text of the I-th configuration warning, in the user's language.
 cfg_warn_text() {
@@ -830,9 +830,11 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_NOTES | $NOOP"
     echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false refresh=true"
-    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false refresh=true"
     print_note_presets
     print_note_recent
+    # the less common ones, one level deeper
+    echo "--$T_TOOL_MORE | $NOOP"
+    echo "----$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false refresh=true"
     print_note_undo
   fi
   # Alerts menu: the alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
@@ -860,12 +862,12 @@ print_footer() {
     echo "----$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
     if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "----$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
-  # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
+  echo "$T_TOOLS | $NOOP"
+  # Info, the first submenu of Tools: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
   if [ -n "${INFO_ROWS:-}" ]; then
-    echo "$T_INFO | $NOOP"
+    echo "--$T_INFO | $NOOP"
     printf '%s' "$INFO_ROWS"
   fi
-  echo "$T_TOOLS | $NOOP"
   # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
   if safe_path "$CONF" && safe_path "$BASE"; then
     echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
@@ -3509,7 +3511,14 @@ print_menubar_title() {
 # We format the measurement time ourselves, from the epoch (local time). Raw API text would reach the menu, where
 # "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
 # The facts about the reading (when, change, sensor) are collected for the Info submenu in the footer (print_footer).
-info_row() { if [[ $1 == *" | "* ]]; then INFO_ROWS="$INFO_ROWS--$1 $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS--$1 | $NOOP"$'\n'; fi; }
+# info_row TEXT: a row of the Info submenu (in Tools, so four dashes). A multi-line TEXT (the sensor line and its own submenu) has the four dashes in front of
+# every line, which puts the lines of its own submenu (they start with two dashes) one level deeper, six dashes in all.
+info_row() {
+  local l
+  while IFS= read -r l; do
+    if [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
+  done <<<"$1"
+}
 
 # --- main -----------------------------------------------------------------------------------------------------
 # main: the normal run (a SwiftBar refresh): checks, fetch (sign in when needed), the reading, the log, the alerts and the menu.

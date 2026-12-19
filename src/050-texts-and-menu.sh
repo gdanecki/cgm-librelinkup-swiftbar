@@ -104,7 +104,7 @@ print_note_undo() {
   t=${last#*,}; t=${t#*,}; t=${t#*,}
   t=${t//|/ }; t=${t//[[:cntrl:]]/}
   (( ${#t} > 30 )) && t="${t:0:29}…"
-  echo "--$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
+  echo "----$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
 }
 # cfg_warn_text I: the text of the I-th configuration warning, in the user's language.
 cfg_warn_text() {
@@ -136,9 +136,11 @@ print_footer() {
   if [ -n "$LOG_DIR" ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "$T_NOTES | $NOOP"
     echo "--$T_TOOL_NOTE | shell=$SELF param1=--note terminal=false refresh=true"
-    echo "--$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false refresh=true"
     print_note_presets
     print_note_recent
+    # the less common ones, one level deeper
+    echo "--$T_TOOL_MORE | $NOOP"
+    echo "----$T_TOOL_NOTE_EARLIER | shell=$SELF param1=--note param2=--ago param3=ask terminal=false refresh=true"
     print_note_undo
   fi
   # Alerts menu: the alert snooze (the plugin script itself is started with --snooze). Needs an absolute, safe script path.
@@ -166,12 +168,12 @@ print_footer() {
     echo "----$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
     if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "----$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
-  # Info: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
+  echo "$T_TOOLS | $NOOP"
+  # Info, the first submenu of Tools: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
   if [ -n "${INFO_ROWS:-}" ]; then
-    echo "$T_INFO | $NOOP"
+    echo "--$T_INFO | $NOOP"
     printf '%s' "$INFO_ROWS"
   fi
-  echo "$T_TOOLS | $NOOP"
   # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
   if safe_path "$CONF" && safe_path "$BASE"; then
     echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"

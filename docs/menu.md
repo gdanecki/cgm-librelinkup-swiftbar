@@ -28,10 +28,10 @@ GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
   Config: invalid value of GLUCOSE_LOW ('abc'), using default 70
 Notes                                           <- only while logging is on
   Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
-  Add an earlier note…                          <- asks how many minutes ago, then the text (a meal written down afterwards)
   🍎 Meal                                       <- one click saves "Meal"; also 💉 Insulin, 💪 Exercise (NOTE_PRESETS)
   Recent                                        <- a submenu: your last notes, one click each (NOTE_RECENT), and Clear recent notes; only once there is a note
-  Undo last note: pizza                         <- removes the note added last; only while there is one
+  More…                                         <- a submenu: Add an earlier note… (asks how many minutes ago, then the text: a meal written
+                                                   down afterwards) and Undo last note: pizza (removes the note added last; only while there is one)
 Alerts
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
 Reports                                         <- only while logging is on
@@ -39,17 +39,17 @@ Reports                                         <- only while logging is on
   Last 14 days
   More…                                         <- a submenu of the submenu: One page for your visit (PDF), Save as PDF, This month, Last month,
                                                    Custom range… (a dialog asks for the dates), Open saved reports
-Info                                            <- submenu with the facts about the reading
-  Measured: 15-12-2026 13:07:05 (just now)
-  Change: +4 mg/dL in 1 min                     <- vs the previous reading (1-30 min apart)
-  Sensor: day 11 of 14, 3 d 4 h left            <- sensor age and time left (SENSOR_DAYS)
 Tools
+  Info                                          <- a submenu with the facts about the reading (only with a reading)
+    Measured: 15-12-2026 13:07:05 (just now)
+    Change: +4 mg/dL in 1 min                   <- vs the previous reading (1-30 min apart)
+    Sensor: day 11 of 14, 3 d 4 h left          <- sensor age and time left (SENSOR_DAYS), also a submenu of its own with the numbers of this sensor
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.26.0)
+  About / documentation (v1.27.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

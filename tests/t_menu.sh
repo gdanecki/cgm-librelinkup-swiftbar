@@ -5,7 +5,7 @@
 T=$(date +%s)
 D=1440
 # The sensor row of the Info submenu, without the submenu prefix and the do-nothing action every informational row carries.
-sensor_line() { printf '%s\n' "$1" | grep '^--Sensor' | sed -e 's/^--//' -e 's/ shell=\/usr\/bin\/true terminal=false$//' -e 's/ |$//' || true; }
+sensor_line() { printf '%s\n' "$1" | grep '^----Sensor' | sed -e 's/^----//' -e 's/ shell=\/usr\/bin\/true terminal=false$//' -e 's/ |$//' || true; }
 
 test_sensor_line() {
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=120)")" "Sensor: day 1 of 14, 13 d 22 h left" "a new sensor"
@@ -15,22 +15,23 @@ test_sensor_line() {
   assert_eq "$(sensor_line "$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=20)")" "Sensor: warming up, 40 min left" "warm-up"
 }
 
-test_info_menu_holds_when_change_and_sensor() {
+test_info_menu_is_the_first_submenu_of_tools() {
   local out ln_info ln_alerts ln_tools; plug NOW_FIX=$((T - 60)) FK_VAL=116 >/dev/null
   out=$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((3*D)))
-  ln_info=$(printf '%s\n' "$out" | grep -n '^Info | ' | head -1 | cut -d: -f1)
+  ln_info=$(printf '%s\n' "$out" | grep -n '^--Info | ' | head -1 | cut -d: -f1)
   ln_alerts=$(printf '%s\n' "$out" | grep -n '^Alerts | ' | head -1 | cut -d: -f1)
   ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
-  assert_eq "$(( ln_alerts < ln_info && ln_info < ln_tools ))" "1" "Info sits with the other lower menus: after Alerts, before Tools"
-  assert_contains "$out" "Info | shell=/usr/bin/true terminal=false" "its parent has a harmless action (not greyed out)"
-  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 1))p")" '^--Measured: ' "first the time of the measurement"
-  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 2))p")" '^--Change: ' "then the change"
-  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 3))p")" '^--Sensor: ' "then the sensor"
+  assert_eq "$(( ln_alerts < ln_tools && ln_info == ln_tools + 1 ))" "1" "Info is the first entry of Tools, which comes after Alerts"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^Info | ')" "0" "and it is no longer a menu of its own"
+  assert_contains "$out" "--Info | shell=/usr/bin/true terminal=false" "its parent has a harmless action (not greyed out)"
+  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 1))p")" '^----Measured: ' "first the time of the measurement, one level deeper (four dashes)"
+  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 2))p")" '^----Change: ' "then the change"
+  assert_match "$(printf '%s\n' "$out" | sed -n "$((ln_info + 3))p")" '^----Sensor: ' "then the sensor"
   assert_eq "$(printf '%s\n' "$out" | grep -c '^\(Measured\|Change\|Sensor\)')" "0" "none of them is left in the main part of the menu"
-  assert_contains "$(plug LANG_CODE=pl)" "Informacje | shell=" "Polish"
-  rm -f "$C/last"; assert_not_contains "$(plug FK_MODE=noconn)" "Info |" "error screens have no reading, so no Info menu"
+  assert_contains "$(plug LANG_CODE=pl)" "--Informacje | shell=" "Polish"
+  rm -f "$C/last"; assert_not_contains "$(plug FK_MODE=noconn)" "--Info |" "error screens have no reading, so no Info menu"
   out=$(plug NOW_FIX=$T FK_SENSOR_AGE_MIN=$((13*D + 10*60)))
-  assert_contains "$out" "--Sensor: day 14 of 14, 14 h 0 min left | color=orange shell=/usr/bin/true terminal=false" "the colour of the sensor row is kept"
+  assert_contains "$out" "----Sensor: day 14 of 14, 14 h 0 min left | color=orange shell=/usr/bin/true terminal=false" "the colour of the sensor row is kept"
 }
 
 test_sensor_settings() {
@@ -114,7 +115,7 @@ test_reports_menu_holds_the_two_reports() {
   done
   assert_eq "$(printf '%s\n' "$out" | sed -n "$(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1),\$p" | grep -c 'param1=--report')" "0" "none is left in Tools"
   assert_contains "$out" "--Export CSV: last 30 days" "the export stays in Tools"
-  assert_eq "$(( $(printf '%s\n' "$out" | grep -n '^Alerts | ' | cut -d: -f1) < ln && ln < $(printf '%s\n' "$out" | grep -n '^Info | ' | cut -d: -f1) ))" "1" "between Alerts and Info"
+  assert_eq "$(( $(printf '%s\n' "$out" | grep -n '^Alerts | ' | cut -d: -f1) < ln && ln < $(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1) ))" "1" "between Alerts and Tools"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Raporty | shell=" "Polish"
 }
 
@@ -126,11 +127,28 @@ test_notes_menu_holds_the_dialog_entry_and_the_presets() {
   ln_meal=$(printf '%s\n' "$out" | grep -n '^--🍎 Meal | ' | head -1 | cut -d: -f1)
   ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
   assert_match "$ln_notes" '^[0-9]+$' "there is a Notes menu"
-  assert_eq "$(( ln_add == ln_notes + 1 && ln_meal == ln_notes + 3 && ln_notes < ln_tools ))" "1" "Add a note, Add an earlier note and the presets follow it, before Tools"
+  assert_eq "$(( ln_add == ln_notes + 1 && ln_meal == ln_notes + 2 && ln_notes < ln_tools ))" "1" "Add a note and the presets follow it, before Tools"
   assert_contains "$out" "Notes | shell=/usr/bin/true terminal=false" "the parent has a harmless action, so SwiftBar does not grey it out"
   assert_not_contains "$(printf '%s\n' "$out" | sed -n "$ln_tools,\$p")" "Add a note" "and nothing about notes is left in Tools"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Notatki | shell=" "Polish"
   assert_not_contains "$(plug LOG_ENABLED=0)" "Notes |" "no logging, no Notes menu"
+}
+
+test_notes_menu_nests_the_rarer_entries_in_more() {
+  local out ln; mkdir -p "$BASE/log"
+  out=$(plug LOG_ENABLED=1)
+  ln=$(printf '%s\n' "$out" | grep -n '^Notes | ' | head -1 | cut -d: -f1)
+  assert_contains "$out" "--More… | shell=/usr/bin/true terminal=false" "Notes has a More… submenu, not greyed out"
+  assert_contains "$out" "----Add an earlier note… | shell=" "the earlier note is in it (four dashes)"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^--Add an earlier note')" "0" "and not one level up"
+  assert_not_contains "$out" "Undo last note" "no note, no Undo"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Tea\n' > "$BASE/log/notes.csv"
+  out=$(plug LOG_ENABLED=1)
+  assert_contains "$out" "----Undo last note: Tea | shell=" "with a note, Undo is in More… too"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^--Undo last note')" "0" "not in the main part of Notes"
+  assert_eq "$(printf '%s\n' "$out" | awk '/^Notes \| /{n=1} n&&/^--More… /{m=1; next} m&&/^----/{c++; next} m{exit} END{print c+0}')" "2" "More… holds just those two"
+  assert_eq "$(printf '%s\n' "$out" | grep -n -- '^--More… ' | head -1 | cut -d: -f1)" "$(printf '%s\n' "$out" | grep -n -- '^----Add an earlier note' | head -1 | cut -d: -f1 | awk '{ print $1 - 1 }')" "the earlier note comes right after More…"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "----Dodaj wcześniejszą notatkę…" "Polish"
 }
 
 test_note_presets() {

@@ -65,5 +65,12 @@ print_menubar_title() {
 # We format the measurement time ourselves, from the epoch (local time). Raw API text would reach the menu, where
 # "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
 # The facts about the reading (when, change, sensor) are collected for the Info submenu in the footer (print_footer).
-info_row() { if [[ $1 == *" | "* ]]; then INFO_ROWS="$INFO_ROWS--$1 $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS--$1 | $NOOP"$'\n'; fi; }
+# info_row TEXT: a row of the Info submenu (in Tools, so four dashes). A multi-line TEXT (the sensor line and its own submenu) has the four dashes in front of
+# every line, which puts the lines of its own submenu (they start with two dashes) one level deeper, six dashes in all.
+info_row() {
+  local l
+  while IFS= read -r l; do
+    if [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
+  done <<<"$1"
+}
 
