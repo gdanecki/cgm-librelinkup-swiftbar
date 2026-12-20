@@ -50,6 +50,10 @@ STALE_MIN=10
 # Menu bar look: text (default) or image (reading drawn as a picture; may help Bartender-like tools)
 MENUBAR_STYLE=text
 
+# In the image style: a little chart of the last 24 hours in front of the value, one bar per hour in a thin frame, coloured by the glucose (red below the low
+# limit, green in range, orange above; needs logging). 0 = the value only, as a template image that follows the light or dark menu bar.
+MENUBAR_CHART=1
+
 # Look of the reports: auto = follow the system's light/dark appearance, light, or dark (printing is always light)
 REPORT_THEME=auto
 

@@ -202,6 +202,70 @@ test_image_cache_and_fallback() {
   assert_eq "$(first_line "$(plug)")" "120 →" "text is the default"
 }
 
+# a log of the last 24 hours for the chart: one reading every 10 minutes, rising from 100 by 1 mg/dL each; the file of yesterday too if the 24 hours reach it
+chart_log() {
+  local now=$1 i t f
+  mkdir -p "$BASE/log"
+  for (( i = 144; i >= 1; i-- )); do
+    t=$(( now - i * 600 )); f="$BASE/log/$(date -r $t +%d-%m-%Y).log"
+    [ -s "$f" ] || echo "date,time,value_mg_dl,trend,epoch" > "$f"
+    echo "$(date -r $t '+%Y-%m-%d,%H:%M'),$(( 100 + 144 - i )),3,$t" >> "$f"
+  done
+}
+
+test_image_mode_with_a_chart_of_the_last_12_hours() {
+  can_render || { skip "chart (this machine cannot draw with AppKit)"; return; }
+  local now out; now=$(date +%s)
+  chart_log "$now"
+  out=$(plug LOG_ENABLED=1 MENUBAR_STYLE=image NOW_FIX=$now)
+  assert_match "$(first_line "$out")" '^\| image=[A-Za-z0-9+/=]{100,}$' "with a log the picture is a coloured image (a template has one colour), not a template"
+  assert_match "$(sed -n 1p "$C/menubar.b64")" '^cn_3_120_\|[0-9,]+\|70\|180$' "its key holds the series of the last 24 hours and the limits"
+  assert_eq "$(sed -n 1p "$C/menubar.b64" | cut -d'|' -f2 | tr ',' '\n' | wc -l | tr -d ' ')" "24" "24 hours"
+  local w; w=$(first_line "$out" | sed 's/^| image=//' | base64 -D 2>/dev/null | od -An -tu1 -j19 -N1 | tr -d ' ')
+  local plain; plain=$(plug LOG_ENABLED=0 MENUBAR_STYLE=image | head -1 | sed 's/^| [a-zA-Z]*=//' | base64 -D 2>/dev/null | od -An -tu1 -j19 -N1 | tr -d ' ')
+  assert_eq "$(( w > plain ? 1 : 0 ))" "1" "the picture with the chart is wider than the one with the value only ($w against $plain px, low byte of the width)"
+  assert_match "$(first_line "$(plug LOG_ENABLED=1 MENUBAR_STYLE=image MENUBAR_CHART=0 NOW_FIX=$now)")" '^\| templateImage=' "MENUBAR_CHART=0: the old template image"
+  assert_match "$(first_line "$(plug LOG_ENABLED=0 MENUBAR_STYLE=image)")" '^\| templateImage=' "without logging there is no chart either"
+  assert_match "$(first_line "$(plug LOG_ENABLED=1 MENUBAR_STYLE=image FK_VAL=55 NOW_FIX=$now)")" '^\| image=' "a low value: coloured, as before"
+  assert_match "$(first_line "$(plug LOG_ENABLED=1 MENUBAR_STYLE=image FK_AGE_MIN=15 NOW_FIX=$now)")" '^\| image=' "stale: coloured too (gray text)"
+  assert_eq "$(ls -d "$C"/menubar* | wc -l | tr -d ' ')" "1" "still one file for the picture"
+  assert_eq "$(first_line "$(plug LOG_ENABLED=1 MENUBAR_STYLE=text NOW_FIX=$now)")" "120 →" "the text style has no chart"
+  rm -rf "$BASE/log"; mkdir -p "$BASE/log"; echo "date,time,value_mg_dl,trend,epoch" > "$BASE/log/$(date +%d-%m-%Y).log"
+  assert_match "$(first_line "$(plug LOG_ENABLED=1 MENUBAR_STYLE=image NOW_FIX=$now)")" '^\| templateImage=' "with fewer than 6 hours of readings there is no chart"
+}
+
+test_settings_submenu_with_a_check_box_for_the_chart() {
+  local out ln_tools ln_set
+  out=$(plug MENUBAR_STYLE=image FK_NO_RENDER=1)
+  ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
+  ln_set=$(printf '%s\n' "$out" | grep -n '^--Settings | ' | head -1 | cut -d: -f1)
+  assert_match "$ln_set" '^[0-9]+$' "Tools has a Settings submenu in the image style"
+  assert_eq "$(( ln_set > ln_tools ))" "1" "inside Tools"
+  assert_contains "$out" "--Settings | shell=/usr/bin/true terminal=false" "its parent is not greyed out"
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln_set + 1))p")" "----■ Chart in the main menu | shell=" "the first entry is the chart, with a filled square (U+25A0) while it is on, four dashes"
+  assert_contains "$out" "param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true" "a click toggles it and refreshes at once"
+  assert_contains "$(plug MENUBAR_STYLE=image MENUBAR_CHART=0 FK_NO_RENDER=1)" "----□ Chart in the main menu | shell=" "an empty square (U+25A1) while it is off"
+  assert_not_contains "$(plug MENUBAR_STYLE=text)" "Settings" "the text style has no chart, so there is no Settings menu"
+  assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "--Ustawienia | shell=" "Polish"
+  assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "----■ Wykres w menu głównym | shell=" "Polish"
+  assert_eq "$(printf '%s\n' "$out" | awk '/^Tools \| /{t=1} t&&/^--Info \| /{i=NR} t&&/^--Settings \| /{s=NR} END{print (i>0 && s>i)}')" "1" "Settings comes after Info"
+}
+
+test_toggle_flips_the_chart_in_the_config() {
+  printf '# my settings\nLLU_EMAIL=x@y.z\nMENUBAR_STYLE=image\n' > "$SB/conf"
+  plug LLU_CONFIG="$SB/conf" -- --toggle MENUBAR_CHART; assert_eq "$?" "0" "the toggle works"
+  assert_contains "$(cat "$SB/conf")" "MENUBAR_CHART=0" "on (the default) becomes off, and the line is added"
+  assert_contains "$(cat "$SB/conf")" "# my settings" "the comments stay"
+  assert_contains "$(cat "$SB/conf")" "MENUBAR_STYLE=image" "and the other settings"
+  plug LLU_CONFIG="$SB/conf" -- --toggle MENUBAR_CHART >/dev/null
+  assert_eq "$(grep -c '^MENUBAR_CHART=' "$SB/conf")" "1" "toggled again: still one line..."
+  assert_contains "$(cat "$SB/conf")" "MENUBAR_CHART=1" "...and on again"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1)" "----■ Chart in the main menu" "the menu follows the file"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle MENUBAR_CHART" "other settings are not toggled"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle 2>&1)" "usage: --toggle" "nor an empty name"
+  assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
+}
+
 # --- menu actions ----------------------------------------------------------------------------------
 test_unsafe_paths_hide_file_actions() {
   mkdir -p "$SB/odd dir"

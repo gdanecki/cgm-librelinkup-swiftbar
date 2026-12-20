@@ -13,6 +13,7 @@ dispatch_mode() {
     --show-error) show_error_cmd ;;
     --doctor) doctor_cmd "${2:-}" ;;
     --setup) setup_cmd ;;
+    --toggle) toggle_cmd "${2:-}" ;;
   esac
 }
 

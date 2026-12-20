@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.27.0</xbar.version>
+# <xbar.version>v1.28.0</xbar.version>
 # <xbar.codename>Jonathan Archer</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.27.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.28.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -58,7 +58,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -195,6 +195,7 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
     *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
   esac
   MENUBAR_STYLE=${MENUBAR_STYLE:-text}
+  flag MENUBAR_CHART 1        # in the image style: a little chart of the last 24 hours in front of the value (needs logging)
   # The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END (hours 0-23; it may span midnight, e.g. 22 to 6).
   num NIGHT_START 0
   num NIGHT_END 6
@@ -635,6 +636,8 @@ T_REP_TIP_MEDIAN="median"
 T_REP_TIP_READINGS="readings"
 T_ALERT_LONGHIGH_TITLE="Glucose high for a long time"
 T_ALERT_LONGHIGH_MSG="{v} {u} {a}: above {hi} {u} for {t}"
+T_TOOL_SETTINGS="Settings"
+T_TOOL_CHART="Chart in the main menu"
 T_TOOL_SETUP="Setup…"
 T_SETUP_TITLE="LibreLinkUp setup"
 T_SETUP_EMAIL="The e-mail address of your LibreLinkUp (follower) account:"
@@ -867,6 +870,12 @@ print_footer() {
   if [ -n "${INFO_ROWS:-}" ]; then
     echo "--$T_INFO | $NOOP"
     printf '%s' "$INFO_ROWS"
+  fi
+  # Settings, the second submenu of Tools: switches that take effect at once, each with a check box (U+25A0 on, U+25A1 off). For now the chart in front of
+  # the value in the menu bar, which only the image style has, so there is nothing to show with the text style.
+  if [ "$MENUBAR_STYLE" = image ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "--$T_TOOL_SETTINGS | $NOOP"
+    echo "----$( ((MENUBAR_CHART)) && echo ■ || echo □ ) $T_TOOL_CHART | shell=$SELF param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true"
   fi
   # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
   if safe_path "$CONF" && safe_path "$BASE"; then
@@ -2979,6 +2988,13 @@ config_set() {
   } > "$tmp" 2>/dev/null
   if ! mv "$tmp" "$CONF" 2>/dev/null; then rm -f "$tmp"; return 1; fi
 }
+# `script --toggle KEY` (Tools -> Settings): flips a yes/no setting of the config file (only the ones listed here) and ends; the menu refreshes itself.
+toggle_cmd() {
+  case $1 in
+    MENUBAR_CHART) config_set MENUBAR_CHART $(( 1 - MENUBAR_CHART )) || { echo "cannot write $CONF" >&2; exit 1; }; exit 0 ;;
+  esac
+  echo "usage: --toggle MENUBAR_CHART" >&2; exit 1
+}
 setup_cmd() {
   local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q
   [ "$GLUCOSE_UNIT" = mmol ] && cur_unit="mmol/L"
@@ -3026,6 +3042,7 @@ dispatch_mode() {
     --show-error) show_error_cmd ;;
     --doctor) doctor_cmd "${2:-}" ;;
     --setup) setup_cmd ;;
+    --toggle) toggle_cmd "${2:-}" ;;
   esac
 }
 
@@ -3453,6 +3470,9 @@ check_sensor_alert() {
 JXA='ObjC.import("AppKit");
 function run(argv) {
   var text = argv[0], r = +argv[1], g = +argv[2], b = +argv[3], a = +argv[4], scale = 2;
+  // optional chart in front of the text: argv[5] = 24 hourly means of the last 24 hours (0 = no data), argv[6], argv[7] = the low and the high limit
+  var vals = (argv[5] || "").split(",").map(function (x) { return +x; }), lo = +argv[6], hi = +argv[7];
+  var nb = vals.length >= 6 && vals.length <= 48 ? vals.length : 0, bw = 2, step = 3, pad = 4, fw = nb ? nb * step + 2 * pad - 1 : 0, gap = nb ? 6 : 0;
   var font = $.NSFont.monospacedDigitSystemFontOfSizeWeight(13 * scale, $.NSFontWeightMedium);
   var color = $.NSColor.colorWithSRGBRedGreenBlueAlpha(r, g, b, a);
   var attrs = $.NSMutableDictionary.alloc.init;
@@ -3460,25 +3480,55 @@ function run(argv) {
   attrs.setObjectForKey(color, $.NSForegroundColorAttributeName);
   var str = $.NSString.stringWithString(text);
   var size = str.sizeWithAttributes(attrs);
-  var w = Math.ceil(size.width) + 2, h = 22 * scale;
+  var w = fw + gap + Math.ceil(size.width) + 2, h = 22 * scale;
   var rep = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(null, w, h, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0);
   var ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep);
   $.NSGraphicsContext.saveGraphicsState; $.NSGraphicsContext.setCurrentContext(ctx);
-  str.drawAtPointWithAttributes($.NSMakePoint(1, (h - size.height) / 2), attrs);
+  var pal = [[0.63, 0.08, 0.11], [0.90, 0.20, 0.18], [0.18, 0.61, 0.29], [0.94, 0.63, 0.13], [0.78, 0.42, 0.0]];   // very low, low, in range, high, very high
+  if (nb) {   // a delicate frame round the chart: a thin rounded outline in a grey that shows on a light and on a dark menu bar
+    var frame = $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(1, 3, fw - 1, h - 6), 5, 5);
+    frame.lineWidth = 1;
+    $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.5, 0.5, 0.5, 0.55).setStroke;
+    frame.stroke;
+  }
+  for (var i = 0; i < nb; i++) {
+    var v = vals[i], x = i * step + pad;
+    if (!(v > 0)) { $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.5, 0.5, 0.5, 0.45).setFill; $.NSBezierPath.fillRect($.NSMakeRect(x, h / 2 - 1, bw, 2)); continue; }
+    var c = v < 54 ? pal[0] : (v < lo ? pal[1] : (v <= hi ? pal[2] : (v <= 250 ? pal[3] : pal[4])));
+    var bh = 4 + Math.max(0, Math.min(260, v - 40)) / 260 * (h - 18);
+    $.NSColor.colorWithSRGBRedGreenBlueAlpha(c[0], c[1], c[2], 1).setFill;
+    $.NSBezierPath.fillRect($.NSMakeRect(x, 7, bw, bh));
+  }
+  str.drawAtPointWithAttributes($.NSMakePoint(fw + gap + 1, (h - size.height) / 2), attrs);
   $.NSGraphicsContext.restoreGraphicsState;
   rep.size = $.NSMakeSize(w / scale, h / scale);
   var png = rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $());
   return ObjC.unwrap(png.base64EncodedStringWithOptions(0));
 }'
 
-# menubar_image TEXT KEY R G B A: prints a base64 PNG (from the cache file or freshly drawn), returns 1 on failure.
+# menubar_series: the glucose of the last 24 hours for the little chart in front of the value: 24 hourly means, oldest first, comma separated, 0 for an
+# hour without a reading. Prints nothing without a log or with fewer than 6 hours that have a reading.
+menubar_series() {
+  [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] || return 0
+  local f1 f2 day1 day2
+  day1=$(date -r $(( NOW - 86400 )) +%d-%m-%Y 2>/dev/null); day2=${d_file:-$(date -r "$NOW" +%d-%m-%Y)}
+  f1="$LOG_DIR/$day1.log"; f2="$LOG_DIR/$day2.log"
+  [ -r "$f1" ] || f1=/dev/null
+  [ -r "$f2" ] && [ "$f1" != "$f2" ] || f2=/dev/null
+  LC_ALL=C awk -F, -v t0="$(( NOW - 86400 ))" -v t1="$NOW" '
+    $5 ~ /^[0-9]+$/ && length($5) >= 9 && $5 + 0 >= t0 && $5 + 0 <= t1 && $3 + 0 > 0 { b = int(($5 - t0) / 3600); if (b > 23) b = 23; s[b] += $3; c[b]++ }
+    END { for (b = 0; b < 24; b++) { if (c[b] > 0) { out = out (b ? "," : "") int(s[b] / c[b] + 0.5); n++ } else out = out (b ? "," : "") "0" }
+          if (n >= 6) print out }' "$f1" "$f2" 2>/dev/null
+}
+
+# menubar_image TEXT KEY R G B A [SERIES LOW HIGH]: prints a base64 PNG (from the cache file or freshly drawn), returns 1 on failure.
 menubar_image() {
   local text=$1 key=$2 f="$CACHE_DIR/menubar.b64" fk="" b64=""
   [ -d "$CACHE_DIR/img" ] && rm -rf "$CACHE_DIR/img"                    # the per-value cache of the older versions
   [ -r "$f" ] && { IFS= read -r fk; IFS= read -r b64; } < "$f"
   # (the repetition limit of bash regexes on macOS is 255, so the length is checked separately)
   if [ "$fk" != "$key" ] || ! { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); }; then
-    b64=$(osascript -l JavaScript -e "$JXA" "$text" "$3" "$4" "$5" "$6" 2>/dev/null)
+    b64=$(osascript -l JavaScript -e "$JXA" "$text" "$3" "$4" "$5" "$6" "${7:-}" "${8:-0}" "${9:-0}" 2>/dev/null)
     { [[ $b64 =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#b64} >= 100 && ${#b64} <= 30000 )); } || return 1
     ensure_dir "${f%/*}"
     if printf '%s\n%s\n' "$key" "$b64" > "$f.tmp.$$" 2>/dev/null; then mv "$f.tmp.$$" "$f" 2>/dev/null || rm -f "$f.tmp.$$"; else rm -f "$f.tmp.$$"; fi
@@ -3488,8 +3538,9 @@ menubar_image() {
 
 # print_menubar_title: the first menu line (text or image; falls back to text if drawing fails).
 print_menubar_title() {
-  local plain kind rgba key img param
+  local plain kind rgba key img param series=""
   if [ "$MENUBAR_STYLE" = image ]; then
+    (( MENUBAR_CHART )) && series=$(menubar_series)
     plain=${stale//$'\xef\xb8\x8f'/}                 # "⚠️" -> "⚠" (text glyph, not emoji: fits the template)
     case $color in
       *red*)    kind=r; rgba="1 0.23 0.19 1"; param=image ;;
@@ -3498,8 +3549,13 @@ print_menubar_title() {
       *)        kind=n; rgba="0 0 0 1";       param=templateImage ;;
     esac
     key="${kind}_${trend}_${vtxt//[^0-9]/p}_${plain//[^A-Za-z0-9]/_}"
+    if [ -n "$series" ]; then
+      # with the chart the picture is coloured as a whole (a template image has one colour): the value takes the colour of its state, green in range
+      case $kind in n) rgba="0.18 0.61 0.29 1" ;; g) rgba="0.5 0.5 0.5 0.9" ;; esac
+      param=image; key="c${key}|$series|$A_LOW|$A_HIGH"
+    fi
     # shellcheck disable=SC2086
-    if img=$(menubar_image "$vtxt $arrow$plain" "$key" $rgba); then
+    if img=$(menubar_image "$vtxt $arrow$plain" "$key" $rgba "$series" "$A_LOW" "$A_HIGH"); then
       echo "| $param=$img"
       echo "---"
       return 0

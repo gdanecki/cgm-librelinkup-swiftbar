@@ -44,12 +44,14 @@ Tools
     Measured: 15-12-2026 13:07:05 (just now)
     Change: +4 mg/dL in 1 min                   <- vs the previous reading (1-30 min apart)
     Sensor: day 11 of 14, 3 d 4 h left          <- sensor age and time left (SENSOR_DAYS), also a submenu of its own with the numbers of this sensor
+  Settings                                      <- a submenu of switches that apply at once; only with MENUBAR_STYLE=image
+    ■ Chart in the main menu                    <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART in the config)
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.27.0)
+  About / documentation (v1.28.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -168,7 +170,12 @@ back with `MENUBAR_STYLE=text`.
 
 - The picture is drawn with AppKit through `osascript -l JavaScript` (nothing to install), 2x for retina, using the
   menu bar's monospaced-digit font. Text goes to `osascript` only as an argument.
-- Normal and stale/offline states are **template images** (macOS tints them for light and dark menu bars; stale/offline
+- With logging on, a **little chart of the last 24 hours** comes before the value: 24 bars, one per hour (the mean of its readings), their height the
+  glucose (40-300 mg/dL) and their colour the range it is in (dark red below 54, red below `GLUCOSE_LOW`, green in range, orange above `GLUCOSE_HIGH`, dark orange
+  above 250; a grey dot where there was no reading) inside a delicate rounded frame (a thin grey outline that shows on a light and on a dark menu bar). A picture with colours cannot follow the light or dark menu bar, so the value is drawn in the colour of its
+  state too (green in range, orange, red, grey when stale). `MENUBAR_CHART=0` (or *Tools → Settings → Chart in the main menu*, a check box that writes it into the config file for you and refreshes the bar) brings back the value alone as below; without a log, or with fewer than six hours
+  of readings, there is no chart either.
+- Without the chart, normal and stale/offline states are **template images** (macOS tints them for light and dark menu bars; stale/offline
   is drawn lighter). Low and high readings are **coloured** red and orange (coloured images do not adapt to the menu bar).
 - The picture is kept in one file with a fixed name, `cache/menubar.b64` (its key and the base64 PNG), so drawing (~0.1 s) happens only when the
   value, arrow, colour or age changes; the file is then rewritten, none is added. It can be deleted at any time.

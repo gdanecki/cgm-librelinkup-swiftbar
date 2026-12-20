@@ -40,6 +40,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units) |
 | `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app |
 | `ACCOUNT_TARGETS` | `1` | follow the target range set in the Libre app (`targetLow` / `targetHigh`), see [Alerts](#alerts) |
+| `MENUBAR_CHART` | `1` | in the `image` style, a little chart of the last 24 hours in front of the value (needs logging); `0` = the value only. *Tools → Settings → Chart in the main menu* switches it (■ / □) |
 | `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see [Menu bar as an image](menu.md#menu-bar-as-an-image) |
 | `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
 | `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |

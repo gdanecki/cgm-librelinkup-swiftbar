@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-20
+
+### Added
+- **Tools → Settings**: a submenu for switches that apply at once, the first one *Chart in the main menu* with a check box (■ on, □ off) for the chart in the menu bar; it writes `MENUBAR_CHART` into the config file (`--toggle MENUBAR_CHART`) and refreshes the bar. It is shown with the image style, the only one that has a chart.
+- **A little chart of the last 24 hours in front of the value in the menu bar** (the image style, `MENUBAR_CHART`, default on, needs logging): 24 hourly bars in a delicate frame, coloured by range (red, green, orange); the value takes the colour of its state, because a coloured picture cannot follow the light or dark menu bar. `MENUBAR_CHART=0` keeps the old picture.
+
 ## [1.27.0] - 2026-12-19
 
 ### Changed
@@ -454,7 +460,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.27.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.24.0...v1.25.0

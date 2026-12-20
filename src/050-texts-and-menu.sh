@@ -174,6 +174,12 @@ print_footer() {
     echo "--$T_INFO | $NOOP"
     printf '%s' "$INFO_ROWS"
   fi
+  # Settings, the second submenu of Tools: switches that take effect at once, each with a check box (U+25A0 on, U+25A1 off). For now the chart in front of
+  # the value in the menu bar, which only the image style has, so there is nothing to show with the text style.
+  if [ "$MENUBAR_STYLE" = image ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+    echo "--$T_TOOL_SETTINGS | $NOOP"
+    echo "----$( ((MENUBAR_CHART)) && echo ■ || echo □ ) $T_TOOL_CHART | shell=$SELF param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true"
+  fi
   # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
   if safe_path "$CONF" && safe_path "$BASE"; then
     echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
