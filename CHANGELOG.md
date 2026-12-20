@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-12-20
+
+### Changed
+- **Everything about the settings is in Tools → Settings**: *Open configuration* and *Setup…* moved there from Tools, after the two check boxes.
+- **The report is built by smaller functions** (one per section, `report_prepare` and `report_html`, the largest 62 lines instead of one of 367); the pages are byte for byte the same.
+- **One helper reads and writes the small state files of the cache** (`state_load`, `state_save`): the snooze, the last alert, the long high and the stuck value runs, the recent notes, the report check and the GMI time.
+
+### Added
+- **"Value not changing" alert** (`ALERT_STUCK_ON`, on by default, and `ALERT_STUCK_MIN`, 45 minutes): the very same value in one new reading after another (at least 20 readings) usually means a sensor that is stuck or has stopped measuring. It follows the snooze and the quiet hours and repeats every hour. *Tools → Settings → Alert: value not changing* switches it with a check box (■ / □); *Settings* now shows with the text style too.
+
 ## [1.29.0] - 2026-12-20 - "Robert April"
 
 ### Changed
@@ -467,7 +477,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.29.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.30.0...HEAD
+[1.30.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.26.0...v1.27.0

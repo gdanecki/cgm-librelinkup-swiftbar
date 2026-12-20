@@ -28,12 +28,13 @@ config_set() {
   } > "$tmp" 2>/dev/null
   if ! mv "$tmp" "$CONF" 2>/dev/null; then rm -f "$tmp"; return 1; fi
 }
-# `script --toggle KEY` (Tools -> Settings): flips a yes/no setting of the config file (only the ones listed here) and ends; the menu refreshes itself.
+# `script --toggle KEY` (Tools -> Settings): flips a yes/no setting of the config file (only the ones listed here: MENUBAR_CHART, ALERT_STUCK_ON) and ends; the menu refreshes itself.
 toggle_cmd() {
   case $1 in
     MENUBAR_CHART) config_set MENUBAR_CHART $(( 1 - MENUBAR_CHART )) || { echo "cannot write $CONF" >&2; exit 1; }; exit 0 ;;
+    ALERT_STUCK_ON) config_set ALERT_STUCK_ON $(( 1 - ALERT_STUCK_ON )) || { echo "cannot write $CONF" >&2; exit 1; }; exit 0 ;;
   esac
-  echo "usage: --toggle MENUBAR_CHART" >&2; exit 1
+  echo "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON" >&2; exit 1
 }
 setup_cmd() {
   local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q

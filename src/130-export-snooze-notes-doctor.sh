@@ -42,7 +42,7 @@ snooze_cmd() {
     *) if ! [[ $arg =~ ^[0-9]{1,4}$ ]] || (( 10#$arg < 1 || 10#$arg > 1440 )); then echo "usage: --snooze MINUTES|morning|off" >&2; exit 1; fi
        until=$(( NOW + 10#$arg * 60 )) ;;
   esac
-  ensure_dir "${SNOOZE_FILE%/*}"; echo "$until" > "$SNOOZE_FILE" && exit 0
+  state_save "$SNOOZE_FILE" "$until" && exit 0
   exit 1
 }
 
@@ -66,9 +66,8 @@ note_cmd() {
     case $1 in
       --undo) undo=1; shift ;;
       --clear-recent)     # the recent notes of the menu start afresh: remember how many lines the notes file has now; nothing is deleted
-        ensure_dir "$CACHE_DIR" || exit 1
         if [ -s "$f" ]; then ep=$(wc -l < "$f"); else ep=0; fi
-        echo "${ep//[[:space:]]/}" > "$CACHE_DIR/recent.cleared" 2>/dev/null || exit 1
+        state_save "$CACHE_DIR/recent.cleared" "${ep//[[:space:]]/}" || exit 1
         exit 0 ;;
       --ago)
         if [ "${2:-}" = ask ]; then

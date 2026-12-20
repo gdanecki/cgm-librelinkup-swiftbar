@@ -56,7 +56,7 @@ main() {
     if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]]; then [ "$prev_pid" != "$pid" ] && reset=1
     elif [ -z "$m" ] && [ "$prev_sel" != "$LLU_PATIENT" ]; then reset=1; fi
     if [ -n "$reset" ]; then
-      rm -f "$PATIENT_FILE" "$LAST" "$CACHE_DIR/delta" "$CACHE_DIR/recent" "$CACHE_DIR/sensor" "$CACHE_DIR/targets" "$ALERT_STATE".* "$CACHE_DIR"/logged "$CACHE_DIR"/logged.*
+      rm -f "$PATIENT_FILE" "$LAST" "$CACHE_DIR/delta" "$CACHE_DIR/recent" "$CACHE_DIR/sensor" "$CACHE_DIR/targets" "$CACHE_DIR/stuck" "$CACHE_DIR/highsince" "$ALERT_STATE".* "$CACHE_DIR"/logged "$CACHE_DIR"/logged.*
       prev_pid=""; prev_sel=""
     fi
   fi
@@ -149,6 +149,7 @@ main() {
       check_predictive_high_alert
       check_rate_alert
       check_long_high_alert
+      check_stuck_alert
     else check_nodata_alert "$age"; fi
   fi
   (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert

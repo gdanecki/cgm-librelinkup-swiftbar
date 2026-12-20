@@ -328,5 +328,47 @@ test_quiet_hours_for_the_weekend() {
   assert_contains "$(plug QUIET_HOURS_WEEKEND=1-2 FK_VAL=100)" "invalid value of QUIET_HOURS_WEEKEND" "a wrong weekend range is reported"
 }
 
+test_stuck_sensor_alert() {
+  local m
+  for m in $(seq 0 44); do at $m 120; done
+  assert_eq "$(count 'Value not changing')" "0" "45 readings in a row with the same value, but only 44 minutes: not yet"
+  at 45 120
+  assert_eq "$(count 'Value not changing')" "1" "45 minutes of the very same value (46 readings): the alert"
+  assert_contains "$(log)" "The reading has been 120 mg/dL for 45 min without a change" "it says how long"
+  for m in 46 47 50 55 60 65 70 75 80 85 90 95 100; do at $m 120; done
+  assert_eq "$(count 'Value not changing')" "1" "and repeats only after an hour (the next one is due at minute 105)"
+  at 105 120; at 106 120
+  assert_eq "$(count 'Value not changing')" "2" "an hour later it does"
+  rm -f "$SB/alerts.log" "$C"/alert.*; rm -f "$C/stuck"
+  for m in $(seq 0 40); do at $m 120; done; at 41 121
+  for m in $(seq 42 60); do at $m 121; done
+  assert_eq "$(count 'Value not changing')" "0" "a different value starts the run afresh (20 minutes of 121 are not enough)"
+  assert_eq "$(cut -d' ' -f1,4 "$C/stuck")" "121 20" "the file holds the value and the number of readings of the run"
+}
+
+test_stuck_sensor_alert_needs_consecutive_readings_and_follows_the_settings() {
+  local m
+  for m in 0 5 10 15 20 25 30 35 40 45 50 55 60; do at $m 120; done
+  assert_eq "$(count 'Value not changing')" "0" "readings 5 minutes apart: a gap of more than a minute does not break the run, but 13 readings are too few"
+  rm -f "$SB/alerts.log" "$C"/alert.* "$C/stuck"
+  for m in $(seq 0 20); do at $m 120; done; at 40 120; at 41 120
+  assert_eq "$(count 'Value not changing')" "0" "a gap of 19 minutes breaks the run"
+  rm -f "$SB/alerts.log" "$C"/alert.* "$C/stuck"
+  for m in $(seq 0 46); do at $m 120 ALERT_STUCK_ON=0; done
+  assert_eq "$(count 'Value not changing')" "0" "ALERT_STUCK_ON=0 switches it off"
+  assert_no_file "$C/stuck" "and keeps nothing"
+  for m in $(seq 0 46); do at $m 120 ALERT_STUCK_MIN=30; done
+  assert_eq "$(count 'Value not changing')" "1" "ALERT_STUCK_MIN=30: after 30 minutes"
+  rm -f "$SB/alerts.log" "$C"/alert.* "$C/stuck"
+  for m in $(seq 0 19); do at $m 120 ALERT_STUCK_MIN=5; done
+  assert_eq "$(count 'Value not changing')" "0" "less than 20 is taken as 20: 19 minutes are not enough..."
+  at 20 120 ALERT_STUCK_MIN=5
+  assert_eq "$(count 'Value not changing')" "1" "...20 are"
+  rm -f "$SB/alerts.log" "$C"/alert.* "$C/stuck"
+  echo $(( T0 + 86400 )) > "$C/snooze"
+  for m in $(seq 0 46); do at $m 120; done
+  assert_eq "$(count 'Value not changing')" "0" "snoozed: no alert"
+}
+
 run_tests
 finish

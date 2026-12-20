@@ -46,7 +46,7 @@ test_last_24h_numbers() {
   assert_match "$out" '(^|'$'\n'')------Readings: ' "its lines are one level deeper (six dashes)"
   assert_eq "$(printf '%s\n' "$out" | grep -c '^Last 24 h')" "0" "nothing of it is left in the main part of the menu"
   assert_eq "$(printf '%s\n' "$out" | grep -n -- '^--Info' | head -1 | cut -d: -f1 | awk '{ print ($1 > 0) }')" "1" "Info is there"
-  assert_eq "$(printf '%s\n' "$out" | awk '/^Tools \| /{t=1} t&&/^--Info/{i=NR} t&&/^----Last 24 h/{l=NR} t&&/^--Open configuration/{o=NR} END{print (i>0 && l>i && l<o)}')" "1" "inside Info, before the rest of Tools"
+  assert_eq "$(printf '%s\n' "$out" | awk '/^Tools \| /{t=1} t&&/^--Info/{i=NR} t&&/^----Last 24 h/{l=NR} t&&/^--Settings/{o=NR} END{print (i>0 && l>i && l<o)}')" "1" "inside Info, before the rest of Tools"
   local spark; spark=$(printf '%s\n' "$out" | grep '^----Last 24 h' | head -1 | sed -e 's/ | shell=.*//' -e 's/^.*  //')
   assert_eq "$(( $(printf '%s' "$spark" | wc -m) <= 13 ? 1 : 0 ))" "1" "the chart in the header has one character per two hours, at most 13 (it was 25 once, which made the menu wide)"
   assert_match "$spark" '^[▁▂▃▄▅▆▇█·]+$' "and only chart characters"

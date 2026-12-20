@@ -3,7 +3,7 @@
 # Two runs may pass the first check at the same moment, so the winner takes a short-lived lock file (atomic
 # creation with noclobber) and re-reads the time under it; the other run then finds a fresh timestamp and stays
 # quiet. A lock left behind by a crashed run is removed once it is older than a minute.
-alert_last() { local last=0; [ -f "$1" ] && read -r last < "$1"; [[ $last =~ ^[0-9]+$ ]] || last=0; ALERT_LAST=$last; }
+alert_last() { local last; state_load "$1" last; ALERT_LAST=$last; }
 alert_due() {
   local f="$ALERT_STATE.$1" lock="$ALERT_STATE.$1.lock" rep=${2:-$ALERT_REPEAT_MIN}     # the repeat interval (minutes) may be given by the caller
   alert_last "$f"
@@ -43,11 +43,7 @@ show_alert() {
 # not evaluated, so it fires again right after the snooze ends if the condition still holds.
 URGENT_LOW=54
 SNOOZE_FILE="$CACHE_DIR/snooze"
-load_snooze() {
-  snooze_until=0
-  [ -r "$SNOOZE_FILE" ] && read -r snooze_until < "$SNOOZE_FILE"
-  [[ $snooze_until =~ ^[0-9]+$ ]] || snooze_until=0
-}
+load_snooze() { state_load "$SNOOZE_FILE" snooze_until; }
 load_snooze
 snoozed() { (( snooze_until > NOW )); }
 
@@ -172,8 +168,7 @@ check_long_high_alert() {
   local since=0 last=0 hi rep=$ALERT_REPEAT_MIN
   [ -n "${epoch:-}" ] || return 0
   if (( ALERT_HIGH_LONG_MIN <= 0 )); then [ -e "$LONGHIGH_FILE" ] && rm -f "$LONGHIGH_FILE"; return 0; fi
-  [ -r "$LONGHIGH_FILE" ] && read -r since last < "$LONGHIGH_FILE"
-  [[ $since =~ ^[0-9]+$ && $last =~ ^[0-9]+$ ]] || { since=0; last=0; }
+  state_load "$LONGHIGH_FILE" since last
   (( since > 0 && (epoch < last || epoch - last > 1800) )) && since=0                # a gap (or a clock going back) breaks the streak
   if (( val <= A_HIGH - ALERT_HYST )); then
     [ -e "$LONGHIGH_FILE" ] && rm -f "$LONGHIGH_FILE"; alert_clear highlong; return 0
@@ -181,13 +176,37 @@ check_long_high_alert() {
   if (( val > A_HIGH )); then (( since > 0 )) || since=$epoch
   elif (( since == 0 )); then return 0                                               # inside the hysteresis band a streak can only go on
   fi
-  ensure_dir "${LONGHIGH_FILE%/*}"; echo "$since $epoch" > "$LONGHIGH_FILE" 2>/dev/null
+  state_save "$LONGHIGH_FILE" "$since" "$epoch"
   (( val > A_HIGH && epoch - since >= ALERT_HIGH_LONG_MIN * 60 )) || return 0
   alert_quiet && return 0
   (( rep < 60 )) && rep=60
   alert_due highlong "$rep" || return 0
   fmt_into hi "$A_HIGH"
   show_alert highlong "$T_ALERT_LONGHIGH_TITLE" "$(tr_ "$T_ALERT_LONGHIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "t=$(fmt_span $(( epoch - since )))")"
+}
+
+# --- Stuck sensor alert --------------------------------------------------------------------------------------
+# "The sensor does not change": the very same value in one new reading after another for ALERT_STUCK_MIN minutes (at least 20 readings), which a working
+# sensor hardly ever does, and which is what a sensor that has stopped measuring (or an app that repeats its last value) looks like. cache/stuck holds
+# "value since last count": the value, the time of the reading that began the run, of the latest one and the number of readings in it. A different value, a
+# gap of more than 10 minutes between two readings or a clock going back begins a new run; the same reading seen again by the next refresh does not count.
+# It follows the snooze and the quiet hours, and repeats every hour.
+STUCK_FILE="$CACHE_DIR/stuck"
+check_stuck_alert() {
+  local v since last n
+  [ -n "${epoch:-}" ] || return 0
+  if (( ! ALERT_STUCK_ON )); then [ -e "$STUCK_FILE" ] && rm -f "$STUCK_FILE"; return 0; fi
+  state_load "$STUCK_FILE" v since last n
+  if [ "$v" = "$val" ] && (( epoch >= last && epoch - last <= 600 )); then
+    (( epoch > last )) && n=$(( n + 1 ))
+  else v=$val; since=$epoch; n=1; alert_clear stuck
+  fi
+  last=$epoch
+  state_save "$STUCK_FILE" "$v" "$since" "$last" "$n"
+  (( n >= 20 && epoch - since >= ALERT_STUCK_MIN * 60 )) || return 0
+  alert_quiet && return 0
+  alert_due stuck 60 || return 0
+  show_alert stuck "$T_ALERT_STUCK_TITLE" "$(tr_ "$T_ALERT_STUCK_MSG" "v=$vtxt" "u=$UNIT_TXT" "t=$(fmt_span $(( epoch - since )))")"
 }
 
 # set_alert_limits: A_LOW and A_HIGH are GLUCOSE_LOW and GLUCOSE_HIGH, or the night limits (ALERT_LOW_NIGHT, ALERT_HIGH_NIGHT) while the local hour is

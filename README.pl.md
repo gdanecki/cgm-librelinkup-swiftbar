@@ -78,7 +78,7 @@ cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # zapyta o e-mail i hasło
 ```
 
-Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*; *Tools → Setup…* (po polsku „Konfiguracja…”) przeprowadzi Cię przez e-mail, region i jednostkę w kilku okienkach. `install.sh` kopiuje wtyczkę
+Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*; *Narzędzia → Ustawienia → Konfiguracja…* (po angielsku *Tools → Settings → Setup…*) przeprowadzi Cię przez e-mail, region i jednostkę w kilku okienkach. `install.sh` kopiuje wtyczkę
 do folderu wtyczek SwiftBar, umieszcza tłumaczenia i plik konfiguracji w `~/.cgm-librelinkup-swiftbar/` i proponuje zapis
 hasła w Pęku kluczy. Przydatne opcje: `--symlink` (dowiązanie zamiast kopii, wygodne przy rozwoju), `--email`, `--plugin-dir`,
 `--no-password`, `--yes`; `./install.sh --uninstall` usuwa instalację (`--help` pokazuje wszystko). Ponowne uruchomienie

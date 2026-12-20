@@ -46,9 +46,8 @@ gmi_compute() {
 # runs), and keep showing the previous result meanwhile. With a long log history the computation takes a couple of
 # seconds, which must never delay the menu bar. The very first run has nothing to show yet ("calculating...").
 gmi_refresh() {
-  local last=0 lock="$GMI_FILE.lock"
-  [ -r "$GMI_FILE" ] && read -r last < "$GMI_FILE"
-  [[ $last =~ ^[0-9]+$ ]] && (( NOW - last < 3600 )) && return 0
+  local last lock="$GMI_FILE.lock"
+  state_load "$GMI_FILE" last && (( NOW - last < 3600 )) && return 0
   ensure_dir "${GMI_FILE%/*}"
   if ! ( set -C; : > "$lock" ) 2>/dev/null; then
     [ -n "$(find "$lock" -mmin +5 2>/dev/null)" ] && rm -f "$lock"       # a job that died: forget its lock

@@ -44,14 +44,16 @@ Tools
       Below: 6%   Above: 20%
       Variability: SD 36 mg/dL, CV 28%
       Below 70: 3x, 95 min, lowest 58 mg/dL
-  Settings                                      <- a submenu of switches that apply at once; only with MENUBAR_STYLE=image
-    ■ Chart in the main menu                    <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART in the config)
-  Open configuration                            <- opens the config file in a text editor (creates it if missing)
+  Settings                                      <- everything about the settings
+    ■ Chart in the main menu                    <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART); only with MENUBAR_STYLE=image
+    ■ Alert: value not changing                 <- the alert about a sensor that keeps showing the same value: ■ on, □ off (ALERT_STUCK_ON)
+    Open configuration                          <- opens the config file in a text editor (creates it if missing)
+    Setup…                                      <- dialogs for the e-mail, region, unit, language and the high alert; the first run starts here
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.29.0)
+  About / documentation (v1.30.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

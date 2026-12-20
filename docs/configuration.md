@@ -19,7 +19,7 @@ Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinku
 
 The folder and everything the plugin writes into it is private (mode `700` / `600`).
 
-**The quickest way:** *Tools → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
+**The quickest way:** *Tools → Settings → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
 unit, the language and whether to alert about high glucose, writes them to the config file (the other lines and comments of the file stay as they are) and, when the
 Keychain has no password yet, opens Terminal at the secure prompt of `security`: the password is never typed into a dialog. `--setup` does the same from a terminal.
 
@@ -48,6 +48,8 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
 | `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |
 | `ALERT_RATE_ON` / `ALERT_RATE` | `1` / `3` mg/dL per minute (`0.2` mmol/L) | rapid-change alerts: a fall (with `ALERT_LOW_ON`) or a rise (with `ALERT_HIGH_ON`) of this many per minute or more, see [Alerts](#alerts) |
+| `ALERT_STUCK_ON` | `1` | the alert about a sensor that does not change: the very same value in one new reading after another (it may be stuck or not measuring); *Tools → Settings → Alert: value not changing* switches it (■ / □), see [Alerts](#alerts) |
+| `ALERT_STUCK_MIN` | `45` | how many minutes of the very same value it takes (at least 20 readings, and at least 20 minutes) |
 | `ALERT_HIGH_LONG_MIN` | `120` | alert when the glucose has been above `GLUCOSE_HIGH` for this many minutes without a break (0 = off); independent of `ALERT_HIGH_ON`, see [Alerts](#alerts) |
 | `ALERT_SENSOR_HOURS` | `24` | one alert per sensor when this many hours of its wear time are left (0 = off; needs `SENSOR_DAYS` above 0) |
 | `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
@@ -192,6 +194,7 @@ For the night (`NIGHT_START`-`NIGHT_END`) the low and high limits of the alerts,
 | Falling fast | `ALERT_RATE_ON`, `ALERT_LOW_ON`, the value is still above `GLUCOSE_LOW`, the sensor shows a falling arrow and the fit over the last 10 minutes falls by `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the fall continues |
 | Rising fast | `ALERT_RATE_ON`, `ALERT_HIGH_ON`, the value is still below `GLUCOSE_HIGH`, a rising arrow and a rise of `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
 | High for a long time | the glucose has been above `GLUCOSE_HIGH` for `ALERT_HIGH_LONG_MIN` minutes (default 120) without a break; a gap of over 30 minutes in the readings breaks it, a reading at `GLUCOSE_HIGH - ALERT_HYST` or lower ends it; works with `ALERT_HIGH_ON` off | repeats at the longer of `ALERT_REPEAT_MIN` and 60 minutes while the glucose stays high; follows the snooze |
+| Value not changing | the very same value in one new reading after another for `ALERT_STUCK_MIN` minutes (default 45; at least 20 readings); a gap of over 10 minutes between two readings starts the count again | a different value; repeats every hour while it lasts, and follows the snooze and the quiet hours |
 | Sensor ending | `ALERT_SENSOR_HOURS` or less of the sensor's wear time (`SENSOR_DAYS`) is left, or it has run out | once per sensor; follows the snooze, and a failed attempt is retried |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 

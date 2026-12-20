@@ -76,7 +76,7 @@ print_note_presets() {
 print_note_recent() {
   local f="$LOG_DIR/notes.csv" line t cnt=0 seen=";" presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p rec="" cleared=0 IFS
   (( NOTE_RECENT > 0 )) && [ -s "$f" ] || return 0
-  [ -r "$CACHE_DIR/recent.cleared" ] && read -r cleared < "$CACHE_DIR/recent.cleared"; [[ $cleared =~ ^[0-9]{1,9}$ ]] || cleared=0
+  state_load "$CACHE_DIR/recent.cleared" cleared
   IFS=';'; for p in $presets; do p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}; seen="$seen$p;"; done; unset IFS
   while IFS= read -r line; do
     [[ $line == *,*,*,* && $line != "epoch,date,time,note" ]] || continue            # not the header
@@ -174,15 +174,24 @@ print_footer() {
     echo "--$T_INFO | $NOOP"
     printf '%s' "$INFO_ROWS"
   fi
-  # Settings, the second submenu of Tools: switches that take effect at once, each with a check box (U+25A0 on, U+25A1 off). For now the chart in front of
-  # the value in the menu bar, which only the image style has, so there is nothing to show with the text style.
-  if [ "$MENUBAR_STYLE" = image ] && [[ $SELF == /* ]] && safe_path "$SELF"; then
+  # Settings, the second submenu of Tools, holds everything about the settings: the switches that take effect at once, each with a check box (U+25A0 on,
+  # U+25A1 off) (the chart in front of the value in the menu bar, which only the image style has, and the alert about a value that does not change),
+  # the config file in an editor (it is first created with an empty LLU_EMAIL if it is missing) and the setup dialogs.
+  local script_ok=0 conf_ok=0
+  [[ $SELF == /* ]] && safe_path "$SELF" && script_ok=1
+  safe_path "$CONF" && safe_path "$BASE" && conf_ok=1
+  if (( script_ok || conf_ok )); then
     echo "--$T_TOOL_SETTINGS | $NOOP"
-    echo "----$( ((MENUBAR_CHART)) && echo ■ || echo □ ) $T_TOOL_CHART | shell=$SELF param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true"
-  fi
-  # Opens the config in an editor; if the file is missing it is first created with an empty LLU_EMAIL.
-  if safe_path "$CONF" && safe_path "$BASE"; then
-    echo "--$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+    if (( script_ok )); then
+      if [ "$MENUBAR_STYLE" = image ]; then
+        echo "----$( ((MENUBAR_CHART)) && echo ■ || echo □ ) $T_TOOL_CHART | shell=$SELF param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true"
+      fi
+      echo "----$( ((ALERT_STUCK_ON)) && echo ■ || echo □ ) $T_TOOL_STUCK | shell=$SELF param1=--toggle param2=ALERT_STUCK_ON terminal=false refresh=true"
+    fi
+    if (( conf_ok )); then
+      echo "----$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+    fi
+    (( script_ok )) && echo "----$T_TOOL_SETUP | shell=$SELF param1=--setup terminal=false refresh=true"
   fi
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     echo "--$T_TOOL_LOGS | shell=/usr/bin/open param1=$LOG_DIR terminal=false"
@@ -195,7 +204,6 @@ print_footer() {
   # Diagnostics: a report of the installation and the connection, opened in a text editor.
   if [[ $SELF == /* ]] && safe_path "$SELF"; then
     echo "--$T_TOOL_DOCTOR | shell=$SELF param1=--doctor param2=--open terminal=false"
-    echo "--$T_TOOL_SETUP | shell=$SELF param1=--setup terminal=false refresh=true"
   fi
   # Forgets the session and the pause after a rejected sign-in: the next refresh signs in from scratch.
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then

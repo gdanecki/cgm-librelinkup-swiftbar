@@ -171,6 +171,20 @@ no" "is_meal_note is case-insensitive"
 bad" "note_preset_ok refuses a pipe"
 }
 
+test_state_files_are_read_and_written_by_two_helpers() {
+  local d="$SB/state"; mkdir -p "$d"
+  printf '1797000000 42 7\n' > "$d/ok"; printf '1797000000 abc 7\n' > "$d/bad"; printf '12 34 56 78\n' > "$d/long"; : > "$d/empty"
+  assert_eq "$(src_run 'state_load "'"$d"'/ok" a b c; echo "$a|$b|$c"; state_load "'"$d"'/ok" a b c && echo ok')" "1797000000|42|7
+ok" "state_load reads the numbers of one line into the variables"
+  assert_eq "$(src_run 'state_load "'"$d"'/bad" a b c || echo "failed $a|$b|$c"')" "failed 0|0|0" "a word that is not a number: all of them are 0 and it fails"
+  assert_eq "$(src_run 'state_load "'"$d"'/missing" a b || echo "failed $a|$b"')" "failed 0|0" "a missing file: the same"
+  assert_eq "$(src_run 'state_load "'"$d"'/empty" a || echo "failed $a"')" "failed 0" "an empty file: the same"
+  assert_eq "$(src_run 'state_load "'"$d"'/long" a b c || echo "failed $a|$b|$c"')" "failed 0|0|0" "more numbers than variables: the last one would hold the rest, so it fails"
+  assert_eq "$(src_run 'f=1; v=2; ok=3; state_load "'"$d"'/ok" f v ok; echo "$f|$v|$ok"')" "1797000000|42|7" "the variables may be called f, v or ok: the helper's own names do not get in the way"
+  assert_eq "$(src_run 'state_save "'"$d"'/new/dir/f" 5 6 7 && cat "'"$d"'/new/dir/f"')" "5 6 7" "state_save writes the values on one line and makes the folder"
+  assert_eq "$(src_run 'state_save "'"$d"'/roundtrip" 9 8; state_load "'"$d"'/roundtrip" x y; echo "$x|$y"')" "9|8" "and state_load reads them back"
+}
+
 test_the_sample_report_is_self_contained_and_synthetic() {
   local h="$ROOT/docs/examples/report-7d.html" p="$ROOT/docs/examples/report-7d.pdf"
   assert_file "$h" "the sample report page"

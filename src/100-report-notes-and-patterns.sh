@@ -4,10 +4,10 @@
 # background job, so the refresh is not slowed down.
 auto_reports() {
   (( REPORT_AUTO )) && [ -n "$LOG_DIR" ] || return 0
-  local f="$CACHE_DIR/report.check" last=0 dow hr week month pm py pmm
-  [ -r "$f" ] && read -r last < "$f"; [[ $last =~ ^[0-9]+$ ]] || last=0
+  local f="$CACHE_DIR/report.check" last dow hr week month pm py pmm
+  state_load "$f" last
   (( NOW - last >= 3600 )) || return 0
-  ensure_dir "$CACHE_DIR"; echo "$NOW" > "$f" 2>/dev/null
+  state_save "$f" "$NOW"
   read -r dow hr week month < <(date -r "$NOW" '+%u %H %G-W%V %Y-%m')
   if (( dow == 7 && 10#$hr >= 18 )) && [ "$(cat "$CACHE_DIR/report.week" 2>/dev/null)" != "$week" ]; then
     echo "$week" > "$CACHE_DIR/report.week" 2>/dev/null
