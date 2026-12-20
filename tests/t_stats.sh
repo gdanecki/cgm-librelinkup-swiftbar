@@ -98,8 +98,8 @@ test_gmi_is_computed_in_the_background() {
   fill_days 15 150
   local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0)
   assert_contains "$out" "GMI (est. A1C): calculating…" "the first refresh does not wait for the result"
-  assert_file "$C/gmi.lock" "…it starts a job (a lock marks it)"
   wait_for "$C/gmi"; sleep 0.3
+  assert_file "$C/gmi" "…it starts a job, which writes the result (the lock that marks a running job may be gone by now on a fast machine, so it is not looked at)"
   assert_no_file "$C/gmi.lock" "the lock is released when the job is done"
 }
 
