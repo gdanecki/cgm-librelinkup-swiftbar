@@ -42,7 +42,12 @@ test_last_24h_numbers() {
   assert_contains "$out" "--Variability: SD $sd mg/dL, CV ${cv}%" "standard deviation and CV"
   assert_contains "$out" "--Below 70: 1x, 21 min, lowest 60 mg/dL" "the 21 minute low episode"
   assert_match "$out" 'Last 24 h \([0-9]+ h of data\)  ' "the header says how much data there is"
-  local spark; spark=$(printf '%s\n' "$out" | grep '^Last 24 h' | head -1 | sed -e 's/ | shell=.*//' -e 's/^.*  //')
+  assert_match "$out" '(^|'$'\n'')----Last 24 h' "Last 24 h is a submenu of Info, in Tools (four dashes), not a menu of its own"
+  assert_match "$out" '(^|'$'\n'')------Readings: ' "its lines are one level deeper (six dashes)"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^Last 24 h')" "0" "nothing of it is left in the main part of the menu"
+  assert_eq "$(printf '%s\n' "$out" | grep -n -- '^--Info' | head -1 | cut -d: -f1 | awk '{ print ($1 > 0) }')" "1" "Info is there"
+  assert_eq "$(printf '%s\n' "$out" | awk '/^Tools \| /{t=1} t&&/^--Info/{i=NR} t&&/^----Last 24 h/{l=NR} t&&/^--Open configuration/{o=NR} END{print (i>0 && l>i && l<o)}')" "1" "inside Info, before the rest of Tools"
+  local spark; spark=$(printf '%s\n' "$out" | grep '^----Last 24 h' | head -1 | sed -e 's/ | shell=.*//' -e 's/^.*  //')
   assert_eq "$(( $(printf '%s' "$spark" | wc -m) <= 13 ? 1 : 0 ))" "1" "the chart in the header has one character per two hours, at most 13 (it was 25 once, which made the menu wide)"
   assert_match "$spark" '^[▁▂▃▄▅▆▇█·]+$' "and only chart characters"
 }
@@ -88,7 +93,7 @@ test_gmi_with_enough_data() {
   fill_days 15 150
   local out; out=$(gmi_show)
   # 3.31 + 0.02392 * 150 = 6.898
-  assert_contains "$out" "GMI (est. A1C): 6.9% (14 d)" "header shows the first reliable window"
+  assert_contains "$out" "A1C: 6.9% (14 d)" "header shows the first reliable window"
   assert_match "$out" '--14 days: 6\.9% \(mean 150 mg/dL, data (9[0-9]|100)%\)' "14 day row with the mean and coverage"
   assert_contains "$out" "--30 days: not enough data (" "30 days: only half the window has data"
   assert_contains "$out" "href=https://diabetes.org/about-diabetes/a1c" "the note opens the ADA page"
@@ -97,7 +102,7 @@ test_gmi_with_enough_data() {
 test_gmi_is_computed_in_the_background() {
   fill_days 15 150
   local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$NOW0)
-  assert_contains "$out" "GMI (est. A1C): calculating…" "the first refresh does not wait for the result"
+  assert_contains "$out" "A1C: calculating…" "the first refresh does not wait for the result"
   wait_for "$C/gmi"; sleep 0.3
   assert_file "$C/gmi" "…it starts a job, which writes the result (the lock that marks a running job may be gone by now on a fast machine, so it is not looked at)"
   assert_no_file "$C/gmi.lock" "the lock is released when the job is done"
@@ -121,7 +126,7 @@ test_gmi_lock_prevents_a_second_job_and_stale_locks_expire() {
 test_gmi_needs_70_percent_coverage() {
   fill_days 7 150
   local out; out=$(gmi_show)
-  assert_contains "$out" "GMI (est. A1C): not enough data" "a week is not enough"
+  assert_contains "$out" "A1C: not enough data" "a week is not enough"
   assert_match "$out" '--14 days: not enough data \(5[0-9]% coverage\)' "coverage is reported"
 }
 
@@ -134,10 +139,10 @@ test_gmi_is_cached_for_an_hour_and_refreshed_in_the_background() {
   sleep 0.5
   assert_eq "$(stat -f %m "$C/gmi")" "$m1" "not recomputed after 10 minutes"
   local out; out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 GMI_ENABLED=1 NOW_FIX=$((NOW0 + 3700)))
-  assert_contains "$out" "GMI (est. A1C): 6.9% (14 d)" "after an hour the old result is still shown while the new one is computed"
+  assert_contains "$out" "A1C: 6.9% (14 d)" "after an hour the old result is still shown while the new one is computed"
   sleep 2
   assert_eq "$(head -1 "$C/gmi")" "$((NOW0 + 3700))" "…and the cache is refreshed by the background job"
-  assert_not_contains "$(plug LOG_ENABLED=1 GMI_ENABLED=0 NOW_FIX=$NOW0)" "GMI (est" "GMI_ENABLED=0"
+  assert_not_contains "$(plug LOG_ENABLED=1 GMI_ENABLED=0 NOW_FIX=$NOW0)" "A1C:" "GMI_ENABLED=0"
 }
 
 test_gmi_uses_the_epoch_and_legacy_rows_together() {
@@ -145,7 +150,7 @@ test_gmi_uses_the_epoch_and_legacy_rows_together() {
   for (( h = 1; h <= 15 * 24; h++ )); do
     if (( h % 2 )); then put_row $(( NOW0 - h * 3600 )) 150; else put_legacy $(( NOW0 - h * 3600 )) 150; fi
   done
-  assert_contains "$(gmi_show)" "GMI (est. A1C): 6.9% (14 d)" "a log with old and new rows mixed gives the same answer"
+  assert_contains "$(gmi_show)" "A1C: 6.9% (14 d)" "a log with old and new rows mixed gives the same answer"
 }
 
 # The epoch of a row beats its local date and time (they can be ambiguous when the clocks go back).

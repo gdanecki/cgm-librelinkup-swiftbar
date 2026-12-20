@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-20 - "Robert April"
+
+### Changed
+- **The codename is "Robert April"** (it is in the footer of the reports).
+- **The GMI menu is called "A1C"** (`A1C: 6.9% (14 d)`, instead of `GMI (est. A1C): …`); its last line still says it is an estimate, not a lab result, and the report keeps the name *GMI (est. A1C)*.
+- **"Last 24 h" is a submenu of Info** (*Tools → Info → Last 24 h*) instead of a menu of its own in the main part of the menu.
+
 ## [1.28.0] - 2026-12-20
 
 ### Added
@@ -460,7 +467,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.28.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.29.0...HEAD
+[1.29.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.25.0...v1.26.0

@@ -8,9 +8,8 @@ using the data of a FreeStyle Libre sensor shared through LibreLinkUp.
 ```
 112 →                                  <- menu bar: value (mg/dL or mmol/L) and trend arrow
 ─────────────────────────────────────
-Last 24 h  ▂▅▂···········▃            <- submenu with statistics
-GMI (est. A1C): 6.9% (14 d)            <- submenu with the estimated A1C
-Tools                                  <- submenu; its first entry Info: time of the measurement, change, sensor
+A1C: 6.9% (14 d)                       <- submenu with the estimated A1C (GMI)
+Tools                                  <- submenu; its first entry Info: time of the measurement, change, sensor, Last 24 h (statistics)
 ```
 
 <p align="center"><img src="docs/images/menu.png" alt="The menu bar item and its dropdown with the Last 24 h submenu" width="720"></p>

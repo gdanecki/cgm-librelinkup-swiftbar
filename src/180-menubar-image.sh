@@ -109,7 +109,9 @@ print_menubar_title() {
 info_row() {
   local l
   while IFS= read -r l; do
-    if [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
+    if [[ $l == *" shell="* ]]; then INFO_ROWS="$INFO_ROWS----$l"$'\n'                              # already harmless (the sensor and the statistics rows)
+    elif [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'
+    else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
   done <<<"$1"
 }
 

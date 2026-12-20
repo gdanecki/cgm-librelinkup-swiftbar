@@ -178,7 +178,7 @@ main() {
   elif [ -n "$stale" ]; then
     echo "$T_STALE_MSG | color=red"
   fi
-  print_stats
+  stats_txt=$(print_stats); [ -n "$stats_txt" ] && info_row "$stats_txt"       # "Last 24 h" is a submenu of Info, in Tools
   print_gmi
   print_footer
   exit 0

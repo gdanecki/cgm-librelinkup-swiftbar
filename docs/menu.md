@@ -9,15 +9,7 @@ Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a
 ```
 148 →                                           <- menu bar
 ─────────────────────────────────────
-Last 24 h  ▂▅▂·····▃                           <- submenu, averages of two hours each
-  Readings: 1390
-  Min / max: 62 / 241 mg/dL
-  Average: 128 mg/dL
-  In range (70–180 mg/dL): 74%
-  Below: 6%   Above: 20%
-  Variability: SD 36 mg/dL, CV 28%
-  Below 70: 3x, 95 min, lowest 58 mg/dL
-GMI (est. A1C): 6.9% (14 d)                     <- submenu, estimated HbA1c
+A1C: 6.9% (14 d)                                <- submenu, estimated HbA1c (the GMI)
   14 days: 6.9% (mean 148 mg/dL, data 92%)
   30 days: 7.0% (mean 151 mg/dL, data 88%)
   90 days: not enough data (41% coverage)
@@ -44,6 +36,14 @@ Tools
     Measured: 15-12-2026 13:07:05 (just now)
     Change: +4 mg/dL in 1 min                   <- vs the previous reading (1-30 min apart)
     Sensor: day 11 of 14, 3 d 4 h left          <- sensor age and time left (SENSOR_DAYS), also a submenu of its own with the numbers of this sensor
+    Last 24 h  ▂▅▂·····▃                        <- a submenu of Info, averages of two hours each
+      Readings: 1390
+      Min / max: 62 / 241 mg/dL
+      Average: 128 mg/dL
+      In range (70–180 mg/dL): 74%
+      Below: 6%   Above: 20%
+      Variability: SD 36 mg/dL, CV 28%
+      Below 70: 3x, 95 min, lowest 58 mg/dL
   Settings                                      <- a submenu of switches that apply at once; only with MENUBAR_STYLE=image
     ■ Chart in the main menu                    <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART in the config)
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
@@ -51,7 +51,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.28.0)
+  About / documentation (v1.29.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -72,6 +72,8 @@ With logging on (and `STATS_ENABLED`), the line is also a small submenu with the
 the number of readings, the average and the variability (CV), and the time in range, below and above (day limits). It appears once there are 30 readings.
 
 ## Last 24 h
+
+*Tools → Info → Last 24 h* (it used to be a menu of its own at the top).
 
 This submenu is computed from the CSV log (today's and yesterday's file), so it needs logging (`LOG_ENABLED=1`) and
 shows up once there are at least 2 readings. The chart has one character per two clock hours (their average; the line stays narrow), on a

@@ -43,7 +43,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `MENUBAR_CHART` | `1` | in the `image` style, a little chart of the last 24 hours in front of the value (needs logging); `0` = the value only. *Tools → Settings → Chart in the main menu* switches it (■ / □) |
 | `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see [Menu bar as an image](menu.md#menu-bar-as-an-image) |
 | `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
-| `GMI_ENABLED` | `1` | the *GMI (est. A1C)* submenu |
+| `GMI_ENABLED` | `1` | the *A1C* (GMI) submenu |
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
 | `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
 | `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |

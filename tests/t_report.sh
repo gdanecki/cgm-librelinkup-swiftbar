@@ -824,7 +824,7 @@ test_report_ends_with_a_footer_about_the_plugin() {
   ver=$(sed -n 's/^# <xbar.version>v\(.*\)<\/xbar.version>/\1/p' "$PLUGIN")
   python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
-  assert_contains "$html" "Report made by Continuous Glucose Monitoring v$ver "'“Jonathan Archer”'", author Grzegorz Danecki" "the name, the version, the codename and the author, from the header of the script"
+  assert_contains "$html" "Report made by Continuous Glucose Monitoring v$ver "'“Robert April”'", author Grzegorz Danecki" "the name, the version, the codename and the author, from the header of the script"
   assert_contains "$html" '<a href="https://github.com/gdanecki/cgm-librelinkup-swiftbar">https://github.com/gdanecki/cgm-librelinkup-swiftbar</a>' "and the link to the project"
   assert_eq "$(tail -n 2 "$BASE/report/report-7d.html" | head -n 1 | cut -c1-30)" '<p class="muted footer">Report' "the footer is the last thing on the page"
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Raport wygenerowany przez Continuous Glucose Monitoring v$ver" "Polish"

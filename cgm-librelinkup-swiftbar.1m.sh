@@ -2,8 +2,8 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.28.0</xbar.version>
-# <xbar.codename>Jonathan Archer</xbar.codename>
+# <xbar.version>v1.29.0</xbar.version>
+# <xbar.codename>Robert April</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.28.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.29.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -404,8 +404,8 @@ T_STATS_MINMAX="Min / max: {a} / {b} {u}"
 T_STATS_AVG="Average: {a} {u}"
 T_STATS_TIR="In range ({lo}–{hi} {u}): {r}%"
 T_STATS_OUT="Below: {b}%   Above: {a}%"
-T_GMI_TITLE="GMI (est. A1C): {g}% ({d} d)"
-T_GMI_NONE="GMI (est. A1C): not enough data"
+T_GMI_TITLE="A1C: {g}% ({d} d)"
+T_GMI_NONE="A1C: not enough data"
 T_GMI_ROW="{d} days: {g}% (mean {m} {u}, data {c}%)"
 T_GMI_LOW="{d} days: not enough data ({c}% coverage)"
 T_GMI_NOTE="Estimate, not a lab result. Needs 70%+ data coverage"
@@ -480,7 +480,7 @@ T_ALERT_PREDICT_TITLE="Glucose falling"
 T_ALERT_PREDICT_MSG="{v} {u} {a}: below {lo} {u} in about {m} min"
 T_ERR_NOJQ="jq is not installed: run 'brew install jq' (newer macOS versions include it in /usr/bin)"
 T_CFG_I18N="Translations folder (i18n/) not found, showing English. Run install.sh, or copy i18n/ to ~/.cgm-librelinkup-swiftbar/"
-T_GMI_CALC="GMI (est. A1C): calculating…"
+T_GMI_CALC="A1C: calculating…"
 T_ALERT_PREDICT_HIGH_TITLE="Glucose rising"
 T_ALERT_PREDICT_HIGH_MSG="{v} {u} {a}: above {hi} {u} in about {m} min"
 T_REP_SENSORS="Sensors started in this period"
@@ -3572,7 +3572,9 @@ print_menubar_title() {
 info_row() {
   local l
   while IFS= read -r l; do
-    if [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'; else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
+    if [[ $l == *" shell="* ]]; then INFO_ROWS="$INFO_ROWS----$l"$'\n'                              # already harmless (the sensor and the statistics rows)
+    elif [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'
+    else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
   done <<<"$1"
 }
 
@@ -3756,7 +3758,7 @@ main() {
   elif [ -n "$stale" ]; then
     echo "$T_STALE_MSG | color=red"
   fi
-  print_stats
+  stats_txt=$(print_stats); [ -n "$stats_txt" ] && info_row "$stats_txt"       # "Last 24 h" is a submenu of Info, in Tools
   print_gmi
   print_footer
   exit 0
