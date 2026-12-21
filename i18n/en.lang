@@ -430,9 +430,10 @@ T_DR_SB_NODIR="the SwiftBar plugin folder could not be read from its preferences
 T_DR_RESULT="Result: {f} problems, {w} warnings"
 
 # training mode
-T_TOOL_TRAINING_60="Training mode for 60 min"
-T_TOOL_TRAINING_120="Training mode for 2 hours"
+T_TOOL_TRAINING_60="60 min"
+T_TOOL_TRAINING_120="2 hours"
 T_TOOL_TRAINING_OFF="End training mode"
 T_TRAINING_ACTIVE="Training mode until {t}: low alert below {x} {u}"
 T_DR_TRAINING="training mode until {t} (low alert below {x} mg/dL)"
 T_DR_TRAINING_NO="no training mode (low alert below {x} mg/dL while it lasts: TRAINING_LOW)"
+T_TOOL_TRAINING="Training"

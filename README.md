@@ -12,7 +12,7 @@ A1C: 6.9% (14 d)                       <- submenu with the estimated A1C (GMI)
 Tools                                  <- submenu; its first entry Info: time of the measurement, change, sensor, Last 24 h (statistics)
 ```
 
-<p align="center"><img src="docs/images/menu.png" alt="The menu bar item and its dropdown with the Last 24 h submenu" width="720"></p>
+<p align="center"><img src="docs/images/menu.png" alt="The menu bar item (a chart of the last 24 hours, the value and the trend arrow) and its dropdown with the Notes submenu open" width="720"></p>
 
 > **Disclaimer:** this project uses the unofficial LibreLinkUp API and is not affiliated with Abbott.
 > It is **not a medical device** and must not replace the official FreeStyle Libre app or reader
@@ -43,8 +43,9 @@ Tools                                  <- submenu; its first entry Info: time of
 
 ## What it looks like
 
-The picture above is the dropdown (the *Last 24 h* submenu is open); below is a complete 7-day HTML report, the whole page, as you get it from
-*Reports → Last 7 days* (click the picture for the full size). Both are made from **synthetic** data, not from a real person.
+The picture above is a real screenshot of the menu bar item (the chart of the last 24 hours, the value and the trend arrow) and its dropdown with the *Notes* submenu
+open; below is a complete 7-day HTML report, the whole page, as you get it from *Reports → Last 7 days* (click the picture for the full size). The report is made from
+**synthetic** data, not from a real person.
 
 <p align="center"><a href="docs/images/report.png"><img src="docs/images/report.png" alt="A complete 7 day HTML report: summary, targets, time in ranges, heat map, best and hardest day, low episodes, notes, meals, data quality and the analysis" width="640"></a></p>
 

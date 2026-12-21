@@ -228,7 +228,7 @@ in_night_hours() {
   else (( h >= NIGHT_START || h < NIGHT_END )); fi
 }
 
-# Training mode: Alerts -> "Training mode for 60 min" (--training MINUTES|off) writes the end of it (an epoch) to cache/training. While it lasts the low alert is at
+# Training mode: Alerts -> Training -> 60 min (--training MINUTES|off) writes the end of it (an epoch) to cache/training. While it lasts the low alert is at
 # TRAINING_LOW (when that is higher than the limit of the moment), so a fall during exercise is announced earlier; afterwards everything is as before.
 TRAINING_FILE="$CACHE_DIR/training"
 

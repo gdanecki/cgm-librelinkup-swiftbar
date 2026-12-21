@@ -12,7 +12,7 @@ A1C: 6.9% (14 d)                       <- podmenu z szacowanym A1C (GMI)
 Narzędzia                              <- podmenu; jego pierwsza pozycja Informacje: czas pomiaru, zmiana, sensor, Ostatnie 24 h (statystyki)
 ```
 
-<p align="center"><img src="docs/images/menu.png" alt="Pozycja na pasku menu i jej rozwinięte menu z podmenu Last 24 h" width="720"></p>
+<p align="center"><img src="docs/images/menu.png" alt="Pozycja na pasku menu (wykres z ostatnich 24 godzin, wartość i strzałka trendu) i jej rozwinięte menu z otwartym podmenu Notatki" width="720"></p>
 
 > **Zastrzeżenie:** projekt korzysta z nieoficjalnego API LibreLinkUp i nie jest związany z firmą Abbott.
 > **Nie jest wyrobem medycznym** i nie może zastępować oficjalnej aplikacji ani czytnika FreeStyle Libre przy
@@ -43,8 +43,9 @@ Narzędzia                              <- podmenu; jego pierwsza pozycja Inform
 
 ## Jak to wygląda
 
-Obrazek powyżej to rozwinięte menu (podmenu *Last 24 h* jest otwarte); poniżej kompletny 7-dniowy raport HTML, cała strona, taka jak z
-*Reports → Last 7 days* (kliknij obrazek, by zobaczyć go w pełnym rozmiarze). Oba obrazki powstały z **danych syntetycznych**, nie od prawdziwej osoby.
+Obrazek powyżej to prawdziwy zrzut ekranu pozycji na pasku menu (wykres z ostatnich 24 godzin, wartość i strzałka trendu) i jej rozwiniętego menu z otwartym podmenu *Notatki*;
+poniżej kompletny 7-dniowy raport HTML, cała strona, taka jak z *Reports → Last 7 days* (kliknij obrazek, by zobaczyć go w pełnym rozmiarze). Raport powstał z **danych syntetycznych**,
+nie od prawdziwej osoby.
 
 <p align="center"><a href="docs/images/report.png"><img src="docs/images/report.png" alt="Kompletny 7-dniowy raport HTML: podsumowanie, cele, czas w zakresach, mapa cieplna, najlepszy i najtrudniejszy dzień, epizody niskiej glikemii, notatki, posiłki, jakość danych i analiza" width="640"></a></p>
 

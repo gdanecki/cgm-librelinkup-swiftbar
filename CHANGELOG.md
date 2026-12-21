@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-12-21
+
+### Changed
+- **The picture of the menu in the README is a real screenshot** (the chart of the last 24 hours in the menu bar, the Notes submenu open); the report picture stays synthetic.
+- **Training mode has its own submenu** in Alerts (*Alerts → Training → 60 min / 2 hours*, or *End training mode* while it lasts).
+
 ## [1.31.0] - 2026-12-21
 
 ### Added
@@ -486,7 +492,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.31.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.32.0...HEAD
+[1.32.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.28.0...v1.29.0

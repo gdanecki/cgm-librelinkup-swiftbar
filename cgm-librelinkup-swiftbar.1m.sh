@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.31.0</xbar.version>
+# <xbar.version>v1.32.0</xbar.version>
 # <xbar.codename>Robert April</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.31.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.32.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -784,12 +784,13 @@ T_DR_SB_NODIR="the SwiftBar plugin folder could not be read from its preferences
 T_DR_RESULT="Result: {f} problems, {w} warnings"
 
 # training mode
-T_TOOL_TRAINING_60="Training mode for 60 min"
-T_TOOL_TRAINING_120="Training mode for 2 hours"
+T_TOOL_TRAINING_60="60 min"
+T_TOOL_TRAINING_120="2 hours"
 T_TOOL_TRAINING_OFF="End training mode"
 T_TRAINING_ACTIVE="Training mode until {t}: low alert below {x} {u}"
 T_DR_TRAINING="training mode until {t} (low alert below {x} mg/dL)"
 T_DR_TRAINING_NO="no training mode (low alert below {x} mg/dL while it lasts: TRAINING_LOW)"
+T_TOOL_TRAINING="Training"
 __EN_LANG__
 # END EMBEDDED en.lang
 # --- Data ---
@@ -1620,7 +1621,7 @@ in_night_hours() {
   else (( h >= NIGHT_START || h < NIGHT_END )); fi
 }
 
-# Training mode: Alerts -> "Training mode for 60 min" (--training MINUTES|off) writes the end of it (an epoch) to cache/training. While it lasts the low alert is at
+# Training mode: Alerts -> Training -> 60 min (--training MINUTES|off) writes the end of it (an epoch) to cache/training. While it lasts the low alert is at
 # TRAINING_LOW (when that is higher than the limit of the moment), so a fall during exercise is announced earlier; afterwards everything is as before.
 TRAINING_FILE="$CACHE_DIR/training"
 
@@ -1832,11 +1833,14 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_120 | shell=$SELF param1=--snooze param2=120 terminal=false refresh=true"
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
+    # the training mode is a submenu of its own (four dashes): the two durations, or the end of it while it lasts
     if training_active; then
-      echo "--$T_TOOL_TRAINING_OFF | shell=$SELF param1=--training param2=off terminal=false refresh=true"
+      echo "--$T_TOOL_TRAINING | $NOOP"
+      echo "----$T_TOOL_TRAINING_OFF | shell=$SELF param1=--training param2=off terminal=false refresh=true"
     elif (( TRAINING_LOW > GLUCOSE_LOW )); then
-      echo "--$T_TOOL_TRAINING_60 | shell=$SELF param1=--training param2=60 terminal=false refresh=true"
-      echo "--$T_TOOL_TRAINING_120 | shell=$SELF param1=--training param2=120 terminal=false refresh=true"
+      echo "--$T_TOOL_TRAINING | $NOOP"
+      echo "----$T_TOOL_TRAINING_60 | shell=$SELF param1=--training param2=60 terminal=false refresh=true"
+      echo "----$T_TOOL_TRAINING_120 | shell=$SELF param1=--training param2=120 terminal=false refresh=true"
     fi
   fi
   # Reports menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.

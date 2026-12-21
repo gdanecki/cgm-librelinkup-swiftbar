@@ -430,9 +430,10 @@ T_DR_SB_NODIR="nie udało się odczytać folderu wtyczek z ustawień SwiftBara"
 T_DR_RESULT="Wynik: problemów: {f}, ostrzeżeń: {w}"
 
 # tryb treningu
-T_TOOL_TRAINING_60="Tryb treningu na 60 min"
-T_TOOL_TRAINING_120="Tryb treningu na 2 godziny"
+T_TOOL_TRAINING_60="60 min"
+T_TOOL_TRAINING_120="2 godziny"
 T_TOOL_TRAINING_OFF="Zakończ tryb treningu"
 T_TRAINING_ACTIVE="Tryb treningu do {t}: alarm niskiej glikemii poniżej {x} {u}"
 T_DR_TRAINING="tryb treningu do {t} (alarm niskiej glikemii poniżej {x} mg/dL)"
 T_DR_TRAINING_NO="brak trybu treningu (alarm niskiej glikemii poniżej {x} mg/dL, gdy trwa: TRAINING_LOW)"
+T_TOOL_TRAINING="Trening"

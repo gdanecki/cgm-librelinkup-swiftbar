@@ -2,7 +2,7 @@
 
 # Menu
 
-![The menu bar item and its dropdown](images/menu.png)
+![The menu bar item with the chart of the last 24 hours and its dropdown, the Notes submenu open](images/menu.png)
 
 Contents: [Sensor](#sensor) · [Last 24 h](#last-24-h) · [GMI](#gmi-estimated-a1c) · [Tools and the footer](#tools-and-the-footer) · [Notes](#notes) · [Several people](#several-people-on-one-account) · [Menu bar as an image](#menu-bar-as-an-image)
 
@@ -26,7 +26,7 @@ Notes                                           <- only while logging is on
                                                    down afterwards) and Undo last note: pizza (removes the note added last; only while there is one)
 Alerts
   Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
-  Training mode for 60 min                      <- also: 2 hours; the low alert is at TRAINING_LOW (100 mg/dL) meanwhile; "End training mode" while it lasts
+  Training                                      <- a submenu: 60 min, 2 hours; the low alert is at TRAINING_LOW (100 mg/dL) meanwhile; "End training mode" while it lasts
 Reports                                         <- only while logging is on
   Last 7 days                                   <- HTML report from the log, opens in the browser
   Last 14 days
@@ -54,7 +54,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.31.0)
+  About / documentation (v1.32.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

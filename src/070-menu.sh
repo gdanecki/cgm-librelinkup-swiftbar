@@ -126,11 +126,14 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_120 | shell=$SELF param1=--snooze param2=120 terminal=false refresh=true"
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
     fi
+    # the training mode is a submenu of its own (four dashes): the two durations, or the end of it while it lasts
     if training_active; then
-      echo "--$T_TOOL_TRAINING_OFF | shell=$SELF param1=--training param2=off terminal=false refresh=true"
+      echo "--$T_TOOL_TRAINING | $NOOP"
+      echo "----$T_TOOL_TRAINING_OFF | shell=$SELF param1=--training param2=off terminal=false refresh=true"
     elif (( TRAINING_LOW > GLUCOSE_LOW )); then
-      echo "--$T_TOOL_TRAINING_60 | shell=$SELF param1=--training param2=60 terminal=false refresh=true"
-      echo "--$T_TOOL_TRAINING_120 | shell=$SELF param1=--training param2=120 terminal=false refresh=true"
+      echo "--$T_TOOL_TRAINING | $NOOP"
+      echo "----$T_TOOL_TRAINING_60 | shell=$SELF param1=--training param2=60 terminal=false refresh=true"
+      echo "----$T_TOOL_TRAINING_120 | shell=$SELF param1=--training param2=120 terminal=false refresh=true"
     fi
   fi
   # Reports menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.

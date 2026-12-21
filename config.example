@@ -73,7 +73,7 @@ REPORT_AUTO=0
 # Other limits for the alerts and the colour of the value during that night, in your unit (0 or unset = the same as by day). For example a higher
 # low limit at night, when you cannot react at once: ALERT_LOW_NIGHT=4.4 (or 80 in mg/dL). Reports and statistics keep the day limits.
 # ALERT_LOW_NIGHT=0
-# Training mode (Alerts -> Training mode for 60 min / 2 hours): while it lasts the low alert is at this limit instead of GLUCOSE_LOW, in your unit, so a fall
+# Training mode (Alerts -> Training -> 60 min / 2 hours): while it lasts the low alert is at this limit instead of GLUCOSE_LOW, in your unit, so a fall
 # during exercise is announced earlier (default 100 mg/dL = 5.6 mmol/L). A limit that is not higher than the usual one, or 0, makes the mode change nothing.
 # TRAINING_LOW=100
 # Quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts). One or more ranges HH:MM-HH:MM separated by ";" (up to
