@@ -1,3 +1,6 @@
+# --- Report ---
+# Report: the notes (meals, patterns), the automatic reports and their notifications.
+
 # auto_reports: with REPORT_AUTO on, saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the
 # month that has just ended, into report/archive (named after the week or the month), and says so in a notification. It checks at
 # most once an hour (cache/report.check) and writes a marker before it starts, so nothing is made twice; the report is built by a
@@ -23,6 +26,7 @@ auto_reports() {
   fi
   return 0
 }
+
 # week_summary_text WEEK: the text of the notification about the weekly report: the time in range and its change from the week before, the low episodes
 # and the mean, from the numbers the report left in cache/report.summary (just the plain message when there are none or the week had little data).
 week_summary_text() {
@@ -37,10 +41,6 @@ week_summary_text() {
     tr_ "$T_REP_AUTO_WEEK_SUM" "w=$1" "t=$tir" "c=$chg" "n=$lows" "m=$mean" "u=$UNIT_TXT"
   else tr_ "$T_REP_AUTO_WEEK" "w=$1"; fi
 }
-# show_note TITLE MESSAGE: a system notification (the text goes in as an argument, never into the AppleScript code).
-show_note() {
-  osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' "$1" "$2" >/dev/null 2>&1
-}
 
 # note_in_list TEXT LIST: succeeds when the note contains one of the words of LIST (";"-separated), ignoring case.
 note_in_list() {
@@ -54,6 +54,7 @@ note_in_list() {
   shopt -u nocasematch
   return $r
 }
+
 # profile_marks NOTES: SVG ticks for the notes of the period under the daily profile, by time of day: one row for meals (MEAL_WORDS) and one for activity
 # (ACTIVITY_WORDS); the legend names the rows that have a tick. Prints nothing when no note belongs to a row. The notes are only shown, never evaluated.
 profile_marks() {
@@ -96,6 +97,7 @@ note_words() {
   awk -F, '$1 ~ /^[0-9]+$/ { split($4, tk, /[ \t]+/); w = tolower(tk[1]); sub(/[.,;:!?]+$/, "", w)
            if (length(w) >= 3 && length(w) <= 20 && w !~ /[|]/) print "N|" $1 "|" w "|" NR }' <<<"$1"
 }
+
 # pattern_note_lows NOTES OUT: "episodes word count": the word that starts the most notes written within 3 hours before a low episode
 pattern_note_lows() {
   { note_words "$1"; grep '^E|' <<<"$2" | awk -F'|' '$6 ~ /^[0-9]+$/ && $6 > 0 { print "E|" $6 }'; } |
@@ -103,6 +105,7 @@ pattern_note_lows() {
                $1 == "E" { te++; for (i = 1; i <= nn; i++) if (ne[i] <= $2 && $2 - ne[i] <= 10800 && !((nwd[i], te) in sn)) { sn[nwd[i], te] = 1; cnt[nwd[i]]++ } }
                END { for (w in cnt) if (cnt[w] > m || (cnt[w] == m && w < bw)) { m = cnt[w]; bw = w } print te + 0, (m > 0 ? bw : "-"), m + 0 }'
 }
+
 # pattern_note_rise NOTES OUT: "notes word rise": the word whose notes (at least 3) were followed by the biggest mean rise (the highest reading within
 # 3 hours minus the reading at the note, in mg/dL)
 pattern_note_rise() {
@@ -111,4 +114,3 @@ pattern_note_rise() {
                $1 == "T" && $3 ~ /^[0-9.]+$/ && $4 ~ /^[0-9.]+$/ && ($2 in wd) { c[wd[$2]]++; r[wd[$2]] += $4 - $3 }
                END { for (w in c) if (c[w] >= 3 && r[w] / c[w] > m) { m = r[w] / c[w]; bw = w; bc = c[w] } printf "%d %s %d\n", bc + 0, (bc > 0 ? bw : "-"), m + 0.5 }'
 }
-

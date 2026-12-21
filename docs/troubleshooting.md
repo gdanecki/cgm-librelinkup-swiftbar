@@ -6,7 +6,7 @@
 needs (`jq`, `curl`, `security`, ...), the settings and their warnings, the Keychain password, the folders and their permissions, the connection to the
 server (the one request a refresh makes anyway), the session and the last failed request, the logs (and when the last reading was logged) and the
 SwiftBar side (is it running, are there stray files or two copies of the plugin in its plugin folder). Every line starts with `OK`, `WARN`, `FAIL` or
-`INFO`; from the menu the report opens in a text editor (`report/doctor.txt`), in a terminal it is printed and the exit status is 1 when something
+`INFO` (the sentences after them are in the language of the menu); from the menu the report opens in a text editor (`report/doctor.txt`), in a terminal it is printed and the exit status is 1 when something
 FAILs. The e-mail address is masked and no password or token is shown, so the report can be pasted into a bug report. It is in English.
 
 | Symptom | What to check |

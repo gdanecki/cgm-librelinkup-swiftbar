@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.30.0</xbar.version>
+# <xbar.version>v1.31.0</xbar.version>
 # <xbar.codename>Robert April</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.30.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.31.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -52,3 +52,7 @@ state_save() {
   echo "$*" > "$_ss_f" 2>/dev/null
 }
 
+# show_note TITLE MESSAGE: a system notification (the text goes in as an argument, never into the AppleScript code).
+show_note() {
+  osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' "$1" "$2" >/dev/null 2>&1
+}

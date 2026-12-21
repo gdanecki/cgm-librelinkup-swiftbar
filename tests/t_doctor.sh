@@ -29,7 +29,7 @@ test_a_healthy_installation() {
 test_what_is_missing_is_a_failure() {
   local out
   out=$(doc LLU_EMAIL=); assert_eq "$(rc)" "1" "no e-mail: exit status 1"
-  assert_contains "$out" "FAIL  LLU_EMAIL is not set (Tools -> Setup asks for it)" "says so, and where to set it"
+  assert_contains "$out" "FAIL  LLU_EMAIL is not set (Tools -> Settings -> Setup asks for it)" "says so, and where to set it"
   out=$(doc FK_NO_PASSWORD=1); assert_eq "$(rc)" "1" "no password: exit status 1"
   assert_contains "$out" "FAIL  no password in the Keychain" "says so, with the command to add it"
   out=$(doc FK_MODE=network); assert_eq "$(rc)" "1" "no server: exit status 1"
@@ -133,6 +133,34 @@ test_features_are_checked() {
   assert_not_contains "$out" "in force now" "...and it does not say so"
   mkdir -p "$BASE/report"; : > "$BASE/report/report-7d.html.tmp.9"
   assert_contains "$(doc LLU_CONFIG="$SB/conf")" "INFO  1 temporary report file(s) left over" "leftover temporary files are mentioned"
+}
+
+test_the_report_speaks_the_language_of_the_menu() {
+  healthy
+  local out; out=$(doc LLU_CONFIG="$SB/conf" LANG_CODE=pl)
+  assert_contains "$out" "== Wtyczka" "the headings of the sections are translated"
+  assert_contains "$out" "== Serwer" "all of them"
+  assert_contains "$out" "OK    serwer odpowiada (HTTP 200)" "the line is in Polish, after the status word that stays as it is"
+  assert_contains "$out" "OK    token sesji jest zapisany (cache/token, " "with the age..."
+  assert_match "$out" "token sesji jest zapisany \\(cache/token, [0-9]+ min temu\\)" "...also in Polish"
+  assert_contains "$out" "(można udostępnić: adres e-mail jest zamaskowany" "the line about sharing"
+  assert_contains "$out" "Wynik: problemów: 0, ostrzeżeń: 0" "and the result"
+  assert_not_contains "$out" "the server answers" "nothing of the English text is left"
+  assert_contains "$(doc LLU_CONFIG="$SB/conf" LANG_CODE=pl LLU_EMAIL=)" "FAIL  LLU_EMAIL nie jest ustawiony (zapyta o niego Narzędzia -> Ustawienia -> Konfiguracja)" "a failure too"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^\(OK\|WARN\|FAIL\|INFO\)  ')" "$(printf '%s\n' "$(doc LLU_CONFIG="$SB/conf")" | grep -c '^\(OK\|WARN\|FAIL\|INFO\)  ')" "the same number of lines in both languages"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^\(OK\|WARN\|FAIL\|INFO\) ')" "$(printf '%s\n' "$out" | grep -c '^[A-Z][A-Z]* ')" "every line of the report starts with a status word that is not translated"
+}
+
+test_training_mode_in_the_diagnostics() {
+  healthy
+  local out; out=$(doc LLU_CONFIG="$SB/conf")
+  assert_contains "$out" "INFO  no training mode (low alert below 100 mg/dL while it lasts: TRAINING_LOW)" "no training mode"
+  echo $(( $(date +%s) + 3600 )) > "$C/training"
+  out=$(doc LLU_CONFIG="$SB/conf")
+  assert_contains "$out" "INFO  training mode until " "while it lasts the report says until when"
+  assert_contains "$out" "(low alert below 100 mg/dL)" "and where the alert is"
+  assert_contains "$(doc LLU_CONFIG="$SB/conf" LANG_CODE=pl)" "INFO  tryb treningu do " "in Polish"
+  assert_not_contains "$(doc LLU_CONFIG="$SB/conf" ALERT_LOW_NIGHT=90)" "in force now" "the training mode is not taken for the night limits being in force"
 }
 
 run_tests

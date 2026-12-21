@@ -1,4 +1,6 @@
-# --- i18n: loading the texts ---------------------------------------------------------------
+# --- Core ---
+# Core: the language of the menu and the texts (the English ones are built in, see 025; the others come from i18n/*.lang).
+
 # SwiftBar treats every file in its plugin folder as a plugin, so translations must NOT live there.
 # The i18n directory is looked up in this order: next to the script (after resolving symlinks, i.e. in the clone
 # of the repository), then in the working directory ($BASE/i18n).
@@ -16,7 +18,6 @@ find_i18n_dir() {
     [ -n "$d" ] && [ -f "$d/en.lang" ] && { I18N_DIR=$d; break; }
   done
 }
-find_i18n_dir
 
 # choose_language: sets LANG_CODE (the configured language, else the macOS one, else English) to a language that has a file.
 choose_language() {
@@ -43,5 +44,38 @@ choose_language() {
   # language should be told why they do not get it.
   [ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
 }
-choose_language
 
+# load_lang_text TEXT: reads T_KEY="value" lines. The text is PARSED, never executed (no source/eval),
+# so a third-party translation file cannot run code; $(...) and `...` in values stay plain text.
+# The "|" character is removed because in a menu line SwiftBar would treat it as the start of parameters (e.g. shell=).
+load_lang_text() {
+  local line k v re='^(T_[A-Z0-9_]+)=(.*)$'
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    [[ $line =~ $re ]] || continue
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+    case $v in \"*\"|\'*\') v=${v:1:${#v}-2} ;; esac
+    printf -v "$k" %s "${v//|/}"
+  done <<<"$1"
+}
+
+# load_lang FILE: the same for a translation file (missing file = nothing to load).
+load_lang() {
+  local txt=""
+  [ -r "$1" ] || return 0
+  IFS= read -r -d '' txt < "$1"
+  load_lang_text "$txt"
+}
+
+# load_texts: the built-in English texts first (a default for every key), then the chosen language over them.
+load_texts() {
+  load_lang_text "$EN_LANG"
+  [ "$LANG_CODE" = "en" ] || load_lang "$I18N_DIR/$LANG_CODE.lang"
+}
+
+# tr TEXT KEY=VALUE...  - substitutes {key} placeholders with values (no eval).
+tr_() {
+  local out=$1 kv; shift
+  for kv in "$@"; do out=${out//"{${kv%%=*}}"/${kv#*=}}; done
+  printf '%s' "$out"
+}

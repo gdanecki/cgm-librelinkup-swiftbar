@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-21
+
+### Added
+- **Training mode** (*Alerts → Training mode for 60 min / 2 hours*, `--training MINUTES|off`, `TRAINING_LOW`, default 100 mg/dL): for that long the low alert and the colour of the value are at `TRAINING_LOW` instead of `GLUCOSE_LOW`, so a fall during exercise is announced earlier; the dropdown says until when, *End training mode* ends it, and the diagnostics mention it.
+
+### Changed
+- **The diagnostics (`--doctor`) speak the language of the menu**: every sentence and every heading is a text of the language files (92 new keys, English and Polish). Only the status words `OK`, `WARN`, `FAIL` and `INFO` at the start of a line stay as they are, so a report can still be searched and compared whatever the language is.
+- **The pieces in `src/` follow the layers of the program** (core, data, alerts, menu, commands, report, main) instead of the order in which things were written; the functions (136 of them) and the variables after loading are exactly the same, and the nine sample reports are byte for byte the same. Everything that ran while the script was loaded now runs in one `init` function at the end.
+
 ## [1.30.0] - 2026-12-20
 
 ### Changed
@@ -477,7 +486,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.30.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.27.0...v1.28.0

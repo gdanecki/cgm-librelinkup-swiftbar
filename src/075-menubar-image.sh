@@ -1,4 +1,6 @@
-# --- menu bar as an image --------------------------------------------------------------------
+# --- Menu ---
+# Menu: the title in the menu bar, as text or as a picture with the chart (drawn by AppKit through osascript).
+
 # The image (PNG, 2x) is drawn by AppKit through JavaScript for Automation (osascript, no dependencies) and
 # kept in ONE file with a fixed name, cache/menubar.b64 (the key of the picture on the first line, the base64 PNG on the second), so drawing (about 0.1 s)
 # happens only when the value, arrow, colour or age changes; the file is then rewritten, never a new one added. The normal and stale states are template images (templateImage: macOS
@@ -101,17 +103,3 @@ print_menubar_title() {
   echo "${vtxt} ${arrow}${stale}${color}"
   echo "---"
 }
-# We format the measurement time ourselves, from the epoch (local time). Raw API text would reach the menu, where
-# "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
-# The facts about the reading (when, change, sensor) are collected for the Info submenu in the footer (print_footer).
-# info_row TEXT: a row of the Info submenu (in Tools, so four dashes). A multi-line TEXT (the sensor line and its own submenu) has the four dashes in front of
-# every line, which puts the lines of its own submenu (they start with two dashes) one level deeper, six dashes in all.
-info_row() {
-  local l
-  while IFS= read -r l; do
-    if [[ $l == *" shell="* ]]; then INFO_ROWS="$INFO_ROWS----$l"$'\n'                              # already harmless (the sensor and the statistics rows)
-    elif [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'
-    else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
-  done <<<"$1"
-}
-

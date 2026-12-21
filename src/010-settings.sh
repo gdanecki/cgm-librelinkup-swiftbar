@@ -1,4 +1,6 @@
-# --- Working directory ----------------------------------------------------------------------
+# --- Core ---
+# Core: where things live, the settings of the config file and the environment, thresholds and units.
+
 # Everything the plugin creates lives in one directory (outside SwiftBar's plugin folder, which
 # treats every file as a plugin):
 #   ~/.cgm-librelinkup-swiftbar/config   settings (KEY=value)
@@ -6,26 +8,27 @@
 #   ~/.cgm-librelinkup-swiftbar/log/     CSV logs (dd-mm-yyyy.log)
 #   ~/.cgm-librelinkup-swiftbar/i18n/    translations (*.lang)
 BASE="${CGM_HOME:-$HOME/.cgm-librelinkup-swiftbar}"
+
 CACHE_DIR="$BASE/cache"
 
-# --- Configuration warnings -----------------------------------------------------------------
 # Mistakes in the settings do not stop the plugin (the defaults apply) but are shown in the menu.
 WK=(); WKEY=(); WVAL=(); WDEF=()
+
 cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and stripped of "|" (SwiftBar parameters)
   local v=${3//|/}
   WK+=("$1"); WKEY+=("$2"); WVAL+=("${v:0:30}"); WDEF+=("${4:-}")
 }
 
-# --- Settings ------------------------------------------------------------------------------
 # Sources (highest priority first): environment variables, the file ~/.cgm-librelinkup-swiftbar/config, the defaults
 # below. The file holds simple KEY=value lines (see config.example); it is PARSED, never
 # executed. From a terminal: LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh
 CONF="${LLU_CONFIG:-$BASE/config}"
+
 parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -43,12 +46,13 @@ parse_config_file() {
     done < "$CONF"
   fi
 }
-parse_config_file
+
 # num NAME DEFAULT: integer 0-99999 (the digit limit protects against overflow of the 64-bit arithmetic).
 # An invalid (non-empty) value produces a warning in the menu and the default.
 num()  { local n=$1 raw=${!1-}
   if [[ $raw =~ ^[0-9]{1,5}$ ]]; then printf -v "$n" %d "$((10#$raw))"
   else [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2"; fi; }
+
 flag() { local n=$1 raw=${!1-}
   case $raw in 1|true|TRUE|True|yes|on) printf -v "$n" 1;; 0|false|FALSE|False|no|off) printf -v "$n" 0;;
     *) [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2";; esac; }
@@ -191,6 +195,10 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
   parse_quiet_hours QUIET_HOURS QUIET_DAY
   parse_quiet_hours QUIET_HOURS_WEEKEND QUIET_WEEKEND
   QUIET_NOW=0; QUIET_END=""
+  # Training mode (Alerts -> Training mode): while it lasts the low alert (and the colour of the value) is at TRAINING_LOW, if that is higher than the usual limit;
+  # 0 = the training mode changes nothing.
+  if [ "${TRAINING_LOW:-}" != 0 ]; then thr TRAINING_LOW 100; fi
+  if (( TRAINING_LOW >= GLUCOSE_HIGH )); then fmt_into lo_t "$TRAINING_LOW"; cfg_warn invalid TRAINING_LOW "$lo_t" 0; TRAINING_LOW=0; fi
   A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH       # the limits in force now (set_alert_limits changes them at night)
   num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
   flag STATS_ENABLED 1
@@ -201,32 +209,3 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
   LANG_CODE="${LANG_CODE:-}"  # empty = automatic, from the macOS settings
   EMAIL="${LLU_EMAIL:-}"
 }
-apply_settings
-
-# init_api: the API host of the configured region (or the one the server redirected the account to).
-init_api() {
-  local rc_cfg rc_dest
-  # Region => API host. An unknown value means Europe. (eu: most of Europe incl. Poland, eu2: Europe 2, de, fr,
-  # us, ca, au, ap: Asia-Pacific, jp, ae: Middle East, la: Latin America)
-  case ${LLU_REGION:-eu} in
-    eu|eu2|de|fr|us|ca|au|ap|jp|ae|la) REGION=${LLU_REGION:-eu} ;;
-    *) cfg_warn invalid LLU_REGION "$LLU_REGION" eu; REGION=eu ;;
-  esac
-  API="https://api-$REGION.libreview.io"
-  # The server can redirect an account to another region (sign-in reply with data.redirect). The remembered
-  # region applies only while the configured region is the same one it was saved for.
-  REGION_CACHE="$CACHE_DIR/region"
-  if [ -r "$REGION_CACHE" ]; then
-    read -r rc_cfg rc_dest < "$REGION_CACHE"
-    [[ $rc_cfg == "$REGION" && $rc_dest =~ ^[a-z0-9]{2,5}$ ]] && API="https://api-$rc_dest.libreview.io"
-  fi
-}
-init_api
-
-CACHE="$CACHE_DIR/token"
-LAST="$CACHE_DIR/last"                    # last successful reading (used when there is no connection)
-LASTERR="$CACHE_DIR/lasterror"            # the last failed exchange with the server (shown by clicking an error line)
-LOGIN_FAIL="$CACHE_DIR/loginfail"         # "time kind code" of the last rejected sign-in (back-off)
-LOGIN_BACKOFF_MIN=10                      # pause (minutes) after a rejected sign-in
-ALERT_STATE="$CACHE_DIR/alert"            # + suffix .low / .high / .nodata
-

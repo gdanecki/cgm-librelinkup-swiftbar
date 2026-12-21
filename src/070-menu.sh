@@ -1,37 +1,5 @@
-
-# load_lang_text TEXT: reads T_KEY="value" lines. The text is PARSED, never executed (no source/eval),
-# so a third-party translation file cannot run code; $(...) and `...` in values stay plain text.
-# The "|" character is removed because in a menu line SwiftBar would treat it as the start of parameters (e.g. shell=).
-load_lang_text() {
-  local line k v re='^(T_[A-Z0-9_]+)=(.*)$'
-  while IFS= read -r line || [ -n "$line" ]; do
-    line=${line%$'\r'}
-    [[ $line =~ $re ]] || continue
-    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
-    case $v in \"*\"|\'*\') v=${v:1:${#v}-2} ;; esac
-    printf -v "$k" %s "${v//|/}"
-  done <<<"$1"
-}
-# load_lang FILE: the same for a translation file (missing file = nothing to load).
-load_lang() {
-  local txt=""
-  [ -r "$1" ] || return 0
-  IFS= read -r -d '' txt < "$1"
-  load_lang_text "$txt"
-}
-# load_texts: the built-in English texts first (a default for every key), then the chosen language over them.
-load_texts() {
-  load_lang_text "$EN_LANG"
-  [ "$LANG_CODE" = "en" ] || load_lang "$I18N_DIR/$LANG_CODE.lang"
-}
-load_texts
-
-# tr TEXT KEY=VALUE...  - substitutes {key} placeholders with values (no eval).
-tr_() {
-  local out=$1 kv; shift
-  for kv in "$@"; do out=${out//"{${kv%%=*}}"/${kv#*=}}; done
-  printf '%s' "$out"
-}
+# --- Menu ---
+# Menu: the dropdown below the title (notes, the footer with its submenus, the statistics, the A1C, the sensor and the Info rows).
 
 # SwiftBar greys out items without any action, and a greyed-out parent item does not open its submenu. So
 # both parent items and the informational rows of a submenu get a harmless action: clicking
@@ -50,6 +18,7 @@ note_preset_ok() {
   for c in '"' "'" '|' '\' '`' '$' '=' '<' '>'; do [[ $p == *"$c"* ]] && return 1; done
   [[ $p != *[[:cntrl:]]* ]]
 }
+
 # note_icons TEXT: the symbols that go in front of a note in the menu, each for the words in a list: an apple for a meal (MEAL_WORDS), a flexed arm
 # for activity (ACTIVITY_WORDS) and a syringe for insulin (INSULIN_WORDS); a space follows them. Only the menu label has them: the text that is saved
 # stays as it is.
@@ -61,6 +30,7 @@ note_icons() {
   [ -n "$ic" ] && printf '%s ' "$ic"
   return 0
 }
+
 print_note_presets() {
   local presets=${NOTE_PRESETS-$T_NOTE_PRESETS} p cnt=0 IFS=';'
   for p in $presets; do
@@ -70,6 +40,7 @@ print_note_presets() {
     (( ++cnt >= 6 )) && break
   done
 }
+
 # print_note_recent: the last NOTE_RECENT distinct notes you wrote (newest first), as one-click notes in a submenu "Recent" (one level deeper), apart from
 # the presets and the notes that are not safe in a menu parameter. No note, no submenu. "Clear recent notes" (--note --clear-recent) remembers how many
 # lines notes.csv has (cache/recent.cleared): only the notes added after that are offered again; the notes themselves stay in the file.
@@ -94,6 +65,7 @@ print_note_recent() {
   fi
   return 0
 }
+
 # print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
 # could start a SwiftBar parameter ("|"), since a note is free text.
 print_note_undo() {
@@ -106,6 +78,7 @@ print_note_undo() {
   (( ${#t} > 30 )) && t="${t:0:29}…"
   echo "----$(tr_ "$T_TOOL_NOTE_UNDO" "n=$t") | shell=$SELF param1=--note param2=--undo terminal=false refresh=true"
 }
+
 # cfg_warn_text I: the text of the I-th configuration warning, in the user's language.
 cfg_warn_text() {
   local i=$1
@@ -152,6 +125,12 @@ print_footer() {
       echo "--$T_TOOL_SNOOZE_30 | shell=$SELF param1=--snooze param2=30 terminal=false refresh=true"
       echo "--$T_TOOL_SNOOZE_120 | shell=$SELF param1=--snooze param2=120 terminal=false refresh=true"
       echo "--$T_TOOL_SNOOZE_MORNING | shell=$SELF param1=--snooze param2=morning terminal=false refresh=true"
+    fi
+    if training_active; then
+      echo "--$T_TOOL_TRAINING_OFF | shell=$SELF param1=--training param2=off terminal=false refresh=true"
+    elif (( TRAINING_LOW > GLUCOSE_LOW )); then
+      echo "--$T_TOOL_TRAINING_60 | shell=$SELF param1=--training param2=60 terminal=false refresh=true"
+      echo "--$T_TOOL_TRAINING_120 | shell=$SELF param1=--training param2=120 terminal=false refresh=true"
     fi
   fi
   # Reports menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.
@@ -212,3 +191,113 @@ print_footer() {
   echo "--$T_TOOL_ABOUT (v$VERSION) | href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 
+# print_stats: the "Last 24 h" submenu with the chart in its header. When the log covers less than 23 of the
+# 24 hours the header says how many hours of data the numbers are based on.
+print_stats() {
+  local a b c lo hi sd lowest title
+  compute_stats || return 0
+  fmt_into a "$s_min"; fmt_into b "$s_max"; fmt_into c "$s_avg"; fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"
+  fmt_into sd "$s_sd"
+  title=$T_STATS_TITLE
+  (( s_hrs < 23 )) && title=$(tr_ "$T_STATS_TITLE_PART" "h=$s_hrs")
+  echo "$title  $s_spark | $NOOP"
+  echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n") | $NOOP"
+  echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT") | $NOOP"
+  echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
+  echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in") | $NOOP"
+  echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above") | $NOOP"
+  if (( TIR_TARGET > 0 )); then
+    local gf=$(( s_in * 10 / TIR_TARGET )) gb="" gi gs
+    (( gf > 10 )) && gf=10
+    for (( gi = 0; gi < 10; gi++ )); do (( gi < gf )) && gb="$gb▰" || gb="$gb▱"; done
+    if (( s_in >= TIR_TARGET )); then gs=$(tr_ "$T_STATS_GOAL_MET" "r=$s_in"); else gs=$(tr_ "$T_STATS_GOAL_TODO" "d=$(( TIR_TARGET - s_in ))" "r=$s_in"); fi
+    echo "--$(tr_ "$T_STATS_GOAL" "g=$TIR_TARGET" "bar=$gb" "st=$gs") | $NOOP"
+  fi
+  echo "--$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv") | $NOOP"
+  if (( s_epn > 0 )); then     # low episodes: count, total minutes and the lowest value
+    fmt_into lowest "$s_eplow"
+    echo "--$(tr_ "$T_STATS_LOWS" "lo=$lo" "n=$s_epn" "m=$s_epmin" "v=$lowest" "u=$UNIT_TXT") | $NOOP"
+  fi
+}
+
+# print_gmi: the GMI submenu for 14/30/90-day windows; the header shows the first reliable value.
+print_gmi() {
+  local d n line mean g cov best_g="" best_d="" rows="" disp
+  (( GMI_ENABLED )) && [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] || return 0
+  gmi_refresh
+  [ -r "$GMI_FILE" ] || { echo "$T_GMI_CALC | $NOOP"; return 0; }
+  for d in 14 30 90; do printf -v "gm_$d" %s ""; printf -v "gg_$d" %s ""; printf -v "gc_$d" %s 0; done
+  { read -r line   # first line: computation time
+    while IFS='|' read -r d mean g cov; do
+      [[ $d =~ ^(14|30|90)$ && $mean =~ ^[0-9]{1,4}$ && $g =~ ^[0-9]{1,2}\.[0-9]$ && $cov =~ ^[0-9]{1,3}$ ]] || continue
+      printf -v "gm_$d" %s "$mean"; printf -v "gg_$d" %s "$g"; printf -v "gc_$d" %s "$cov"
+    done; } < "$GMI_FILE"
+  for d in 14 30 90; do
+    n=gg_$d; g=${!n}; n=gc_$d; cov=${!n}; n=gm_$d; mean=${!n}   # indirect reference, no eval
+    if [ -n "$g" ] && (( cov >= GMI_MIN_COVERAGE )); then
+      [ -n "$best_g" ] || { best_g=$g; best_d=$d; }
+      fmt_into disp "$mean"
+      rows="$rows--$(tr_ "$T_GMI_ROW" "d=$d" "g=$g" "m=$disp" "u=$UNIT_TXT" "c=$cov") | $NOOP"$'\n'
+    else
+      rows="$rows--$(tr_ "$T_GMI_LOW" "d=$d" "c=$cov") | $NOOP"$'\n'
+    fi
+  done
+  if [ -n "$best_g" ]; then echo "$(tr_ "$T_GMI_TITLE" "g=$best_g" "d=$best_d") | $NOOP"
+  else echo "$T_GMI_NONE | $NOOP"; fi
+  printf '%s' "$rows"
+  # The last row opens the ADA page about A1C in the browser (what it is and how to interpret it).
+  echo "--$T_GMI_NOTE | href=https://diabetes.org/about-diabetes/a1c"
+}
+
+# print_sensor: one dropdown line with the sensor's age and remaining time. Orange when less than a day
+# is left, red once the nominal wear time has passed; during warm-up it shows the minutes left.
+print_sensor() {
+  local el rem line color="" sub=0 sa sl sh
+  (( SENSOR_DAYS > 0 )) || return 0
+  sensor_load
+  [[ $s_a =~ ^[0-9]{9,11}$ ]] || return 0
+  el=$(( NOW - s_a ))
+  (( el >= 0 && el < 400 * 86400 )) || return 0           # ignore nonsense values
+  if [[ $s_w =~ ^[0-9]+$ ]] && (( s_w > 0 && el < s_w * 60 )); then
+    tr_ "$T_SENSOR_WARMUP" "n=$(( (s_w * 60 - el + 59) / 60 ))"; echo; return 0
+  fi
+  rem=$(( SENSOR_DAYS * 86400 - el ))
+  if (( rem > 0 )); then
+    line=$(tr_ "$T_SENSOR" "n=$(( el / 86400 + 1 ))" "t=$SENSOR_DAYS" "l=$(fmt_span "$rem")")
+    (( rem < 86400 )) && color="color=orange"
+  else
+    line=$(tr_ "$T_SENSOR_EXPIRED" "l=$(fmt_span $(( -rem )))"); color="color=red"
+  fi
+  # the numbers of this sensor go in a submenu of the line
+  (( STATS_ENABLED )) && compute_sensor_stats && sub=1
+  if (( sub )); then echo "$line | $NOOP${color:+ $color}"
+  elif [ -n "$color" ]; then echo "$line | $color"
+  else echo "$line"; fi
+  if (( sub )); then
+    fmt_into sa "$ss_avg"; fmt_into sl "$GLUCOSE_LOW"; fmt_into sh "$GLUCOSE_HIGH"
+    echo "--$(tr_ "$T_SENSOR_STATS_SINCE" "d=$(date -r "$s_a" '+%Y-%m-%d %H:%M')" "n=$ss_n") | $NOOP"
+    echo "--$(tr_ "$T_SENSOR_STATS_AVG" "a=$sa" "u=$UNIT_TXT" "c=$ss_cv") | $NOOP"
+    echo "--$(tr_ "$T_SENSOR_STATS_TIR" "lo=$sl" "hi=$sh" "u=$UNIT_TXT" "r=$ss_in" "b=$ss_below" "a=$ss_above") | $NOOP"
+  fi
+}
+
+# print_patient: only when the account follows several people, so it is clear whose glucose this is.
+print_patient() {
+  (( patient_n > 1 && patient_i > 0 )) || return 0
+  if [ -n "$LLU_PATIENT" ]; then tr_ "$T_PATIENT" "n=$patient_name" "i=$patient_i" "c=$patient_n"; echo
+  else echo "$(tr_ "$T_PATIENT_HINT" "n=$patient_name" "c=$patient_n") | color=orange"; echo "--$patient_list"; fi
+}
+
+# We format the measurement time ourselves, from the epoch (local time). Raw API text would reach the menu, where
+# "|" starts SwiftBar parameters (injection of e.g. shell=), so we never print it.
+# The facts about the reading (when, change, sensor) are collected for the Info submenu in the footer (print_footer).
+# info_row TEXT: a row of the Info submenu (in Tools, so four dashes). A multi-line TEXT (the sensor line and its own submenu) has the four dashes in front of
+# every line, which puts the lines of its own submenu (they start with two dashes) one level deeper, six dashes in all.
+info_row() {
+  local l
+  while IFS= read -r l; do
+    if [[ $l == *" shell="* ]]; then INFO_ROWS="$INFO_ROWS----$l"$'\n'                              # already harmless (the sensor and the statistics rows)
+    elif [[ $l == *" | "* ]]; then INFO_ROWS="$INFO_ROWS----$l $NOOP"$'\n'
+    else INFO_ROWS="$INFO_ROWS----$l | $NOOP"$'\n'; fi
+  done <<<"$1"
+}

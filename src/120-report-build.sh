@@ -1,3 +1,6 @@
+# --- Report ---
+# Report: the page, section after section (generate_report, report_prepare, report_html and the report_sec_* functions).
+
 # report_prepare ARG: the period, the files, the numbers from the log (one awk) and the file name, into the variables of generate_report.
 report_prepare() {
   if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
@@ -463,32 +466,3 @@ brief_page() {
     on { print }' "$f" > "$f.brief" 2>/dev/null && mv "$f.brief" "$f" 2>/dev/null
   return 0
 }
-
-# `script --pdf [PERIOD]` (Reports -> Save as PDF): makes the report (without opening it) and turns it into a PDF with a Chromium-based
-# browser (PDF_BROWSER, or Chrome, Edge, Brave or Chromium from /Applications) running without a window; the print style of the report
-# is light and compact. Without such a browser the report is opened and a notification explains how to print it to a PDF.
-pdf_cmd() {
-  local per=${1:-14} html out b="" prof pid i
-  if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; show_note "$T_REP_AUTO_TITLE" "$T_REP_NOLOG"; exit 1; fi
-  clean_report_tmp
-  html=$( CGM_REPORT_NO_OPEN=1 generate_report "$per" ) || exit 1
-  html=${html##*$'\n'}
-  [ -s "$html" ] || exit 1
-  if ! grep -q '<h2>' "$html" 2>/dev/null; then echo "$T_PDF_NODATA" >&2; show_note "$T_REP_AUTO_TITLE" "$T_PDF_NODATA"; exit 1; fi    # the report says "no readings"
-  find_pdf_browser; b=$PDF_BIN
-  if [ -z "$b" ]; then open "$html" 2>/dev/null; show_note "$T_REP_AUTO_TITLE" "$T_PDF_NOBROWSER"; exit 0; fi
-  out="${html%.html}.pdf"; rm -f "$out"
-  prof=$(mktemp -d "${TMPDIR:-/tmp}/cgmpdf.XXXXXX") || exit 1
-  "$b" --headless=new --disable-gpu --no-first-run --no-pdf-header-footer --user-data-dir="$prof" --print-to-pdf="$out" "file://$html" >/dev/null 2>&1 &
-  pid=$!
-  for (( i = 0; i < 120; i++ )); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
-  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
-  rm -rf "$prof"
-  [ -s "$out" ] || { echo "the browser did not write $out" >&2; rm -f "$out"; open "$html" 2>/dev/null; exit 1; }
-  chmod 600 "$out" 2>/dev/null
-  open -R "$out" 2>/dev/null
-  show_note "$T_REP_AUTO_TITLE" "$T_PDF_DONE: ${out##*/}"
-  echo "$out"
-  exit 0
-}
-

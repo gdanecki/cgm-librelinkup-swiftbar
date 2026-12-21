@@ -1,4 +1,6 @@
-# --- Report ----------------------------------------------------------------------------------------
+# --- Report ---
+# Report: the awk programs that compute the numbers and draw the charts.
+
 # `script --report [DAYS]` (started from Tools -> Report) builds a self-contained HTML report from the CSV log
 # and opens it in the browser: summary numbers, time in ranges, a daily profile (median and percentile bands for
 # every hour of the day), a day-by-day table, the low episodes and the fastest changes. Everything is computed
@@ -415,4 +417,3 @@ END {
     printf "WK|<text x=\"%.1f\" y=\"%d\" font-size=\"10\" text-anchor=\"middle\" fill=\"#666\">%s-%s</text>\n", x + (bw - 2) / 2, top + ph + 14, substr(fd[i], 9, 2), substr(fd[i], 6, 2)
   }
 }'
-

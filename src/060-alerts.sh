@@ -1,9 +1,14 @@
-# --- alerts ---------------------------------------------------------------------------------
+# --- Alerts ---
+# Alerts: the state of one alert, the snooze, the quiet hours, the night limits and every kind of alert.
+
+ALERT_STATE="$CACHE_DIR/alert"            # + suffix .low / .high / .nodata
+
 # alert_due KIND: succeeds when ALERT_REPEAT_MIN has passed since the last alert of this kind; records the time.
 # Two runs may pass the first check at the same moment, so the winner takes a short-lived lock file (atomic
 # creation with noclobber) and re-reads the time under it; the other run then finds a fresh timestamp and stays
 # quiet. A lock left behind by a crashed run is removed once it is older than a minute.
 alert_last() { local last; state_load "$1" last; ALERT_LAST=$last; }
+
 alert_due() {
   local f="$ALERT_STATE.$1" lock="$ALERT_STATE.$1.lock" rep=${2:-$ALERT_REPEAT_MIN}     # the repeat interval (minutes) may be given by the caller
   alert_last "$f"
@@ -17,6 +22,7 @@ alert_due() {
   if (( NOW - ALERT_LAST >= rep * 60 )); then echo "$NOW" > "$f" 2>/dev/null; rm -f "$lock"; return 0; fi
   rm -f "$lock"; return 1
 }
+
 # Removes the state file only if it exists (so rm is not spawned on every refresh).
 alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; }
 
@@ -42,12 +48,13 @@ show_alert() {
 # a snooze is meant for "I know, I am dealing with it", not for hiding an emergency. A snoozed alert is simply
 # not evaluated, so it fires again right after the snooze ends if the condition still holds.
 URGENT_LOW=54
+
 SNOOZE_FILE="$CACHE_DIR/snooze"
+
 load_snooze() { state_load "$SNOOZE_FILE" snooze_until; }
-load_snooze
+
 snoozed() { (( snooze_until > NOW )); }
 
-# --- Predictive low alert -----------------------------------------------------------------------
 # The plain low alert fires only after the threshold is crossed. This one looks at where the glucose is heading:
 # it keeps the last ~30 minutes of fresh readings in cache/recent, fits a straight line through the last
 # 10 minutes (least squares) and warns when that line reaches GLUCOSE_LOW within ALERT_PREDICT_MIN minutes.
@@ -55,6 +62,7 @@ snoozed() { (( snooze_until > NOW )); }
 # readings spanning 4+ minutes, a fall of at least 1 mg/dL per minute (the Libre arrow boundary) and a clearly
 # linear trend (r^2 >= 0.5). The cost is one `awk`, and only when the value is close enough to the threshold.
 RECENT_FILE="$CACHE_DIR/recent"
+
 # update_recent: appends the current fresh reading (epoch value) to cache/recent and drops entries older than 30 min.
 update_recent() {
   local e v last_e=0 cutoff=$(( epoch - 1800 )) i start
@@ -71,6 +79,7 @@ update_recent() {
   ensure_dir "${RECENT_FILE%/*}"
   { for (( i = start; i < ${#keep[@]}; i++ )); do echo "${keep[i]}"; done; } > "$RECENT_FILE" 2>/dev/null
 }
+
 # predict_eta TARGET DIR: prints the minutes until TARGET (mg/dL) is reached when the trend qualifies (see above), DIR is
 # -1 for a fall towards a lower target and +1 for a rise towards a higher one; prints nothing otherwise.
 predict_eta() {
@@ -90,6 +99,7 @@ predict_eta() {
       printf "%d\n", (eta < 1 ? 1 : int(eta + 0.5))
     }' "$RECENT_FILE" 2>/dev/null
 }
+
 # check_predictive_alert: called for a fresh reading that is still above the low threshold.
 check_predictive_alert() {
   local eta lo
@@ -102,6 +112,7 @@ check_predictive_alert() {
   fmt_into lo "$A_LOW"
   show_alert predict "$T_ALERT_PREDICT_TITLE" "$(tr_ "$T_ALERT_PREDICT_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "lo=$lo" "m=$eta")"
 }
+
 # check_predictive_high_alert: the mirror image, for a reading still below the high threshold that is rising towards it.
 # Off unless the high alert is on (ALERT_HIGH_ON), like the plain high alert.
 check_predictive_high_alert() {
@@ -116,7 +127,6 @@ check_predictive_high_alert() {
   show_alert predicthigh "$T_ALERT_PREDICT_HIGH_TITLE" "$(tr_ "$T_ALERT_PREDICT_HIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "m=$eta")"
 }
 
-# --- Rapid-change alert ---------------------------------------------------------------------------------------
 # A fall (or, with the high alert on, a rise) that is fast in itself, wherever the value is: ALERT_RATE mg/dL per minute or
 # more (default 3; the Libre arrows start at 2). The slope is the same least-squares line as above over the last 10 minutes
 # and needs the same quality (4+ readings spanning 4+ minutes, r^2 >= 0.5) plus the sensor's matching arrow. A fall is
@@ -138,6 +148,7 @@ rate_slope() {
       printf "%d %s\n", (slope < 0 ? -1 : 1) * int(a * 10 + 0.5), (mmol ? sprintf("%.2f", a / 18.0182) : sprintf("%.1f", a))
     }' "$RECENT_FILE" 2>/dev/null
 }
+
 check_rate_alert() {
   local dir=0 tenths rtext
   (( ALERT_RATE_ON )) || return 0
@@ -157,13 +168,13 @@ check_rate_alert() {
   fi
 }
 
-# --- Long high alert -----------------------------------------------------------------------------------------
 # "Glucose high for a long time": the glucose has been above GLUCOSE_HIGH for ALERT_HIGH_LONG_MIN minutes without a break (default 2 hours), which a
 # single high reading, or the plain high alert, does not say. cache/highsince holds "since last": the time of the reading that started the streak and
 # of the latest one. A streak goes on while the readings stay above the limit or within the hysteresis band below it, ends with a reading at or below
 # GLUCOSE_HIGH - ALERT_HYST, and is broken by a gap of more than 30 minutes in the readings (an unknown stretch does not count as high). It does not
 # need ALERT_HIGH_ON, follows the snooze, and repeats at the longer of ALERT_REPEAT_MIN and 60 minutes.
 LONGHIGH_FILE="$CACHE_DIR/highsince"
+
 check_long_high_alert() {
   local since=0 last=0 hi rep=$ALERT_REPEAT_MIN
   [ -n "${epoch:-}" ] || return 0
@@ -185,13 +196,13 @@ check_long_high_alert() {
   show_alert highlong "$T_ALERT_LONGHIGH_TITLE" "$(tr_ "$T_ALERT_LONGHIGH_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "hi=$hi" "t=$(fmt_span $(( epoch - since )))")"
 }
 
-# --- Stuck sensor alert --------------------------------------------------------------------------------------
 # "The sensor does not change": the very same value in one new reading after another for ALERT_STUCK_MIN minutes (at least 20 readings), which a working
 # sensor hardly ever does, and which is what a sensor that has stopped measuring (or an app that repeats its last value) looks like. cache/stuck holds
 # "value since last count": the value, the time of the reading that began the run, of the latest one and the number of readings in it. A different value, a
 # gap of more than 10 minutes between two readings or a clock going back begins a new run; the same reading seen again by the next refresh does not count.
 # It follows the snooze and the quiet hours, and repeats every hour.
 STUCK_FILE="$CACHE_DIR/stuck"
+
 check_stuck_alert() {
   local v since last n
   [ -n "${epoch:-}" ] || return 0
@@ -209,20 +220,32 @@ check_stuck_alert() {
   show_alert stuck "$T_ALERT_STUCK_TITLE" "$(tr_ "$T_ALERT_STUCK_MSG" "v=$vtxt" "u=$UNIT_TXT" "t=$(fmt_span $(( epoch - since )))")"
 }
 
-# set_alert_limits: A_LOW and A_HIGH are GLUCOSE_LOW and GLUCOSE_HIGH, or the night limits (ALERT_LOW_NIGHT, ALERT_HIGH_NIGHT) while the local hour is
-# in the night (NIGHT_START to NIGHT_END, which may span midnight). They are what the alerts and the colour of the value use; the reports and the
-# statistics keep the day limits.
+# in_night_hours: succeeds while the local hour is in the night (NIGHT_START to NIGHT_END, which may span midnight).
+in_night_hours() {
+  local h; h=$(date -r "$NOW" +%H 2>/dev/null) || return 1
+  h=$(( 10#$h ))
+  if (( NIGHT_START < NIGHT_END )); then (( h >= NIGHT_START && h < NIGHT_END ))
+  else (( h >= NIGHT_START || h < NIGHT_END )); fi
+}
+
+# Training mode: Alerts -> "Training mode for 60 min" (--training MINUTES|off) writes the end of it (an epoch) to cache/training. While it lasts the low alert is at
+# TRAINING_LOW (when that is higher than the limit of the moment), so a fall during exercise is announced earlier; afterwards everything is as before.
+TRAINING_FILE="$CACHE_DIR/training"
+
+# set_alert_limits: A_LOW and A_HIGH are GLUCOSE_LOW and GLUCOSE_HIGH, or the night limits (ALERT_LOW_NIGHT, ALERT_HIGH_NIGHT) in the night, and A_LOW is
+# TRAINING_LOW while the training mode lasts. They are what the alerts and the colour of the value use; the reports and the statistics keep the day limits.
 set_alert_limits() {
   A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH
-  (( ALERT_LOW_NIGHT > 0 || ALERT_HIGH_NIGHT > 0 )) || return 0
-  local h; h=$(date -r "$NOW" +%H 2>/dev/null) || return 0
-  h=$(( 10#$h ))
-  if (( NIGHT_START < NIGHT_END )); then (( h >= NIGHT_START && h < NIGHT_END )) || return 0
-  else (( h >= NIGHT_START || h < NIGHT_END )) || return 0; fi
-  (( ALERT_LOW_NIGHT > 0 )) && A_LOW=$ALERT_LOW_NIGHT
-  (( ALERT_HIGH_NIGHT > 0 )) && A_HIGH=$ALERT_HIGH_NIGHT
+  if (( ALERT_LOW_NIGHT > 0 || ALERT_HIGH_NIGHT > 0 )) && in_night_hours; then
+    (( ALERT_LOW_NIGHT > 0 )) && A_LOW=$ALERT_LOW_NIGHT
+    (( ALERT_HIGH_NIGHT > 0 )) && A_HIGH=$ALERT_HIGH_NIGHT
+  fi
+  state_load "$TRAINING_FILE" training_until
+  if (( training_until > NOW && TRAINING_LOW > A_LOW )); then A_LOW=$TRAINING_LOW; fi
   return 0
 }
+# training_active: succeeds while the training mode lasts (set_alert_limits has read its end into training_until).
+training_active() { (( training_until > NOW )); }
 
 # set_quiet_now: QUIET_NOW is 1 while the local time is inside one of the QUIET_HOURS ranges (QUIET_HOURS_WEEKEND on Saturdays and Sundays; they may span midnight); QUIET_END is the end of that range, HH:MM.
 set_quiet_now() {
@@ -240,6 +263,7 @@ set_quiet_now() {
   done
   return 0
 }
+
 # alert_quiet: the alerts are held back: snoozed, or inside the quiet hours (a reading below URGENT_LOW still alerts).
 alert_quiet() { snoozed || (( QUIET_NOW )); }
 
@@ -269,154 +293,22 @@ check_nodata_alert() {
   return 0
 }
 
-# http CURL_ARGS...: performs the request and sets HTTP_BODY and HTTP_CODE ("000" = no connection).
-http() {
-  local out a
-  HTTP_URL=""; for a in "$@"; do [[ $a == https://* ]] && HTTP_URL=$a; done
-  out=$(curl "${H[@]}" -w $'\n%{http_code}' "$@"); CURL_RC=$?
-  HTTP_CODE=${out##*$'\n'}
-  HTTP_BODY=${out%$'\n'*}
-  [[ $HTTP_CODE =~ ^[0-9]{3}$ ]] || HTTP_CODE=000
+# Sensor ending: one alert per sensor when ALERT_SENSOR_HOURS or less is left (also when it has run out). cache/alert.sensor
+# holds the activation time of the sensor that was announced; show_alert deletes it when no window could be shown, so a
+# failed alert is retried. A snoozed alert is not recorded and comes after the snooze.
+check_sensor_alert() {
+  local el rem seen=""
+  (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) || return 0
+  sensor_load
+  [[ $s_a =~ ^[0-9]{9,11}$ ]] || return 0
+  el=$(( NOW - s_a ))
+  (( el >= 0 && el < 400 * 86400 )) || return 0
+  rem=$(( SENSOR_DAYS * 86400 - el ))
+  (( rem <= ALERT_SENSOR_HOURS * 3600 )) || return 0
+  alert_quiet && return 0
+  [ -r "$ALERT_STATE.sensor" ] && read -r seen < "$ALERT_STATE.sensor"
+  [ "$seen" = "$s_a" ] && return 0
+  ensure_dir "${ALERT_STATE%/*}"; echo "$s_a" > "$ALERT_STATE.sensor" 2>/dev/null || return 0
+  if (( rem > 0 )); then show_alert sensor "$T_ALERT_SENSOR_TITLE" "$(tr_ "$T_ALERT_SENSOR_MSG" "l=$(fmt_span "$rem")")"
+  else show_alert sensor "$T_ALERT_SENSOR_TITLE" "$(tr_ "$T_ALERT_SENSOR_EXPIRED_MSG" "l=$(fmt_span $(( -rem )))")"; fi
 }
-
-# save_exchange: remembers the last request that failed (cache/lasterror: time, URL, HTTP status, curl's exit status and the
-# server's reply) so that clicking the error line in the menu can show it. The reply is untrusted text: control characters
-# are dropped, token-like values are masked and it is cut at 1500 characters. The request itself (which holds the password
-# or the token) is never stored.
-save_exchange() {
-  local body=$HTTP_BODY
-  body=${body//[[:cntrl:]]/ }
-  body=$(sed -E 's/"(token|accessToken|refreshToken|authTicket)" *: *"[^"]*"/"\1":"***"/g' <<<"$body" 2>/dev/null)
-  body=${body:0:1500}
-  ensure_dir "${LASTERR%/*}"
-  printf '%s\n%s\n%s\n%s\n%s\n' "$NOW" "${HTTP_URL:-}" "${HTTP_CODE:-}" "${CURL_RC:-0}" "$body" > "$LASTERR" 2>/dev/null
-  return 0
-}
-# curl_why RC: what curl's exit status usually means, in a few words.
-curl_why() {
-  case $1 in
-    6) echo "could not resolve the host name" ;;
-    7) echo "could not connect" ;;
-    28) echo "timed out" ;;
-    35|51|58|60) echo "TLS / certificate problem" ;;
-    52) echo "the server sent an empty reply" ;;
-    56) echo "the connection was reset" ;;
-    *) echo "exit status $1" ;;
-  esac
-}
-
-# After a rejected sign-in (wrong e-mail/password, lock, rate limit, new terms) we do not try again for
-# LOGIN_BACKOFF_MIN minutes, so as not to hammer the API every minute and get the account locked.
-# LOGIN_FAIL file: "time kind code". During the pause it sets reason/LOGIN_CODE/BACKOFF_LEFT.
-login_allowed() {
-  local last=0 kind="" code="" left
-  [ -f "$LOGIN_FAIL" ] && read -r last kind code < "$LOGIN_FAIL"
-  [[ $last =~ ^[0-9]+$ ]] || last=0
-  left=$(( LOGIN_BACKOFF_MIN * 60 - ( NOW - last ) ))
-  (( left > 0 )) || return 0
-  BACKOFF_LEFT=$(( (left + 59) / 60 ))
-  [[ $kind =~ ^(rejected|terms)$ ]] || kind=rejected
-  [[ $code =~ ^[0-9]{3}$ ]] || code="?"
-  reason=$kind; LOGIN_CODE=$code
-  return 1
-}
-
-login_failed() {  # login_failed KIND CODE: records the pause and the reason
-  LOGIN_ERR=$1; LOGIN_CODE=$2
-  ensure_dir "${LOGIN_FAIL%/*}"; echo "$NOW $1 $2" > "$LOGIN_FAIL" 2>/dev/null
-}
-
-# login: 0 = we have a new token; 1 = error, the reason is in LOGIN_ERR (nopass|network|rejected|terms).
-# Handles region redirects (data.redirect) and the requirement to accept new terms (data.step).
-login() {
-  local pass token uid aid step region
-  LOGIN_ERR=""; LOGIN_CODE=""
-  pass=$(security find-generic-password -s librelinkup -a "$EMAIL" -w 2>/dev/null) || { LOGIN_ERR=nopass; return 1; }
-  local redirected=""
-  for _ in 1 2 3; do
-    # The password is passed through the environment and stdin so it never lands in process arguments (ps).
-    http -X POST "$API/llu/auth/login" -d @- < <(LLU_PASS=$pass jq -n --arg e "$EMAIL" '{email:$e,password:env.LLU_PASS}')
-    if [ "$(jq -r '.data.redirect // false' <<<"$HTTP_BODY" 2>/dev/null)" = true ]; then
-      region=$(jq -r '.data.region // empty' <<<"$HTTP_BODY" 2>/dev/null)
-      if [ -z "$redirected" ] && [[ $region =~ ^[a-z0-9]{2,5}$ ]]; then
-        redirected=1; API="https://api-$region.libreview.io"
-        ensure_dir "${REGION_CACHE%/*}"; echo "$REGION $region" > "$REGION_CACHE" 2>/dev/null
-        continue   # sign in again on the server of the right region
-      fi
-    elif learn_version; then
-      continue     # the server demanded a newer client version: retry with it
-    fi
-    break
-  done
-  step=$(jq -r '.data.step.type // empty' <<<"$HTTP_BODY" 2>/dev/null)
-  if [ -n "$step" ]; then login_failed terms "$HTTP_CODE"; return 1; fi   # terms/privacy policy must be accepted in the app
-  token=$(jq -r '.data.authTicket.token // empty' <<<"$HTTP_BODY" 2>/dev/null)
-  uid=$(jq -r '.data.user.id // empty' <<<"$HTTP_BODY" 2>/dev/null)
-  if [ -z "$token" ]; then
-    # 000 = no connection: not the fault of the credentials, so no pause.
-    if [ "$HTTP_CODE" = 000 ]; then LOGIN_ERR=network; else login_failed rejected "$HTTP_CODE"; fi
-    return 1
-  fi
-  if ! [[ $token =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then login_failed rejected "$HTTP_CODE"; return 1; fi   # unusual token: do not store it
-  rm -f "$LOGIN_FAIL"
-  # The account hash (Account-Id) is computed once, at sign-in, and stored next to the token.
-  aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)
-  ensure_dir "${CACHE%/*}"; printf '%s %s %s\n' "$token" "$uid" "$aid" > "$CACHE"
-}
-
-# The token must not end up in curl arguments (visible in `ps`), so the headers are given in a curl
-# config (-K) from a file descriptor, like the password at sign-in. The token and the hash go inside quotes
-# in that file, so they must use a safe character set (JWT: letters, digits, . _ - ~ + / =).
-# api_get PATH: GET with the cached token; the result is in HTTP_CODE/HTTP_BODY.
-api_get() {
-  local token uid aid safe='^[A-Za-z0-9._~+/=-]+$'
-  read -r token uid aid < "$CACHE"
-  if [ -z "$aid" ]; then                    # a file in the old format (token and user id only): add the account hash once, so that
-    aid=$(printf %s "$uid" | shasum -a 256 | cut -d' ' -f1)       # the next runs do not start shasum again
-    if [[ $token =~ $safe && $uid =~ ^[A-Za-z0-9-]+$ && $aid =~ ^[0-9a-f]{64}$ ]]; then
-      { printf '%s %s %s\n' "$token" "$uid" "$aid" > "$CACHE.tmp.$$" && mv "$CACHE.tmp.$$" "$CACHE"; } 2>/dev/null || rm -f "$CACHE.tmp.$$"
-    fi
-  fi
-  if ! [[ $token =~ $safe && $aid =~ ^[0-9a-f]{64}$ ]]; then HTTP_CODE=401; HTTP_BODY=""; return 1; fi   # damaged file => sign in again
-  http -K <(printf 'header = "Authorization: Bearer %s"\nheader = "Account-Id: %s"\n' "$token" "$aid") "$API$1"
-}
-# fetch: the connections list; if a newer client version is demanded it repeats the request with it.
-fetch() {
-  api_get /llu/connections
-  if learn_version; then api_get /llu/connections; fi
-}
-
-# backfill_log CUR: fills the log with points from the server history (graph, about 12 h every 15 min) when
-# at least LOG_BACKFILL_MIN minutes have passed since the last write (e.g. the Mac was off). Without a last-write marker
-# it does so only when the log directory has no files yet (first run).
-# Points go to the daily files in time order. jq computes local time (strflocaltime).
-bf_re='^([0-9]{9,11})\|([0-9]{4}-[0-9]{2}-[0-9]{2})\|([0-9]{2}:[0-9]{2})\|([0-9]{2}-[0-9]{2}-[0-9]{4})\|([0-9]{1,4})$'
-backfill_log() {
-  local cur=$1 prev="" line f
-  [ -n "$LOG_DIR" ] && (( LOG_BACKFILL_MIN > 0 )) && [[ ${pid:-} =~ ^[A-Za-z0-9-]{8,64}$ ]] || return 0
-  [ -r "$LOG_STATE" ] && read -r prev < "$LOG_STATE"
-  if [[ $prev =~ ^[0-9]+$ ]]; then
-    (( cur - prev >= LOG_BACKFILL_MIN * 60 )) || return 0
-  else
-    prev=0
-    compgen -G "$LOG_DIR/*.log" >/dev/null && return 0
-  fi
-  api_get "/llu/connections/$pid/graph" && [ "$HTTP_CODE" = 200 ] || return 0
-  ensure_dir "$LOG_DIR" || return 0
-  while IFS= read -r line; do
-    [[ $line =~ $bf_re ]] || continue
-    f="$LOG_DIR/${BASH_REMATCH[4]}.log"
-    {
-      log_prepare "$f"
-      echo "${BASH_REMATCH[2]},${BASH_REMATCH[3]},${BASH_REMATCH[5]},,${BASH_REMATCH[1]}" >> "$f"
-    } 2>/dev/null
-  done < <(LC_ALL=C jq -r --argjson prev "$prev" --argjson cur "$cur" '
-      [ .data.graphData[]? | select(.ValueInMgPerDl | type == "number")
-        | (try (.FactoryTimestamp | strptime("%m/%d/%Y %I:%M:%S %p") | mktime) catch null) as $e
-        | select($e != null and $e > $prev and $e < $cur - 30)
-        | {e: $e, v: (.ValueInMgPerDl | floor)} ]
-      | sort_by(.e)[]
-      | [.e, (.e | strflocaltime("%Y-%m-%d")), (.e | strflocaltime("%H:%M")), (.e | strflocaltime("%d-%m-%Y")), .v]
-      | join("|")' <<<"$HTTP_BODY" 2>/dev/null)
-}
-

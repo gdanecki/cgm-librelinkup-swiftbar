@@ -370,5 +370,56 @@ test_stuck_sensor_alert_needs_consecutive_readings_and_follows_the_settings() {
   assert_eq "$(count 'Value not changing')" "0" "snoozed: no alert"
 }
 
+test_training_mode_raises_the_low_alert() {
+  at 0 85
+  assert_eq "$(count 'Low glucose')" "0" "85 is above the usual low limit of 70: no alert"
+  echo $(( T0 + 3 * 3600 )) > "$C/training"
+  at 1 85
+  assert_eq "$(count 'Low glucose')" "1" "during the training mode the low alert is at 100: 85 alerts"
+  assert_contains "$(plug NOW_FIX=$((T0 + 60 * 2)) FK_VAL=85)" "| color=red" "and the value is red"
+  rm -f "$SB/alerts.log" "$C"/alert.* "$C/training"
+  echo $(( T0 + 60 * 5 )) > "$C/training"
+  at 10 85
+  assert_eq "$(count 'Low glucose')" "0" "the training mode that has ended changes nothing"
+  echo $(( T0 + 3 * 3600 )) > "$C/training"
+  at 20 105
+  assert_eq "$(count 'Low glucose')" "0" "105 is above the training limit too"
+  at 21 85 TRAINING_LOW=0
+  assert_eq "$(count 'Low glucose')" "0" "TRAINING_LOW=0: the mode changes nothing"
+  at 22 85 TRAINING_LOW=120
+  assert_eq "$(count 'Low glucose')" "1" "TRAINING_LOW=120 (own limit)"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  at 30 60 TRAINING_LOW=50
+  assert_eq "$(count 'Low glucose')" "1" "a training limit below the usual one does not lower it: 60 is below 70 and alerts"
+  rm -f "$SB/alerts.log" "$C"/alert.*
+  echo $(( T0 + 60 * 90 )) > "$C/training"
+  echo $(( T0 + 60 * 90 )) > "$C/snooze"
+  at 51 85
+  assert_eq "$(count 'Low glucose')" "0" "with the alerts snoozed there is no alert in the training mode either"
+}
+
+test_training_mode_command_and_menu() {
+  plug NOW_FIX=$T0 -- --training 60; assert_eq "$?" "0" "--training 60 works"
+  assert_eq "$(cat "$C/training")" "$(( T0 + 3600 ))" "it writes the end of the training mode: now + 60 minutes"
+  assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "Training mode until $(date -r $(( T0 + 3600 )) +%H:%M): low alert below 100 mg/dL | color=orange" "the menu says until when"
+  assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "--End training mode | shell=" "and offers to end it"
+  assert_not_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "Training mode for 60 min" "instead of the two durations"
+  assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120 GLUCOSE_UNIT=mmol)" "low alert below 5.6 mmol/L" "in mmol/L"
+  assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120 LANG_CODE=pl)" "Tryb treningu do $(date -r $(( T0 + 3600 )) +%H:%M): alarm niskiej glikemii poniżej 100 mg/dL" "in Polish"
+  plug NOW_FIX=$T0 -- --training off; assert_no_file "$C/training" "--training off removes it"
+  local out; out=$(plug NOW_FIX=$T0 FK_VAL=120)
+  assert_contains "$out" "--Training mode for 60 min | shell=" "without it the Alerts menu offers 60 minutes..."
+  assert_contains "$out" "param1=--training param2=60 terminal=false refresh=true" "(and refreshes at once)"
+  assert_contains "$out" "--Training mode for 2 hours | shell=" "...and 2 hours"
+  assert_not_contains "$out" "Training mode until" "and says nothing in the dropdown"
+  assert_contains "$(plug LANG_CODE=pl)" "--Tryb treningu na 60 min | shell=" "Polish"
+  assert_not_contains "$(plug TRAINING_LOW=0)" "Training mode for" "TRAINING_LOW=0 hides the mode, as it would change nothing"
+  assert_contains "$(plug TRAINING_LOW=200)" "invalid value of TRAINING_LOW" "a training limit above the high limit is refused"
+  plug NOW_FIX=$T0 -- --training 721 2>&1 | grep -q "usage: --training MINUTES|off"; assert_eq "$?" "0" "more than 720 minutes is refused"
+  assert_contains "$(plug NOW_FIX=$T0 -- --training abc 2>&1)" "usage: --training MINUTES|off" "so is a word"
+  assert_contains "$(plug NOW_FIX=$T0 -- --training 0 2>&1)" "usage: --training MINUTES|off" "and 0"
+  assert_no_file "$C/training" "nothing is written then"
+}
+
 run_tests
 finish

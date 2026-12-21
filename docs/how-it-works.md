@@ -40,6 +40,7 @@ Files in `~/.cgm-librelinkup-swiftbar/cache/` (all private, safe to delete; they
 | `lasterror` | the last failed exchange with the server (time, URL, HTTP status, curl status, the reply), shown by clicking an error line |
 | `report.check`, `report.week`, `report.month` | when `REPORT_AUTO` last checked, and the week and the month it last saved a report for |
 | `stuck` | the value, the first and the latest reading of the current run of one and the same value, and the number of readings in it (for the value not changing alert) |
+| `training` | the end (an epoch) of the training mode (the low alert is at `TRAINING_LOW` until then) |
 | `highsince` | the start and the latest reading of the current stretch above `GLUCOSE_HIGH` (for the long high alert) |
 | `loginfail` | time, kind and code of the last rejected sign-in (back-off) |
 | `alert.{low,high,nodata}` | time of the last alert of each kind (a short-lived `.lock` guards the update); `alert.sensor` holds the activation time of the sensor already announced |

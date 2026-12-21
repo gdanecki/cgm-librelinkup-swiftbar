@@ -1,3 +1,6 @@
+# --- Report ---
+# Report: the chart of a day, the chart of the meals and the highlighting of the notes.
+
 # DAY_AWK: the 24-hour chart of one day for the report (SVG elements, one per line, prefixed DC|). Input: the day's CSV log file;
 # -v d=DATE; the marks (notes and sensor starts) come in the environment variable CGM_DAYMARK, one per line: "N|index|HH:MM|text"
 # or "S|HH:MM". The readings are averaged in 5-minute buckets and the line breaks where there is a gap of over 30 minutes.
@@ -128,4 +131,3 @@ END {
   printf "MC|<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"#000\" stroke-width=\"3\"/>\n", lx, top + ph + 36, lx + 18, top + ph + 36
   printf "MC|<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"#444\">%s (%d)</text>\n", lx + 22, top + ph + 40, allname, an
 }'
-

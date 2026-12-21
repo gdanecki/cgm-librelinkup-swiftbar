@@ -4,7 +4,7 @@
 # SwiftBar and xbar want ONE script file, so that is what users get; the source is cut into src/NNN-name.sh pieces (joined in the order of
 # their names, nothing is added or changed) to keep every file a size that can be read. The English texts are also built into the script
 # (the plugin must work when its i18n/ folder cannot be found), between the "BEGIN/END EMBEDDED en.lang" markers of
-# src/040-texts-english.sh: i18n/en.lang stays the one place to edit them.
+# src/025-texts-english.sh: i18n/en.lang stays the one place to edit them.
 #
 #   tools/build.sh           rewrite cgm-librelinkup-swiftbar.1m.sh
 #   tools/build.sh --check   exit 1 when it is not what the sources give (for CI / pre-commit)

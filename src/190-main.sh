@@ -173,6 +173,10 @@ main() {
     fmt_into urgent_txt "$URGENT_LOW"
     echo "$(tr_ "$T_QUIET_ACTIVE" "t=$QUIET_END" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
   fi
+  if training_active; then
+    fmt_into urgent_txt "$TRAINING_LOW"
+    echo "$(tr_ "$T_TRAINING_ACTIVE" "t=$(date -r "$training_until" +%H:%M)" "x=$urgent_txt" "u=$UNIT_TXT") | color=orange"
+  fi
   if [ -n "$offline" ]; then
     echo "$T_OFFLINE_MSG | color=red"
     err_line "$(reason_text)"
@@ -184,5 +188,21 @@ main() {
   print_footer
   exit 0
 }
+
+# init: what has to run once, after every function and constant above is defined, in this order: the settings (the config file, then the checks), the API
+# and its headers, the language and the texts, the log folder and the snooze. Sourcing the script (the tests do) runs it too.
+init() {
+  parse_config_file
+  apply_settings
+  init_api
+  init_client_version
+  set_headers
+  find_i18n_dir
+  choose_language
+  load_texts
+  init_log_dir
+  load_snooze
+}
+init
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"

@@ -60,6 +60,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `PDF_BROWSER` | empty | full path of a Chromium-based browser for *Reports → More… → Save as PDF* (empty = Chrome, Edge, Brave or Chromium from `/Applications`) |
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
+| `TRAINING_LOW` | `100` mg/dL | the low alert limit during the training mode (*Alerts → Training mode for 60 min / 2 hours*, or `--training MINUTES|off`), in your unit; `0` = the mode changes nothing; must be below `GLUCOSE_HIGH` |
 | `ALERT_LOW_NIGHT` / `ALERT_HIGH_NIGHT` | `0` / `0` | other low and high limits for the alerts and for the colour of the value during the night (`NIGHT_START`-`NIGHT_END`), in your unit; `0` = the same as by day. Reports and statistics keep the day limits. A night low limit must be below `GLUCOSE_HIGH`, a night high limit above `GLUCOSE_LOW` |
 | `QUIET_HOURS` | empty | quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts); ranges `HH:MM-HH:MM` separated by `;`, up to four, a range may span midnight (`23:00-06:30`); while they last the menu says until when |
 | `QUIET_HOURS_WEEKEND` | empty | quiet hours for Saturdays and Sundays instead of `QUIET_HOURS` (empty = the same); the day of the current time decides |
@@ -182,6 +183,10 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 
 Quiet hours (`QUIET_HOURS`, for example `12:00-13:00;23:00-06:30`) work like a snooze that comes by itself every day: all alerts are held back, except a reading
 below 54 mg/dL; the menu shows *Quiet hours until HH:MM* while one is on. A wrong value is reported in the configuration warnings and ignored.
+
+**Training mode** (*Alerts → Training mode for 60 min / 2 hours*; `--training MINUTES|off` from a terminal, 1-720): for that long the low alert (and the colour of the value) is at
+`TRAINING_LOW` (100 mg/dL by default) instead of `GLUCOSE_LOW`, so a fall during exercise is announced earlier; the predictive and rapid-fall alerts use it too. The dropdown says *Training
+mode until HH:MM* while it lasts, and *End training mode* ends it. Afterwards everything is as before; it works with the snooze and the quiet hours, which still hold the alerts back.
 
 For the night (`NIGHT_START`-`NIGHT_END`) the low and high limits of the alerts, the predictive and rapid-change alerts and the colour of the value can differ: `ALERT_LOW_NIGHT` and `ALERT_HIGH_NIGHT` (`0` = the day limit). Reports and statistics keep the day limits.
 
