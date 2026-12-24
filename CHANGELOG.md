@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-24
+
+### Added
+- **Send readings to Shortcuts** (`SHORTCUT_ON`, `SHORTCUT_NAME`, off by default; *Tools → Settings → Send readings to Shortcuts*): every new reading is written to `latest.json` and, with a name, handed to that macOS Shortcut (`shortcuts run`), which can log it in Apple Health; see [Configuration](docs/configuration.md#shortcuts-and-apple-health).
+- **Switches in Tools → Settings** for the predictive alert (`ALERT_PREDICT_ON`), the no-data alert (`ALERT_NODATA_ON`) and the weekly and monthly reports (`REPORT_AUTO`); a `0` in `ALERT_PREDICT_MIN` / `ALERT_NODATA_MIN` still means off.
+- **"Falling fast after a meal" alert** (`ALERT_POSTMEAL_ON`, off by default, `ALERT_POSTMEAL_FALL`; *Tools → Settings → Alert: fall after a meal*): a meal note from the last 3 hours and a fall of 40 mg/dL or more within 30 minutes, and, once there are earlier meals with readings, faster than 1.5 times the usual biggest fall after them; it says what is usual.
+- **Sensor change report** (*Reports → More… → Sensor change report*, `--sensor-report`): the first 72 hours of the current sensor next to the sensor before it, with a table and a chart by hour; with `SENSOR_REPORT_ON` (*Tools → Settings → Report after a sensor change*, off by default) it is saved to `report/archive` by itself after the 72 hours, with a notification.
+- **The training mode saves a note** ("Training 60 min") when it is switched on, so the training shows in the reports.
+- **The setup also asks, if you say so, for the goal for the time in range, the quiet hours, the training limit and the night limits.**
+
+### Changed
+- **The reports are brown**: a cream page with dark brown text and tan borders (and a deep brown one in dark mode), brown lines in the daily profile; green, amber and red keep their meaning. The sample reports and the pictures are made again.
+- **The sample reports and the picture of the report in the README are made again** (sharp charts, the footer, the new look); the script that lights up a note is in a page once, not once per day chart.
+- **The modes started with an argument return a status** instead of ending the script themselves (`generate_report`, `pdf_cmd`, `generate_export`, `note_cmd`, `setup_cmd`, ...); `dispatch_mode` ends the script. Nothing changes for the user.
+- **The charts are sharp**: *Time in ranges by hour of the day* has no blur any more (the boundaries between the colours are still smooth curves, with sharp edges), and the curves of the best and the hardest day have no halo (only the line over its softly tinted area).
+
 ## [1.32.0] - 2026-12-21
 
 ### Changed
@@ -492,7 +508,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.32.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.33.0...HEAD
+[1.33.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.29.0...v1.30.0

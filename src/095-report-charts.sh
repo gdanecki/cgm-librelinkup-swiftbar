@@ -8,14 +8,11 @@ DAY_AWK='
 function fv(v) { return mmol ? sprintf("%.1f", v / 18.0182) : sprintf("%d", v + 0.5) }
 function yy(v) { if (v < 40) v = 40; if (v > 300) v = 300; return top + ph * (300 - v) / 260 }
 function xm(m) { return left + pw * m / 1440 }
-function flush(   i, w) {                    # one run of readings (no gap of more than 30 minutes): a soft halo, the area under it and the curve, all coloured by the glucose
+function flush() {                           # one run of readings (no gap of more than 30 minutes): the area under it and the curve, both coloured by the glucose
   if (np > 1) {
-    seg++
-    printf "DC|<defs><path id=\"%sp%d\" d=\"%s\"/></defs>\n", gid, seg, smoothpath(np, "M")
-    printf "DC|<path d=\"%s L%.1f,%.1f L%.1f,%.1f Z\" fill=\"url(#%s)\" fill-opacity=\"0.2\"/>\n", smoothpath(np, "M"), Mx[np], yy(40), Mx[1], yy(40), gid
-    for (w = 15; w >= 3; w -= 2)                   # seven translucent strokes, wide to narrow: where they pile up the colour is denser, so it fades out from the curve
-      printf "DC|<use href=\"#%sp%d\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"%d\" stroke-opacity=\"0.09\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", gid, seg, gid, w
-    printf "DC|<use href=\"#%sp%d\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", gid, seg, gid
+    pth = smoothpath(np, "M")
+    printf "DC|<path d=\"%s L%.1f,%.1f L%.1f,%.1f Z\" fill=\"url(#%s)\" fill-opacity=\"0.2\"/>\n", pth, Mx[np], yy(40), Mx[1], yy(40), gid
+    printf "DC|<path d=\"%s\" fill=\"none\" stroke=\"url(#%s)\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n", pth, gid
   } else if (np == 1) printf "DC|<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2.2\" fill=\"url(#%s)\"/>\n", Mx[1], My[1], gid
   np = 0 }
 # gradstop(v, colour): a stop of the colour gradient at the glucose value v (the gradient runs from 300 mg/dL at the top to 40 at the bottom)
@@ -79,7 +76,10 @@ render_day_chart() {
   CGM_DAYMARK="$marks" LC_ALL=C awk -v d="$date" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" -v mmol="$([ "$GLUCOSE_UNIT" = mmol ] && echo 1 || echo 0)" \
     -v sensor="$(html_esc "$T_REP_SENSOR_START")" -v gid="$gid" "$SMOOTH_AWK"$'\n'"$DAY_AWK" "$f" 2>/dev/null | sed 's/^DC|//'
   echo "<text x=\"41\" y=\"16\" font-size=\"11\" text-anchor=\"end\" fill=\"#666\">$UNIT_TXT</text></svg>"
-  [ -n "$list" ] && echo "<p class=\"muted\">${list%; }</p>$NOTE_HL_JS"
+  if [ -n "$list" ]; then
+    echo "<p class=\"muted\">${list%; }</p>"
+    if [ -z "${NOTE_HL_DONE:-}" ]; then echo "$NOTE_HL_JS"; NOTE_HL_DONE=1; fi       # the script once for the whole page, not once per chart
+  fi
   return 0
 }
 

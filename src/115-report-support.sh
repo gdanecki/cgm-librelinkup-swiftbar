@@ -1,6 +1,15 @@
 # --- Report ---
 # Report: the period, the metadata for the footer, the clean-up and the browser for the PDF.
 
+# report_head TITLE: the start of a page of the reports: the document type, the style sheet (light, dark or both, as REPORT_THEME says) and the heading.
+report_head() {
+  local cs="light dark"; [ "$REPORT_THEME" = light ] && cs=light; [ "$REPORT_THEME" = dark ] && cs=dark
+  echo "<!DOCTYPE html><html data-theme=\"$REPORT_THEME\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"$cs\">"
+  echo "<title>$(html_esc "$1")</title>"
+  echo "<style>"; report_css; echo "</style></head><body>"
+  echo "<h1>$(html_esc "$1")</h1>"
+}
+
 # report_period ARG: sets the period of a report from its argument (globals, read by generate_report):
 #   N                         the last N days (1-365); the previous period is the N days before them
 #   YYYY-MM-DD..YYYY-MM-DD    from the first date to the last one, both included

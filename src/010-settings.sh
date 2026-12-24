@@ -28,7 +28,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN ALERT_POSTMEAL_ON ALERT_POSTMEAL_FALL SENSOR_REPORT_ON ALERT_PREDICT_ON ALERT_NODATA_ON SHORTCUT_ON SHORTCUT_NAME "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -103,7 +103,7 @@ parse_quiet_hours() {
 # apply_settings: validates every setting (the environment and the config file were merged by parse_config_file) and
 # applies the defaults; mistakes become warnings in the menu. The settings are global variables.
 apply_settings() {
-  local acc_low acc_high lo_t hi_t
+  local acc_low acc_high lo_t hi_t nd
   # Display unit: mgdl (default) or mmol. Internally everything is mg/dL; thresholds from the config
   # are given in the selected unit (in mmol/L with a decimal part, e.g. 3.9), and the logs stay in mg/dL.
   case ${GLUCOSE_UNIT:-mgdl} in
@@ -129,7 +129,12 @@ apply_settings() {
   thr GLUCOSE_HIGH "$acc_high"     # above = orange and high alert (180 mg/dL = 10.0 mmol/L)
   flag ALERT_LOW_ON 1
   flag ALERT_HIGH_ON 0
+  # The yes/no switches of the predictive and the no-data alert (Tools -> Settings) sit on top of the minutes: a 0 in the config still means off,
+  # and a switch turned on while the minutes are 0 brings back the default.
+  nd=1; [ "${ALERT_NODATA_MIN:-}" = 0 ] && nd=0
+  flag ALERT_NODATA_ON "$nd"
   num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
+  if (( ! ALERT_NODATA_ON )); then ALERT_NODATA_MIN=0; elif (( ALERT_NODATA_MIN == 0 )); then ALERT_NODATA_MIN=20; fi
   num ALERT_REPEAT_MIN 15
   num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
   LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
@@ -145,13 +150,24 @@ if (( TIR_TARGET > 100 )); then cfg_warn invalid TIR_TARGET "$TIR_TARGET" 100; T
 num NOTE_RECENT 3             # one-click notes: the last distinct notes you wrote (0 = none, at most 5)
 if (( NOTE_RECENT > 5 )); then cfg_warn invalid NOTE_RECENT "$NOTE_RECENT" 5; NOTE_RECENT=5; fi
 PDF_BROWSER=${PDF_BROWSER:-}  # a Chromium-based browser used for "Save as PDF" (empty = look for Chrome, Edge, Brave, Chromium)
+flag SHORTCUT_ON 0              # write every fresh reading to latest.json and hand it to a Shortcut (Apple Health, home automation...) (Tools -> Settings switches it)
+SHORTCUT_NAME=${SHORTCUT_NAME:-}     # the name of the Shortcut to run with the reading (empty = only the file is written)
+if [ -n "$SHORTCUT_NAME" ] && { (( ${#SHORTCUT_NAME} > 80 )) || [[ $SHORTCUT_NAME == -* || $SHORTCUT_NAME == *[[:cntrl:]]* ]]; }; then
+  cfg_warn invalid SHORTCUT_NAME "${SHORTCUT_NAME//[[:cntrl:]]/}" ""; SHORTCUT_NAME=""
+fi
+flag SENSOR_REPORT_ON 0         # 72 hours after a new sensor was started, save a report of its first days next to the sensor before it (Tools -> Settings switches it)
+flag ALERT_POSTMEAL_ON 0      # alert when the glucose falls fast after a meal note, faster than it usually does after your meals (Tools -> Settings switches it)
+thr ALERT_POSTMEAL_FALL 40 10 300   # ... and has fallen by at least this much (in your unit) in the last 30 minutes
 flag ALERT_STUCK_ON 1       # alert when the sensor keeps showing the very same value (Tools -> Settings switches it)
 num ALERT_STUCK_MIN 45        # ... for this many minutes (at least 20; fewer is taken as 20)
 (( ALERT_STUCK_MIN < 20 )) && ALERT_STUCK_MIN=20
 num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HIGH for this many minutes without a break (0 = off)
   flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
   thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
+  nd=1; [ "${ALERT_PREDICT_MIN:-}" = 0 ] && nd=0
+  flag ALERT_PREDICT_ON "$nd"
   num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
+  if (( ! ALERT_PREDICT_ON )); then ALERT_PREDICT_MIN=0; elif (( ALERT_PREDICT_MIN == 0 )); then ALERT_PREDICT_MIN=20; fi
   thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
   num STALE_MIN 10            # a reading older than this many minutes is stale
   # The no-data alert must not come before the staleness threshold, otherwise it could never fire

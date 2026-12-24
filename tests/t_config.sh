@@ -103,10 +103,10 @@ test_custom_working_directory() {
 }
 
 # --- the first-run setup ----------------------------------------------------------------------------------------------------
-setup_answers() { printf '%s\n' "$@" > "$SB/answers"; }       # setup_answers EMAIL REGION UNIT LANGUAGE HIGH [TERMINAL]
+setup_answers() { printf '%s\n' "$@" > "$SB/answers"; }       # setup_answers EMAIL REGION UNIT LANGUAGE HIGH MORE [GOAL QUIET TRAINING NIGHTLOW NIGHTHIGH] [TERMINAL]
 test_setup_writes_the_answers_to_the_config_file() {
   local conf="$SB/conf"
-  setup_answers me@example.com de "mmol/L" pl Yes No
+  setup_answers me@example.com de "mmol/L" pl Yes No No
   plug LLU_CONFIG="$conf" FK_NO_PASSWORD=1 -- --setup; assert_eq "$?" "0" "the setup finishes"
   assert_eq "$(cat "$conf")" "# LibreLinkUp plugin settings (written by the setup; see config.example in the repository for every setting)
 LLU_EMAIL=me@example.com
@@ -124,7 +124,7 @@ ALERT_HIGH_ON=1" "a new config file with the five answers"
 test_setup_keeps_the_other_lines_and_replaces_the_old_values() {
   local conf="$SB/conf"
   printf '# my settings\nGLUCOSE_LOW=65\nLLU_EMAIL=old@example.com   \n# GLUCOSE_UNIT=mmol\n  LLU_REGION = eu\nLLU_EMAIL=duplicate@example.com\nALERT_REPEAT_MIN=10\n' > "$conf"
-  setup_answers new@example.com us "mg/dL" automatic No
+  setup_answers new@example.com us "mg/dL" automatic No No
   plug LLU_CONFIG="$conf" FK_KEYCHAIN_EXISTS=1 -- --setup
   assert_eq "$(cat "$conf")" "# my settings
 GLUCOSE_LOW=65
@@ -155,15 +155,15 @@ test_setup_changes_nothing_when_cancelled_or_wrong() {
 }
 
 test_setup_opens_terminal_for_the_password_only_when_there_is_none() {
-  setup_answers me@example.com eu "mg/dL" automatic No Yes
+  setup_answers me@example.com eu "mg/dL" automatic No No Yes
   plug LLU_CONFIG="$SB/conf" FK_NO_PASSWORD=1 -- --setup
   assert_eq "$(cat "$SB/terminal.log")" "terminal security add-generic-password -U -s librelinkup -a me@example.com -w" "Terminal gets the command that asks for the password itself"
   assert_not_contains "$(cat "$SB/security.log" 2>/dev/null)" "-w " "the password is never an argument of anything"
-  rm -f "$SB/terminal.log"; setup_answers me@example.com eu "mg/dL" automatic No
+  rm -f "$SB/terminal.log"; setup_answers me@example.com eu "mg/dL" automatic No No
   plug LLU_CONFIG="$SB/conf2" FK_KEYCHAIN_EXISTS=1 -- --setup
   assert_no_file "$SB/terminal.log" "a password that is already in the Keychain is not asked for again"
   assert_eq "$(nlines "$SB/answers")" "0" "and the question is not even asked (no answer was left over)"
-  setup_answers me@example.com eu "mg/dL" automatyczny Nie Tak
+  setup_answers me@example.com eu "mg/dL" automatyczny Nie Nie Tak
   plug LLU_CONFIG="$SB/conf3" FK_NO_PASSWORD=1 LANG_CODE=pl -- --setup
   assert_contains "$(cat "$SB/dialog.log")" "Konfiguracja LibreLinkUp" "the dialogs are in Polish"
 }
@@ -183,6 +183,46 @@ test_goal_and_recent_notes_are_limited() {
   assert_contains "$out" "Configuration warnings (2)" "both are counted"
   assert_contains "$out" "invalid value of TIR_TARGET ('150'), using default 100" "a goal above 100% is cut to 100"
   assert_contains "$out" "invalid value of NOTE_RECENT ('9'), using default 5" "at most five recent notes"
+}
+
+test_setup_can_also_ask_for_the_goal_the_quiet_hours_and_the_limits() {
+  local conf="$SB/conf"
+  setup_answers me@example.com eu "mmol/L" automatic No Yes 80 "23:00-06:30;12:00-13:00" 5.8 4.4 11.1
+  plug LLU_CONFIG="$conf" FK_KEYCHAIN_EXISTS=1 -- --setup; assert_eq "$?" "0" "the setup with the extra dialogs finishes"
+  assert_eq "$(tail -n +7 "$conf")" "TIR_TARGET=80
+QUIET_HOURS=23:00-06:30;12:00-13:00
+TRAINING_LOW=5.8
+ALERT_LOW_NIGHT=4.4
+ALERT_HIGH_NIGHT=11.1" "the goal, the quiet hours and the three limits, in the unit that was chosen"
+  assert_contains "$(cat "$SB/dialog.log")" "Quiet hours for the alerts" "the quiet hours are asked for"
+  assert_contains "$(cat "$SB/dialog.log")" "Low alert limit during the training mode, in mmol/L" "the limits in the unit of the answer"
+  local out; out=$(plug LLU_CONFIG="$conf" -- 2>&1)
+  assert_not_contains "$out" "Configuration warnings" "the plugin accepts all of it"
+  assert_contains "$(plug LLU_CONFIG="$conf" -- --doctor 2>&1)" "INFO  quiet hours: 23:00-06:30;12:00-13:00" "and uses it"
+  assert_contains "$(plug LLU_CONFIG="$conf" -- --doctor 2>&1)" "INFO  night limits from 00:00 to 06:00: low 4.4, high 11.1 mmol/L" "and so are the night limits"
+  rm -f "$conf"; : > "$SB/dialog.log"
+  setup_answers me@example.com eu "mg/dL" automatic No Yes "" "" "" "" ""
+  plug LLU_CONFIG="$conf" FK_KEYCHAIN_EXISTS=1 -- --setup
+  assert_eq "$(tail -n +7 "$conf")" "QUIET_HOURS=
+ALERT_LOW_NIGHT=0
+ALERT_HIGH_NIGHT=0" "empty answers: no quiet hours, no night limits, and the goal and the training limit are left as they are (not written)"
+  assert_contains "$(cat "$SB/dialog.log")" "Your goal for the time in range" "the goal is asked for as well"
+  assert_contains "$(cat "$SB/dialog.log")" "High alert limit at night, in mg/dL" "and the last one"
+  rm -f "$conf"
+  setup_answers me@example.com eu "mg/dL" automatic No No
+  plug LLU_CONFIG="$conf" FK_KEYCHAIN_EXISTS=1 -- --setup
+  assert_not_contains "$(cat "$conf")" "TIR_TARGET" "answering No to the extra questions writes none of them"
+}
+
+test_setup_refuses_a_wrong_goal_quiet_hours_or_limit() {
+  local conf="$SB/conf" out bad
+  for bad in "101|||||" "ab|||||" "|25:00-06:00|||" "|23:00-06:30;24:00-01:00|||" "||abc||" "|||1.234|" "||||-4"; do
+    rm -f "$conf"; IFS='|' read -r g q t l h <<<"$bad"
+    setup_answers me@example.com eu "mg/dL" automatic No Yes "$g" "$q" "$t" "$l" "$h"
+    out=$(plug LLU_CONFIG="$conf" FK_KEYCHAIN_EXISTS=1 -- --setup 2>&1); assert_eq "$?" "1" "'$bad' is not accepted"
+    assert_no_file "$conf" "and nothing is written for it"
+  done
+  assert_contains "$out" "One of the answers is not valid" "with a message"
 }
 
 run_tests

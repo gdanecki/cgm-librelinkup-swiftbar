@@ -506,11 +506,12 @@ epoch,date,time,event
   assert_contains "$html" "<h3>Hardest day: 2026-11-15 " "the day entirely above range is the hardest"
   local best hard; best=$(sed -n '/<h3>Best day/,/<\/svg>/p' <<<"$html"); hard=$(sed -n '/<h3>Hardest day/,/<\/svg>/p' <<<"$html")
   assert_eq "$(grep -c 'stroke-width="2.2"' <<<"$best")" "1" "the best day: one curve, with the colour of the glucose (a gradient)"
-  assert_eq "$(grep -c 'stroke-opacity="0.09"' <<<"$best")" "7" "and a soft halo of seven translucent strokes around it, wide to narrow, fading out from the curve"
-  assert_contains "$best" '<defs><path id="dcbestp1" d="M' "the curve is defined once and the halo and the line refer to it"
+  assert_not_contains "$best" 'stroke-opacity="0.09"' "and no soft halo of translucent strokes around it: the line is sharp"
+  assert_not_contains "$best" '<use ' "so the curve is simply drawn, not defined once and referred to"
+  assert_not_contains "$best" '<filter' "and nothing is blurred"
   assert_eq "$(grep -c 'fill="url(#dcbest)" fill-opacity' <<<"$best")" "1" "and a tinted area under it"
   assert_contains "$best" 'id="dcbest" gradientUnits="userSpaceOnUse"' "the gradient is in the coordinates of the chart"
-  assert_contains "$hard" 'href="#dchardp1"' "the hardest day has its own (the ids must differ)"
+  assert_contains "$hard" 'stroke="url(#dchard)"' "the hardest day has its own gradient (the ids must differ)"
   assert_contains "$best" '<stop offset="0.1692" stop-color="#c76a00"/><stop offset="0.2154" stop-color="#f0a020"/><stop offset="0.4385" stop-color="#f0a020"/><stop offset="0.4846" stop-color="#2e9b4a"/><stop offset="0.8615" stop-color="#2e9b4a"/><stop offset="0.9077" stop-color="#e5322d"/>' "above 250 very high, 180-250 high, in range, below 70 low: the colours melt into each other around the limits"
   assert_eq "$(grep -c 'r="7"' <<<"$best")" "1" "the best day shows its note"
   assert_contains "$best" '<g class="nm" data-k="dcbest-1">' "the note number sits in a group that the page can highlight..."
@@ -616,18 +617,18 @@ test_report_theme_follows_the_setting() {
   html=$(plug LOG_ENABLED=1 -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   assert_contains "$html" '<html data-theme="auto">' "by default the report follows the system"
   assert_contains "$html" '<meta name="color-scheme" content="light dark">' "and tells the browser both schemes are fine"
-  assert_contains "$html" '@media (prefers-color-scheme: dark){html[data-theme=auto]{color-scheme:dark;--bg:#12141a' "auto: the dark palette applies when the system is dark"
+  assert_contains "$html" '@media (prefers-color-scheme: dark){html[data-theme=auto]{color-scheme:dark;--bg:#1e1610' "auto: the dark palette applies when the system is dark"
   for cfg in dark Dark DARK; do
     html=$(plug LOG_ENABLED=1 REPORT_THEME=$cfg -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
     assert_contains "$html" '<html data-theme="dark">' "REPORT_THEME=$cfg is dark"
   done
   assert_contains "$html" '<meta name="color-scheme" content="dark">' "and says so to the browser"
-  assert_contains "$html" 'html[data-theme=dark]{color-scheme:dark;--bg:#12141a' "with the dark palette"
+  assert_contains "$html" 'html[data-theme=dark]{color-scheme:dark;--bg:#1e1610' "with the dark palette"
   html=$(plug LOG_ENABLED=1 REPORT_THEME=light -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
   assert_contains "$html" '<html data-theme="light">' "light stays light"
   assert_contains "$html" '<meta name="color-scheme" content="light">' "for the browser too"
-  assert_contains "$html" ':root{--bg:#fff;' "the light palette is the default one"
-  assert_contains "$html" '@media print{html[data-theme]{color-scheme:light;--bg:#fff;' "printing (and the PDF) is always light, even for a dark page"
+  assert_contains "$html" ':root{--bg:#f7f0e6;' "the light palette is the default one"
+  assert_contains "$html" '@media print{html[data-theme]{color-scheme:light;--bg:#f7f0e6;' "printing (and the PDF) is always light, even for a dark page"
   local out; out=$(plug LOG_ENABLED=1 REPORT_THEME=purple -- 2>&1)
   assert_contains "$out" "invalid value of REPORT_THEME ('purple'), using default auto" "an unknown theme is a warning"
   html=$(plug LOG_ENABLED=1 REPORT_THEME=purple -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
@@ -722,8 +723,8 @@ test_time_in_ranges_by_hour_is_a_smooth_area() {
   chart=$(sed -n '/<h2>Time in ranges by hour of the day<\/h2>/,/<\/svg>/p' <<<"$html")
   assert_contains "$html" "very low (below 54 mg/dL) at the bottom, then low (below 70), in range (70-180), high and very high (above 250) at the top." "a note under the chart explains the stacked shares and the limits"
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "na dole bardzo niskie (poniżej 54 mg/dL)" "and it is translated"
-  assert_contains "$chart" '<filter id="hqsoft"' "a small blur softens the boundaries between the colours"
-  assert_contains "$chart" '<clipPath id="hqclip">' "and the picture is clipped to the plot"
+  assert_not_contains "$chart" '<filter' "the boundaries between the colours are sharp: there is no blur..."
+  assert_not_contains "$chart" 'clipPath' "...so nothing needs to be clipped to the plot"
   assert_eq "$(grep -c '<path d=' <<<"$chart")" "2" "one area per range that has readings (in range and low; 55 mg/dL is not very low) for the one run of hours"
   assert_contains "$chart" 'fill="#2e9b4a"/>' "the in-range area is green"
   assert_contains "$chart" 'fill="#e5322d"/>' "the low one red"
@@ -932,6 +933,92 @@ test_the_first_24_hours_of_sensors_side_by_side() {
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Pierwsze 24 godziny każdego sensora" "Polish"
   rm -f "$BASE/log/events.csv"; printf 'epoch,date,time,event\n%s,%s,00:00,sensor_start\n' "$(date -j -f '%Y-%m-%d %H:%M' "$(date -v-6d +%Y-%m-%d) 00:00" +%s)" "$(date -v-6d +%Y-%m-%d)" > "$BASE/log/events.csv"
   assert_not_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "The first 24 hours of each sensor" "one sensor is nothing to compare"
+}
+
+test_sensor_change_report() {
+  have_python || { skip "sensor change report (python3 not available)"; return; }
+  local now html f out rc; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_sensors.py" "$BASE/log" "$now"
+  f="$BASE/report/sensor-change-$(date -v-2d +%Y-%m-%d).html"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --sensor-report); rc=$?
+  assert_eq "$rc" "0" "the report is made"
+  assert_contains "$out" "$f" "and its path printed"
+  html=$(cat "$f")
+  assert_contains "$html" "<h1>Sensor change report</h1>" "the title"
+  assert_contains "$html" "The first 48 hours of the sensor started $(date -v-2d +%Y-%m-%d) 00:00, next to the same hours of the sensor before it (started $(date -v-4d +%Y-%m-%d) 00:00)." "the two sensors and the hours compared (the current one is 2 days old)"
+  assert_contains "$html" "The current sensor is not yet 3 days old, so only its first 48 hours are compared." "and that it is not the whole 3 days"
+  assert_contains "$html" "<tr><td>Mean glucose (mg/dL)</td><td>200</td><td>300</td><td>+100</td></tr>" "the means of the two (200 and 300 in this log)"
+  assert_contains "$html" "<tr><td>Readings</td><td>576</td><td>576</td><td>0</td></tr>" "576 readings each (every 5 minutes for 48 hours)"
+  assert_contains "$html" "<tr><td>Data coverage</td><td>100%</td><td>100%</td><td>0</td></tr>" "full coverage"
+  assert_contains "$html" "<tr><td>Time in range</td><td>0%</td><td>0%</td><td>0</td></tr>" "none in range"
+  assert_contains "$html" "<tr><td>Time above range</td><td>100%</td><td>100%</td><td>0</td></tr>" "all above"
+  assert_eq "$(grep -c 'stroke="#0b6fa4" stroke-width="2"' <<<"$html")" "2" "the previous sensor: a line and its legend"
+  assert_eq "$(grep -c 'stroke="#d35400" stroke-width="2"' <<<"$html")" "2" "the current one too"
+  assert_contains "$html" "$(date -v-2d +%Y-%m-%d) (now)" "the legend names the sensors by the day they were started"
+  assert_contains "$html" '>24 h</text>' "with an axis in hours"
+  assert_contains "$html" "Report made by Continuous Glucose Monitoring" "and the footer of the reports"
+  assert_not_contains "$html" "<script" "no script"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --sensor-report >/dev/null; cat "$f")" "<h1>Raport po zmianie sensora</h1>" "Polish"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now GLUCOSE_UNIT=mmol -- --sensor-report >/dev/null; cat "$f")" ">mmol/L</text>" "in mmol/L"
+  rm -f "$BASE/log/events.csv"; printf 'epoch,date,time,event\n%s,x,x,sensor_start\n' "$(date -v-2d +%s)" > "$BASE/log/events.csv"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --sensor-report 2>&1); rc=$?
+  assert_eq "$rc" "1" "with the start of one sensor only there is nothing to compare"
+  assert_contains "$out" "needs the starts of two sensors" "and it says so"
+  printf '%s,x,x,sensor_start\n' "$(date -v-4d +%s)" >> "$BASE/log/events.csv"
+  printf '%s,x,x,sensor_start\n' "$(( now - 3 * 3600 ))" >> "$BASE/log/events.csv"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --sensor-report 2>&1); rc=$?
+  assert_eq "$rc" "1" "a sensor that is three hours old is too young"
+  assert_contains "$out" "less than 6 hours old" "and it says so"
+}
+
+test_sensor_change_report_menu_and_automatic_report() {
+  have_python || { skip "sensor change report menu (python3 not available)"; return; }
+  local now out; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  python3 "$ROOT/tests/oracle/gen_sensors.py" "$BASE/log" "$now"
+  out=$(plug LOG_ENABLED=1 NOW_FIX=$now)
+  assert_contains "$out" "----Sensor change report | shell=" "Reports -> More… has the sensor change report once two sensors are known"
+  assert_contains "$out" "param1=--sensor-report terminal=false" "which runs --sensor-report"
+  assert_contains "$out" "----□ Report after a sensor change | shell=" "and Settings has its check box, empty while the automatic report is off (the default)"
+  assert_contains "$out" "param1=--toggle param2=SENSOR_REPORT_ON terminal=false refresh=true" "a click toggles it"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now SENSOR_REPORT_ON=1)" "----■ Report after a sensor change" "filled while it is on"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl)" "----Raport po zmianie sensora | shell=" "Polish"
+  rm -f "$BASE/log/events.csv"
+  assert_not_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now)" "----Sensor change report" "without two known sensors the entry is not offered"
+  python3 "$ROOT/tests/oracle/gen_sensors.py" "$BASE/log" "$now"
+  # the automatic report: 72 hours after the start of the newest sensor (here: 1 hour more than that)
+  local cs=$(( now - 73 * 3600 )); : > "$SB/x"
+  { echo "epoch,date,time,event"; echo "$(( cs - 5 * 86400 )),x,x,sensor_start"; echo "$cs,x,x,sensor_start"; } > "$BASE/log/events.csv"
+  plug LOG_ENABLED=1 NOW_FIX=$now >/dev/null; sleep 1
+  assert_no_file "$BASE/report/archive/sensor-$(date -r "$cs" +%Y-%m-%d).html" "off by default: nothing is made"
+  rm -f "$C/sensor.check"; plug LOG_ENABLED=1 NOW_FIX=$now SENSOR_REPORT_ON=1 >/dev/null
+  wait_for "$BASE/report/archive/sensor-$(date -r "$cs" +%Y-%m-%d).html" 20
+  assert_file "$BASE/report/archive/sensor-$(date -r "$cs" +%Y-%m-%d).html" "72 hours after the start the report is saved in the archive"
+  sleep 1; assert_contains "$(cat "$SB/alerts.log" 2>/dev/null)" "notification Glucose report | The report of the first days of the sensor started $(date -r "$cs" +%Y-%m-%d) is ready" "and a notification says so"
+  assert_eq "$(cat "$C/sensor.report")" "$cs" "the sensor it was made for is remembered"
+  : > "$SB/alerts.log"; rm -f "$C/sensor.check"; plug LOG_ENABLED=1 NOW_FIX=$((now + 3600)) SENSOR_REPORT_ON=1 >/dev/null; sleep 1
+  assert_not_contains "$(cat "$SB/alerts.log" 2>/dev/null)" "first days of the sensor" "once per sensor"
+  rm -rf "$BASE/report/archive" "$C/sensor.report" "$C/sensor.check"
+  { echo "epoch,date,time,event"; echo "$(( cs - 5 * 86400 )),x,x,sensor_start"; echo "$(( now - 50 * 3600 )),x,x,sensor_start"; } > "$BASE/log/events.csv"
+  plug LOG_ENABLED=1 NOW_FIX=$now SENSOR_REPORT_ON=1 >/dev/null; sleep 1
+  assert_no_file "$C/sensor.report" "a sensor that is only 50 hours old has no report yet"
+}
+
+test_the_report_is_brown() {
+  have_python || { skip "palette (python3 not available)"; return; }
+  python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)"
+  plug LOG_ENABLED=1 -- --report 7 >/dev/null
+  local css pal var hex r g b
+  css=$(cat "$BASE/report/report-7d.html")
+  for pal in ':root{' 'html\[data-theme=dark\]{color-scheme:dark;'; do
+    for var in bg fg fg2 muted border rowline th cardb plot grid axis zero nodata line line2; do
+      hex=$(grep -o "${pal}[^}]*" <<<"$css" | head -1 | grep -o -- "--$var:#[0-9a-f]\{6\}" | head -1 | sed 's/.*#//')
+      r=$((16#${hex:0:2})); g=$((16#${hex:2:2})); b=$((16#${hex:4:2}))
+      assert_eq "$(( r >= g && g >= b && r - b >= 10 ? 1 : 0 ))" "1" "--$var of the ${pal%%\{*} palette is brown (#$hex: red >= green >= blue, red clearly above blue)"
+    done
+  done
+  assert_contains "$css" "--in:#2e9b4a" "while the colours that mean something (in range, low, high) stay green, red and amber"
+  assert_contains "$css" "--low:#e5322d" "red for low"
+  assert_contains "$css" "--high:#f0a020" "amber for high"
 }
 
 run_tests

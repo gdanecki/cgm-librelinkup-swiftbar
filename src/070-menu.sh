@@ -148,6 +148,7 @@ print_footer() {
     echo "----$T_TOOL_REPORT_MONTH | shell=$SELF param1=--report param2=month terminal=false"
     echo "----$T_TOOL_REPORT_LAST | shell=$SELF param1=--report param2=last-month terminal=false"
     echo "----$T_TOOL_REPORT_RANGE | shell=$SELF param1=--report param2=ask terminal=false"
+    if sensor_starts_known; then echo "----$T_TOOL_SENSORREPORT | shell=$SELF param1=--sensor-report terminal=false"; fi
     if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then echo "----$T_TOOL_REPORT_ARCHIVE | shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
   fi
   echo "$T_TOOLS | $NOOP"
@@ -168,7 +169,13 @@ print_footer() {
       if [ "$MENUBAR_STYLE" = image ]; then
         echo "----$( ((MENUBAR_CHART)) && echo ■ || echo □ ) $T_TOOL_CHART | shell=$SELF param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true"
       fi
+      echo "----$( ((ALERT_PREDICT_ON)) && echo ■ || echo □ ) $T_TOOL_PREDICT | shell=$SELF param1=--toggle param2=ALERT_PREDICT_ON terminal=false refresh=true"
+      echo "----$( ((ALERT_NODATA_ON)) && echo ■ || echo □ ) $T_TOOL_NODATA | shell=$SELF param1=--toggle param2=ALERT_NODATA_ON terminal=false refresh=true"
       echo "----$( ((ALERT_STUCK_ON)) && echo ■ || echo □ ) $T_TOOL_STUCK | shell=$SELF param1=--toggle param2=ALERT_STUCK_ON terminal=false refresh=true"
+      echo "----$( ((ALERT_POSTMEAL_ON)) && echo ■ || echo □ ) $T_TOOL_POSTMEAL | shell=$SELF param1=--toggle param2=ALERT_POSTMEAL_ON terminal=false refresh=true"
+      echo "----$( ((REPORT_AUTO)) && echo ■ || echo □ ) $T_TOOL_REPORTAUTO | shell=$SELF param1=--toggle param2=REPORT_AUTO terminal=false refresh=true"
+      echo "----$( ((SHORTCUT_ON)) && echo ■ || echo □ ) $T_TOOL_SHORTCUT | shell=$SELF param1=--toggle param2=SHORTCUT_ON terminal=false refresh=true"
+      echo "----$( ((SENSOR_REPORT_ON)) && echo ■ || echo □ ) $T_TOOL_SENSORREPORT_AUTO | shell=$SELF param1=--toggle param2=SENSOR_REPORT_ON terminal=false refresh=true"
     fi
     if (( conf_ok )); then
       echo "----$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"

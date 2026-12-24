@@ -437,3 +437,41 @@ T_TRAINING_ACTIVE="Training mode until {t}: low alert below {x} {u}"
 T_DR_TRAINING="training mode until {t} (low alert below {x} mg/dL)"
 T_DR_TRAINING_NO="no training mode (low alert below {x} mg/dL while it lasts: TRAINING_LOW)"
 T_TOOL_TRAINING="Training"
+T_TRAINING_NOTE="Training {n} min"
+
+# fall after a meal
+T_ALERT_POSTMEAL_TITLE="Falling fast after a meal"
+T_ALERT_POSTMEAL_MSG="{v} {u} {a}: down {d} {u} in the last 30 minutes, after a meal at {t} ({n})."
+T_ALERT_POSTMEAL_USUAL="After your meals the biggest fall in 30 minutes is usually {x} {u}."
+T_TOOL_POSTMEAL="Alert: fall after a meal"
+
+# sensor change report
+T_SC_TITLE="Sensor change report"
+T_SC_INTRO="The first {h} hours of the sensor started {c}, next to the same hours of the sensor before it (started {p})."
+T_SC_PARTIAL="The current sensor is not yet 3 days old, so only its first {h} hours are compared."
+T_SC_COMPARE="The two sensors"
+T_SC_CHART="Glucose by hour since the start"
+T_SC_CHART_NOTE="Every line is the mean glucose of each hour since the sensor was started. A sensor that differs from the other in the first hours may have needed time to settle; a difference that lasts is worth a look, with your care team if it worries you. The green band is your target range."
+T_SC_PREVIOUS="(before)"
+T_SC_CURRENT="(now)"
+T_SC_NOSENSORS="A sensor change report needs the starts of two sensors in the log; the plugin notes a start when a new sensor is activated."
+T_SC_TOOEARLY="The current sensor is less than 6 hours old: too early to compare."
+T_SC_NODATA="There are no readings of the current sensor in the log."
+T_SC_AUTO="The report of the first days of the sensor started {d} is ready (Reports -> Open saved reports)."
+T_TOOL_SENSORREPORT="Sensor change report"
+T_TOOL_SENSORREPORT_AUTO="Report after a sensor change"
+
+# setup: the goal, the quiet hours and the limits
+T_SETUP_MORE="Set the goal for the time in range, the quiet hours and the limits (training, night) too?"
+T_SETUP_GOAL="Your goal for the time in range, in per cent (0 = no goal; empty keeps it):"
+T_SETUP_QUIET="Quiet hours for the alerts, as HH:MM-HH:MM, several separated by a semicolon, e.g. 23:00-06:30 (empty = none):"
+T_SETUP_TRAINING="Low alert limit during the training mode, in {u} (empty keeps it, 0 = the mode changes nothing):"
+T_SETUP_NIGHTLOW="Low alert limit at night, in {u} (empty = the same as by day):"
+T_SETUP_NIGHTHIGH="High alert limit at night, in {u} (empty = the same as by day):"
+T_SETUP_BADNUM="One of the answers is not valid: the goal is a number from 0 to 100, the limits are numbers (a dot for decimals), the quiet hours are HH:MM-HH:MM. Nothing was saved."
+
+# Tools -> Settings: more switches
+T_TOOL_PREDICT="Alert: predicted low or high"
+T_TOOL_NODATA="Alert: no data"
+T_TOOL_REPORTAUTO="Weekly and monthly report"
+T_TOOL_SHORTCUT="Send readings to Shortcuts"

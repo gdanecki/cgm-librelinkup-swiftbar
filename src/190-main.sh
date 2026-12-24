@@ -118,6 +118,8 @@ main() {
     backfill_log "$epoch"    # first fill the gap (entries older than the current one), then log the current reading
     log_reading "$epoch" "$val"
     auto_reports
+    auto_sensor_report
+    export_latest
   fi
 
   age_short=""
@@ -143,13 +145,14 @@ main() {
   # is silent) the no-data alert, computed from the age of the last known reading.
   if [ -n "$age" ]; then
     if [ -z "$offline" ] && (( age < STALE_MIN )); then
-      (( (ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON) )) && [ -n "${epoch:-}" ] && update_recent
+      (( ((ALERT_LOW_ON || ALERT_HIGH_ON) && (ALERT_PREDICT_MIN > 0 || ALERT_RATE_ON)) || ALERT_POSTMEAL_ON )) && [ -n "${epoch:-}" ] && update_recent
       check_alert "$val" "$arrow"
       check_predictive_alert
       check_predictive_high_alert
       check_rate_alert
       check_long_high_alert
       check_stuck_alert
+      check_postmeal_alert
     else check_nodata_alert "$age"; fi
   fi
   (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert

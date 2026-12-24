@@ -17,7 +17,7 @@ Needs macOS, [SwiftBar](https://github.com/swiftbar/SwiftBar), `jq`, and for the
 - One bash script, **bash 3.2**, built from pieces: the source lives in `src/NNN-name.sh` (joined in the order of the names, nothing added),
   and `tools/build.sh` writes the single `cgm-librelinkup-swiftbar.1m.sh` that SwiftBar loads. **Edit `src/`, never the built script**, run
   `tools/build.sh`, and commit both (CI runs `tools/build.sh --check`). Adding a piece is just a new `src/NNN-name.sh` with a number between its neighbours.
-  The pieces are layers, in this order: **core** (`000` header and the state helpers, `010` settings, `020`/`025` texts), **data** (`030` API, `040` log, `050` readings: the
+  The pieces are layers, in this order: **core** (`000` header and the state helpers, `010` settings, `020`/`025` texts), **data** (`030` API, `040` log, `050` readings, `055` shortcuts: the
   change, the last 24 hours, the A1C, the sensor), **alerts** (`060`), **menu** (`070` the dropdown, `075` the title and the chart in the menu bar), **commands** (`080`
   the modes started with an argument, `085` diagnostics), **report** (`090`-`130`: awk programs, charts, notes, analysis, support, the sections, the outputs) and `190`
   `main`. Nothing runs when the script is loaded except constants and the final `init` (settings, language, log folder, snooze), so a function can live in any piece;

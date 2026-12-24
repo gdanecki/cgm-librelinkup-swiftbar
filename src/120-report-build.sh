@@ -5,9 +5,9 @@
 report_prepare() {
   if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
     local first; first=$(date -r "$NOW" +%Y-%m-01)
-    set -- "$(note_dialog "$T_REP_ASK_PROMPT" "$T_REP_ASK_TITLE" "$first..$(date -r "$NOW" +%Y-%m-%d)" | tr -d '[:space:]')" || exit 0
-    [ -n "$1" ] || exit 0
-    report_period "$1" || { echo "$T_REP_ASK_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_REP_ASK_BAD" >/dev/null 2>&1; exit 1; }
+    set -- "$(note_dialog "$T_REP_ASK_PROMPT" "$T_REP_ASK_TITLE" "$first..$(date -r "$NOW" +%Y-%m-%d)" | tr -d '[:space:]')" || return 2
+    [ -n "$1" ] || return 2
+    report_period "$1" || { echo "$T_REP_ASK_BAD" >&2; osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_REP_ASK_BAD" >/dev/null 2>&1; return 1; }
   fi
   meal_rise_mg=0 meal_n="" custom=0
   files=()
@@ -16,9 +16,9 @@ report_prepare() {
     report_period 14
   fi
   days=$P_DAYS; [ -n "$P_A" ] && custom=1
-  if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; exit 1; fi
-  t0=$(date -r "$P_S" '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1
-  t1=$(date -r "$P_PS" '+%Y-%m-%d %H:%M' 2>/dev/null) || exit 1     # start of the previous period
+  if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; return 1; fi
+  t0=$(date -r "$P_S" '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1
+  t1=$(date -r "$P_PS" '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1     # start of the previous period
   tend=""; (( P_E > 0 )) && tend=$(date -r "$P_E" '+%Y-%m-%d %H:%M' 2>/dev/null)
   if (( custom )); then
     # the log files are named dd-mm-yyyy.log: take those of the two periods (and a day on each side for the time zone)
@@ -57,11 +57,11 @@ report_prepare() {
   IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov _ nar gri <<<"$sline"
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
-  ensure_dir "$BASE/report" || exit 1
+  ensure_dir "$BASE/report" || return 1
   clean_report_tmp
   dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" u=$UNIT_TXT
   [ -n "${CGM_REPORT_BRIEF:-}" ] && [ -z "${CGM_REPORT_OUT:-}" ] && dest="$BASE/report/visit-${P_TAG}.html"
-  ensure_dir "${dest%/*}" || exit 1
+  ensure_dir "${dest%/*}" || return 1
   fmt_into lo "$GLUCOSE_LOW"; fmt_into hi "$GLUCOSE_HIGH"; fmt_into vlo 54; fmt_into vhi 250
   today_s=$(date '+%d-%m-%Y %H:%M' 2>/dev/null)
 }
@@ -403,11 +403,8 @@ report_summary_file() {
 
 # report_html: the whole page, section after section.
 report_html() {
-  local cs="light dark"; [ "$REPORT_THEME" = light ] && cs=light; [ "$REPORT_THEME" = dark ] && cs=dark
-  echo "<!DOCTYPE html><html data-theme=\"$REPORT_THEME\"><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"$cs\">"
-  echo "<title>$(html_esc "$T_REP_TITLE")</title>"
-  echo "<style>"; report_css; echo "</style></head><body>"
-  echo "<h1>$(html_esc "$T_REP_TITLE")</h1>"
+  NOTE_HL_DONE=
+  report_head "$T_REP_TITLE"
   if (( ! have )); then
     if (( custom )); then echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA_R" "a=$P_A" "b=$P_B")")</p></body></html>"
     else echo "<p>$(html_esc "$(tr_ "$T_REP_NODATA" "n=$days")")</p></body></html>"; fi
@@ -447,12 +444,13 @@ generate_report() {
   local yn ytot
   local -a files
   report_prepare "$@"
+  case $? in 0) ;; 2) return 0 ;; *) return 1 ;; esac            # 2: the dialog was cancelled, nothing to do
   report_html > "$dest.tmp.$$" 2>/dev/null
   [ -n "${CGM_REPORT_BRIEF:-}" ] && brief_page "$dest.tmp.$$" "$(html_esc "$T_REP_SUMMARY")"$'\n'"$(html_esc "$T_REP_TIR")"$'\n'"$(html_esc "$T_REP_TG")"$'\n'"$(html_esc "$T_REP_PROFILE")"$'\n'"$(html_esc "$(tr_ "$T_REP_LOWS" "lo=$lo" "u=$u")")"
-  if ! mv "$dest.tmp.$$" "$dest" 2>/dev/null; then rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; exit 1; fi
+  if ! mv "$dest.tmp.$$" "$dest" 2>/dev/null; then rm -f "$dest.tmp.$$"; echo "cannot write $dest" >&2; return 1; fi
   echo "$dest"
   [ -n "${CGM_REPORT_NO_OPEN:-}" ] || open "$dest" 2>/dev/null
-  exit 0
+  return 0
 }
 
 # brief_page FILE HEADINGS: cuts a finished report down to a one-page summary for a visit: the part before the first section, the sections whose

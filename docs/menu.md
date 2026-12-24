@@ -47,14 +47,20 @@ Tools
       Below 70: 3x, 95 min, lowest 58 mg/dL
   Settings                                      <- everything about the settings
     ■ Chart in the main menu                    <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART); only with MENUBAR_STYLE=image
+    ■ Alert: predicted low or high              <- the warning that the glucose is on course for a threshold within 20 minutes: ■ on, □ off (ALERT_PREDICT_ON)
+    ■ Alert: no data                            <- the alert when no reading came for 20 minutes: ■ on, □ off (ALERT_NODATA_ON)
     ■ Alert: value not changing                 <- the alert about a sensor that keeps showing the same value: ■ on, □ off (ALERT_STUCK_ON)
+    □ Alert: fall after a meal                  <- the alert about a fast fall after a meal note: ■ on, □ off (ALERT_POSTMEAL_ON, off by default)
+    □ Weekly and monthly report                 <- the reports of the week and of the month, saved by themselves to report/archive: ■ on, □ off (REPORT_AUTO)
+    □ Send readings to Shortcuts                <- every new reading to latest.json and to a macOS Shortcut (SHORTCUT_ON, off by default; Apple Health)
+    □ Report after a sensor change              <- the report of the first 3 days of a new sensor, made by itself: ■ on, □ off (SENSOR_REPORT_ON, off by default)
     Open configuration                          <- opens the config file in a text editor (creates it if missing)
-    Setup…                                      <- dialogs for the e-mail, region, unit, language and the high alert; the first run starts here
+    Setup…                                      <- dialogs for the e-mail, region, unit, language and the high alert (and, if you say so, the goal, the quiet hours and the limits); the first run starts here
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.32.0)
+  About / documentation (v1.33.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

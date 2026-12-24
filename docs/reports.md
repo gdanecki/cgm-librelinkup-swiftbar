@@ -29,7 +29,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
   (06:00-24:00), because the two usually differ a lot and a single average hides it.
 - **Heat map**: every hour of every day as a coloured cell (average glucose of that hour, sharp cells; hover for the value and the number of readings), so a
   steady hour shows as a column of one colour and an unsteady day as a row that changes colour; for periods over 31 days it is weekday × hour instead.
-  Below it, the **time in ranges by hour of the day** as a smooth stacked area (the colours melt into each other along the day; hover over an hour for its shares); a note under the chart explains how to read it.
+  Below it, the **time in ranges by hour of the day** as a smooth stacked area (the boundaries between the colours are smooth curves along the day, with sharp edges; hover over an hour for its shares); a note under the chart explains how to read it.
 - **Weekdays and weekends**: the same table (readings, mean, CV, in range, below, above, narrow) for Monday-Friday and Saturday-Sunday,
   by local date.
 - **Daily profile**: all readings of the period grouped by hour of the day, drawn as the median line over a shading that
@@ -44,7 +44,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **Day by day** table: readings, mean, min-max, time in range and time below range.
 - **Best and hardest day**: a 24-hour chart of the day with the most and the day with the least time in range (days with readings in at least 12
   hours): a smooth curve whose colour follows the glucose (green in range, amber above, red below, melting into each other around the limits; hovering over a note number lights up its text under the chart and vice versa) over a
-  softly tinted area and a soft halo around the line that fades out from it, with your notes (numbered under the chart) and new sensors marked.
+  softly tinted area under it (the line itself is sharp), with your notes (numbered under the chart) and new sensors marked.
 - **Low episodes** (the last 25): start, minutes, lowest value, the change in the 30 minutes before (a fall is a minus) and your notes from the three hours
   before, with how many started at night (`NIGHT_START` to `NIGHT_END`) and how many by day.
 - **The first 24 hours of the sensors side by side** (in the *Sensor by sensor* part, when two or more sensors started in the period): the mean glucose in half-hour
@@ -72,6 +72,15 @@ Besides the last 7 or 14 days, a report can cover **this month** (so far), **las
 both included (`--report 2026-12-01..2026-12-15`, at most a year; *Reports → More… → Custom range…* asks for it in a dialog). The comparison is then with the
 period before it: the month before a month, or as many days as the range had. The file is named after the period, e.g. `report-2026-11.html`.
 
+### Sensor change report
+
+*Reports → More… → Sensor change report* (or `--sensor-report`) puts the first 72 hours of the current sensor next to the same hours of the sensor before it: readings,
+data coverage, mean, CV, time in range, below and above, low episodes (with the change), and a chart of the mean glucose of every hour since each sensor was started. It needs the
+starts of two sensors in the log (the plugin notes one when it sees a new sensor, see *Sensor changes* in [the menu](menu.md#sensor-changes)), and the current sensor must be at
+least 6 hours old; when it is younger than 3 days only the hours it has are compared. The file is `report/sensor-change-<date of the start>.html`.
+With `SENSOR_REPORT_ON` (*Tools → Settings → Report after a sensor change*) the report is saved to `report/archive/sensor-<date>.html` by itself, once the 72 hours of a new sensor
+are over, and a notification says so. It is an overview of CGM numbers, not medical advice; a sensor that differs in the first hours may just have needed time to settle.
+
 ### One page for your visit
 
 *Reports → More… → One page for your visit (PDF)* (or `--visit [DAYS]`, 14 days by default) makes a short version of the report and turns it into a PDF like
@@ -85,6 +94,9 @@ of the month that has just ended, into `report/archive/` (`report-2026-W51.html`
 hour, builds the report in the background and never makes the same one twice; *Reports → More… → Open saved reports* opens the folder. It is off by default.
 
 ### Light and dark
+
+The reports are **brown**: the light theme is a cream page with dark brown text and tan borders, the dark theme a deep brown one with warm light text; the lines of the
+daily profile are brown too. The colours that mean something stay as they are (green in range, amber above, red below, and the heat map and the bars of the rates of change).
 
 With `REPORT_THEME=auto` (the default) the page follows the system's appearance: the browser asks for a dark page when macOS is in
 Dark Mode, and the report switches with it; `light` or `dark` forces one of them. All the colours (the charts too) come from one palette per theme, the dark

@@ -1,0 +1,3 @@
+#!/bin/sh
+# the macOS Shortcuts command: records its arguments and the input file it was given
+echo "shortcuts $*" >> "$SB/shortcuts.log"

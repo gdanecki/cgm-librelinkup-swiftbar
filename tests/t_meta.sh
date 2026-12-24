@@ -192,8 +192,25 @@ test_the_sample_report_is_self_contained_and_synthetic() {
   assert_eq "$(head -c 5 "$p")" "%PDF-" "the PDF is a PDF"
   assert_eq "$(( $(wc -c < "$h") < 400000 && $(wc -c < "$p") < 900000 ))" "1" "neither is huge"
   assert_contains "$(cat "$h")" "<h2>Heat map" "the page has the new sections"
-  assert_not_contains "$(sed 's#http://www.w3.org/2000/svg##g' "$h")" "http" "it loads nothing from the internet"
-  assert_not_contains "$(cat "$h")" "<script" "and runs no script"
+  assert_not_contains "$(sed -e 's#http://www.w3.org/2000/svg##g' -e 's#<a href="https://github.com/gdanecki/cgm-librelinkup-swiftbar">https://github.com/gdanecki/cgm-librelinkup-swiftbar</a>##' "$h")" "http" "it loads nothing from the internet (the only address is the link to the project in the footer)"
+  assert_not_contains "$(cat "$h")" "<script src" "and loads no script"
+  assert_not_contains "$(cat "$h")" "<link" "nor a style sheet or anything else"
+  assert_eq "$(grep -c '<script>' "$h")" "1" "its one script is the few inline lines that light up a note and its text"
+}
+
+test_the_modes_return_a_status_instead_of_ending_the_script() {
+  local d="$SB/modes"; mkdir -p "$d"
+  assert_eq "$(src_run 'training_cmd abc 2>/dev/null; echo "back rc=$?"')" "back rc=1" "a mode that fails hands its status to its caller (the caller decides to exit)"
+  assert_eq "$(src_run 'snooze_cmd 5 2>/dev/null; echo "back rc=$?"')" "back rc=0" "and one that works too"
+  assert_eq "$(src_run 'snooze_cmd off; echo "back rc=$?"')" "back rc=0" "(off)"
+  assert_eq "$(src_run 'toggle_cmd NOPE 2>/dev/null; echo "back rc=$?"')" "back rc=1" "toggle_cmd"
+  assert_eq "$(src_run 'note_cmd --undo 2>/dev/null; echo "back rc=$?"')" "back rc=1" "note_cmd (logging is off in this sandbox)"
+  assert_eq "$(src_run 'generate_export abc 2>/dev/null; echo "back rc=$?"')" "back rc=1" "generate_export"
+  assert_eq "$(src_run 'generate_report 7 2>/dev/null; echo "back rc=$?"')" "back rc=1" "generate_report (no log)"
+  assert_eq "$(src_run 'pdf_cmd 7 2>/dev/null; echo "back rc=$?"')" "back rc=1" "pdf_cmd (no log)"
+  assert_eq "$(src_run 'printf "%s" "$(note_clean " a, b ")"; note_add 1 "" || echo " no"')" "a; b no" "note_clean and note_add"
+  assert_eq "$(src_run 'dispatch_mode --nothing; echo "went on rc=$?"')" "went on rc=0" "dispatch_mode goes on when there is no mode (the normal refresh)"
+  assert_eq "$(src_run 'dispatch_mode --snooze off; echo "NOT REACHED"')" "" "and ends the script when a mode has run"
 }
 
 run_tests

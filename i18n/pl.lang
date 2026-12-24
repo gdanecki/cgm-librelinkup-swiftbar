@@ -437,3 +437,41 @@ T_TRAINING_ACTIVE="Tryb treningu do {t}: alarm niskiej glikemii poniżej {x} {u}
 T_DR_TRAINING="tryb treningu do {t} (alarm niskiej glikemii poniżej {x} mg/dL)"
 T_DR_TRAINING_NO="brak trybu treningu (alarm niskiej glikemii poniżej {x} mg/dL, gdy trwa: TRAINING_LOW)"
 T_TOOL_TRAINING="Trening"
+T_TRAINING_NOTE="Trening {n} min"
+
+# spadek po posiłku
+T_ALERT_POSTMEAL_TITLE="Szybki spadek po posiłku"
+T_ALERT_POSTMEAL_MSG="{v} {u} {a}: spadek o {d} {u} w ostatnich 30 minutach, po posiłku o {t} ({n})."
+T_ALERT_POSTMEAL_USUAL="Po Twoich posiłkach największy spadek w 30 minut to zwykle {x} {u}."
+T_TOOL_POSTMEAL="Alarm: spadek po posiłku"
+
+# raport po zmianie sensora
+T_SC_TITLE="Raport po zmianie sensora"
+T_SC_INTRO="Pierwsze {h} godzin sensora uruchomionego {c}, obok tych samych godzin poprzedniego sensora (uruchomionego {p})."
+T_SC_PARTIAL="Obecny sensor nie ma jeszcze 3 dni, więc porównuję tylko jego pierwsze {h} godz."
+T_SC_COMPARE="Dwa sensory"
+T_SC_CHART="Glikemia według godziny od startu"
+T_SC_CHART_NOTE="Każda linia to średnia glikemia z każdej godziny od uruchomienia sensora. Sensor, który w pierwszych godzinach różni się od drugiego, mógł potrzebować czasu na ustabilizowanie; różnica, która się utrzymuje, jest warta uwagi, a jeśli niepokoi, omów ją z zespołem diabetologicznym. Zielony pas to Twój zakres docelowy."
+T_SC_PREVIOUS="(poprzedni)"
+T_SC_CURRENT="(obecny)"
+T_SC_NOSENSORS="Raport po zmianie sensora potrzebuje startów dwóch sensorów w logu; wtyczka zapisuje start, gdy aktywowany jest nowy sensor."
+T_SC_TOOEARLY="Obecny sensor ma mniej niż 6 godzin: za wcześnie na porównanie."
+T_SC_NODATA="W logu nie ma odczytów obecnego sensora."
+T_SC_AUTO="Raport z pierwszych dni sensora uruchomionego {d} jest gotowy (Raporty -> Otwórz zapisane raporty)."
+T_TOOL_SENSORREPORT="Raport po zmianie sensora"
+T_TOOL_SENSORREPORT_AUTO="Raport po zmianie sensora (automatyczny)"
+
+# setup: the goal, the quiet hours and the limits
+T_SETUP_MORE="Ustawić też cel czasu w zakresie, godziny ciszy i limity (trening, noc)?"
+T_SETUP_GOAL="Twój cel czasu w zakresie, w procentach (0 = brak celu; puste zostawia obecny):"
+T_SETUP_QUIET="Godziny ciszy dla alarmów, jako GG:MM-GG:MM, kilka oddzielonych średnikiem, np. 23:00-06:30 (puste = brak):"
+T_SETUP_TRAINING="Limit alarmu niskiej glikemii w trybie treningu, w {u} (puste zostawia obecny, 0 = tryb niczego nie zmienia):"
+T_SETUP_NIGHTLOW="Limit alarmu niskiej glikemii w nocy, w {u} (puste = jak w dzień):"
+T_SETUP_NIGHTHIGH="Limit alarmu wysokiej glikemii w nocy, w {u} (puste = jak w dzień):"
+T_SETUP_BADNUM="Jedna z odpowiedzi jest niepoprawna: cel to liczba od 0 do 100, limity to liczby (kropka dla ułamków), godziny ciszy to GG:MM-GG:MM. Nic nie zapisano."
+
+# Tools -> Settings: more switches
+T_TOOL_PREDICT="Alarm: przewidywany spadek lub wzrost"
+T_TOOL_NODATA="Alarm: brak danych"
+T_TOOL_REPORTAUTO="Raport tygodniowy i miesięczny"
+T_TOOL_SHORTCUT="Wysyłaj odczyty do Skrótów"

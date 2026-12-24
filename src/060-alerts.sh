@@ -220,6 +220,62 @@ check_stuck_alert() {
   show_alert stuck "$T_ALERT_STUCK_TITLE" "$(tr_ "$T_ALERT_STUCK_MSG" "v=$vtxt" "u=$UNIT_TXT" "t=$(fmt_span $(( epoch - since )))")"
 }
 
+# --- Fall after a meal ----------------------------------------------------------------------------------------
+# "Falling fast after a meal": a note with a MEAL_WORDS word from the last 3 hours, and the glucose is ALERT_POSTMEAL_FALL or more below its highest reading of the
+# last 30 minutes (cache/recent), while it is not low yet. When there are earlier meals with readings, the fall must also be at least 1.5 times the usual biggest
+# 30 minute fall between 30 and 180 minutes after them (the median of up to 30 days of meals, 3 meals at least); with none it is the limit alone. It follows the
+# snooze and the quiet hours and repeats at most once an hour.
+
+# postmeal_usual_fall MEAL_EPOCH: prints the median, in mg/dL, of the biggest fall within 30 minutes that the glucose made between 30 and 180 minutes after each
+# earlier meal note of the last 30 days (not this one); nothing when fewer than 3 of the meals have readings.
+postmeal_usual_fall() {
+  local meals="" ep txt
+  while IFS=, read -r ep _ _ txt; do
+    [[ $ep =~ ^[0-9]{9,11}$ ]] && (( ep < $1 - 3600 && ep > NOW - 30 * 86400 )) && is_meal_note "$txt" && meals="$meals$ep "
+  done < <(tail -n 300 "$LOG_DIR/notes.csv" 2>/dev/null)
+  [ -n "$meals" ] || return 0
+  find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -32 -print0 2>/dev/null | xargs -0 cat 2>/dev/null | sort -t, -k5,5n |
+    LC_ALL=C awk -F, -v meals="$meals" '
+      $5 ~ /^[0-9]+$/ && length($5) >= 9 && $3 + 0 > 0 { n++; e[n] = $5 + 0; v[n] = $3 + 0 }
+      END {
+        nm = split(meals, M, " ")
+        for (k = 1; k <= nm; k++) {
+          lo = M[k] + 1800; hi = M[k] + 10800; best = -1; cnt = 0
+          for (i = 1; i <= n; i++) if (e[i] >= lo && e[i] <= hi) {
+            cnt++
+            for (j = i + 1; j <= n && e[j] <= e[i] + 1800 && e[j] <= hi; j++) if (v[i] - v[j] > best) best = v[i] - v[j]
+          }
+          if (cnt >= 20 && best >= 0) { c++; B[c] = best }
+        }
+        if (c < 3) exit
+        for (i = 2; i <= c; i++) { x = B[i]; for (j = i - 1; j >= 1 && B[j] > x; j--) B[j + 1] = B[j]; B[j + 1] = x }
+        printf "%d\n", B[int((c + 1) / 2)]
+      }'
+}
+check_postmeal_alert() {
+  (( ALERT_POSTMEAL_ON )) && [ -n "$LOG_DIR" ] && [ -r "$LOG_DIR/notes.csv" ] && [ -r "$RECENT_FILE" ] && [ -n "${epoch:-}" ] || return 0
+  (( val >= A_LOW )) || return 0                                     # already low: that is the business of the low alert
+  alert_quiet && return 0
+  local ep txt meal_ep=0 meal_txt hi fall usual lim msg
+  while IFS=, read -r ep _ _ txt; do                               # the latest meal note of the last 3 hours
+    [[ $ep =~ ^[0-9]{9,11}$ ]] && (( ep <= NOW && ep >= NOW - 10800 )) && is_meal_note "$txt" && { meal_ep=$ep; meal_txt=$txt; }
+  done < <(tail -n 40 "$LOG_DIR/notes.csv" 2>/dev/null)
+  (( meal_ep > 0 )) || return 0
+  hi=$(LC_ALL=C awk -v now="$epoch" '$1 + 0 >= now - 1800 && $2 + 0 > m { m = $2 + 0 } END { print m + 0 }' "$RECENT_FILE" 2>/dev/null)
+  fall=$(( ${hi:-0} - val ))
+  (( fall >= ALERT_POSTMEAL_FALL )) || return 0
+  alert_last "$ALERT_STATE.postmeal"; (( NOW - ALERT_LAST >= 3600 )) || return 0       # looked at, not claimed yet: the history below takes a moment
+  usual=$(postmeal_usual_fall "$meal_ep"); lim=0
+  [[ $usual =~ ^[0-9]+$ ]] && lim=$(( usual * 3 / 2 ))
+  (( fall >= lim )) || return 0
+  alert_due postmeal 60 || return 0
+  local fd ud meal_t
+  fmt_into fd "$fall"; meal_t=$(date -r "$meal_ep" +%H:%M 2>/dev/null)
+  msg=$(tr_ "$T_ALERT_POSTMEAL_MSG" "v=$vtxt" "u=$UNIT_TXT" "a=$arrow" "d=$fd" "t=$meal_t" "n=${meal_txt:0:25}")
+  [[ $usual =~ ^[0-9]+$ ]] && { fmt_into ud "$usual"; msg="$msg $(tr_ "$T_ALERT_POSTMEAL_USUAL" "x=$ud" "u=$UNIT_TXT")"; }
+  show_alert postmeal "$T_ALERT_POSTMEAL_TITLE" "$msg"
+}
+
 # in_night_hours: succeeds while the local hour is in the night (NIGHT_START to NIGHT_END, which may span midnight).
 in_night_hours() {
   local h; h=$(date -r "$NOW" +%H 2>/dev/null) || return 1

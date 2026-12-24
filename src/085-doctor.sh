@@ -161,5 +161,5 @@ doctor_cmd() {
     ensure_dir "$BASE/report" && printf '%s' "$out" > "$BASE/report/doctor.txt" 2>/dev/null && open -t "$BASE/report/doctor.txt" 2>/dev/null
     echo "$BASE/report/doctor.txt"
   else printf '%s' "$out"; fi
-  (( nfail == 0 )); exit
+  (( nfail == 0 ))                      # the status: 0 when nothing FAILs
 }

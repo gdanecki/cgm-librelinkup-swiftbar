@@ -55,6 +55,10 @@ test_no_data_alert() {
   assert_eq "$(total)" "0" "15 minutes is stale but below ALERT_NODATA_MIN (20)"
   plug FK_AGE_MIN=25 ALERT_NODATA_MIN=0 >/dev/null
   assert_eq "$(total)" "0" "ALERT_NODATA_MIN=0 switches it off"
+  plug FK_AGE_MIN=25 ALERT_NODATA_ON=0 >/dev/null
+  assert_eq "$(total)" "0" "so does ALERT_NODATA_ON=0 (the switch in Tools -> Settings)"
+  plug FK_AGE_MIN=25 ALERT_NODATA_ON=1 ALERT_NODATA_MIN=0 >/dev/null
+  assert_eq "$(count 'No glucose data')" "1" "the switch turned on while the minutes are 0 brings back the default of 20"
 }
 
 test_notification_when_the_window_cannot_be_shown() {
@@ -423,6 +427,104 @@ test_training_mode_command_and_menu() {
   assert_contains "$(plug NOW_FIX=$T0 -- --training abc 2>&1)" "usage: --training MINUTES|off" "so is a word"
   assert_contains "$(plug NOW_FIX=$T0 -- --training 0 2>&1)" "usage: --training MINUTES|off" "and 0"
   assert_no_file "$C/training" "nothing is written then"
+}
+
+test_training_mode_saves_a_note() {
+  plug LOG_ENABLED=1 NOW_FIX=$T0 -- --training 60; assert_eq "$?" "0" "--training 60 with logging"
+  assert_eq "$(sed -n 2p "$BASE/log/notes.csv" | cut -d, -f1,4)" "$T0,Training 60 min" "saves a note at that time, with the duration"
+  assert_eq "$(wc -l < "$BASE/log/notes.csv" | tr -d ' ')" "2" "one note (the header and the note)"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$T0 FK_VAL=120)" "----💪 Training 60 min | shell=" "it is an activity note: the flexed arm, and it is offered again in Recent"
+  plug LOG_ENABLED=1 NOW_FIX=$T0 -- --training off
+  assert_eq "$(wc -l < "$BASE/log/notes.csv" | tr -d ' ')" "2" "ending the mode saves nothing"
+  plug LOG_ENABLED=1 NOW_FIX=$T0 LANG_CODE=pl -- --training 120
+  assert_eq "$(sed -n 3p "$BASE/log/notes.csv" | cut -d, -f4)" "Trening 120 min" "in Polish"
+  rm -rf "$BASE/log"
+  plug LOG_ENABLED=0 NOW_FIX=$T0 -- --training 30; assert_eq "$?" "0" "without logging the mode still starts..."
+  assert_eq "$(cat "$C/training")" "$(( T0 + 1800 ))" "...and is written"
+  assert_no_file "$BASE/log/notes.csv" "but no note is made"
+  plug LOG_ENABLED=1 NOW_FIX=$T0 -- --training 1000 2>/dev/null; assert_no_file "$BASE/log/notes.csv" "an invalid duration makes no note either"
+}
+
+# the "fall after a meal" tests: a note at a given time, and a log row of the given value at a given time
+pm_note() { mkdir -p "$BASE/log"; [ -s "$BASE/log/notes.csv" ] || echo "epoch,date,time,note" > "$BASE/log/notes.csv"; echo "$1,$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2" >> "$BASE/log/notes.csv"; }
+pm_row() { local f; f="$BASE/log/$(date -r "$1" +%d-%m-%Y).log"; mkdir -p "$BASE/log"; [ -s "$f" ] || echo "date,time,value_mg_dl,trend,epoch" > "$f"; echo "$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2,3,$1" >> "$f"; }
+# pm_history DAYS_BACK... : an earlier meal on each of those days, followed (30 to 180 minutes after it) by a saw: STEP mg/dL less every 5 minutes for 7 readings, then up again
+pm_history() {
+  local step=$1 d i; shift
+  for d in "$@"; do
+    pm_note $(( T0 - d * 86400 - 4 * 3600 )) "lunch"
+    for (( i = 0; i < 30; i++ )); do pm_row $(( T0 - d * 86400 - 4 * 3600 + 1800 + i * 300 )) $(( 250 - (i % 7) * step )); done
+  done
+}
+pm_run() {   # a fall of 2 mg/dL per minute from 200, minutes 0 to $1
+  local m; for m in $(seq 0 "$1"); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1 ALERT_POSTMEAL_ON=1 "${@:2}"; done
+}
+
+test_a_fall_after_a_meal_alerts() {
+  pm_note $(( T0 - 600 )) "lunch"
+  pm_run 19
+  assert_eq "$(count 'Falling fast after a meal')" "0" "a fall of 38 mg/dL in 19 minutes after a meal is below the limit of 40"
+  at 20 160 LOG_ENABLED=1 ALERT_POSTMEAL_ON=1
+  assert_eq "$(count 'Falling fast after a meal')" "1" "40 mg/dL below the highest reading of the last 30 minutes: the alert"
+  assert_contains "$(log)" "down 40 mg/dL in the last 30 minutes, after a meal at $(date -r $(( T0 - 600 )) +%H:%M) (lunch)." "with the fall and the meal"
+  assert_not_contains "$(log)" "usually" "and no history to compare with: nothing about what is usual"
+  at 21 158 LOG_ENABLED=1 ALERT_POSTMEAL_ON=1; at 40 120 LOG_ENABLED=1 ALERT_POSTMEAL_ON=1
+  assert_eq "$(count 'Falling fast after a meal')" "1" "it repeats at most once an hour"
+}
+
+test_a_fall_after_a_meal_is_opt_in_and_needs_a_meal() {
+  pm_note $(( T0 - 600 )) "lunch"
+  local m; for m in $(seq 0 22); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1; done
+  assert_eq "$(count 'Falling fast after a meal')" "0" "off by default"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*; rm -f "$BASE/log/notes.csv"
+  pm_note $(( T0 - 600 )) "walk"
+  pm_run 22
+  assert_eq "$(count 'Falling fast after a meal')" "0" "a note that is not about a meal does not count"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*; rm -f "$BASE/log/notes.csv"
+  pm_note $(( T0 - 4 * 3600 )) "lunch"
+  pm_run 22
+  assert_eq "$(count 'Falling fast after a meal')" "0" "a meal of four hours ago is too long ago"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*; rm -f "$BASE/log/notes.csv"
+  pm_note $(( T0 - 600 )) "lunch"
+  for m in $(seq 0 22); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1 ALERT_POSTMEAL_ON=1 ALERT_LOW_ON=0; done
+  assert_eq "$(count 'Falling fast after a meal')" "1" "it does not need the low alert to be on"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*
+  echo $(( T0 + 86400 )) > "$C/snooze"
+  for m in $(seq 0 22); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1 ALERT_POSTMEAL_ON=1; done
+  assert_eq "$(count 'Falling fast after a meal')" "0" "snoozed: nothing"
+}
+
+test_a_fall_after_a_meal_is_compared_with_the_usual_one() {
+  pm_history 10 1 2 3 4                    # earlier meals: a fall of 60 mg/dL in 30 minutes is what happens after them
+  pm_note $(( T0 - 600 )) "lunch"
+  pm_run 24
+  assert_eq "$(count 'Falling fast after a meal')" "0" "a fall of 40 is not faster than the usual 60: no alert"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*; rm -rf "$BASE/log"
+  pm_history 1 1 2 3 4                     # earlier meals: only a fall of 6 mg/dL
+  pm_note $(( T0 - 600 )) "lunch"
+  pm_run 24
+  assert_eq "$(count 'Falling fast after a meal')" "1" "much faster than the usual 6: the alert"
+  assert_contains "$(log)" "After your meals the biggest fall in 30 minutes is usually 6 mg/dL." "which says what is usual"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*; rm -rf "$BASE/log"
+  pm_history 1 1 2
+  pm_note $(( T0 - 600 )) "lunch"
+  pm_run 24
+  assert_eq "$(count 'Falling fast after a meal')" "1" "with only two earlier meals there is no usual: the limit alone decides"
+  assert_not_contains "$(log)" "usually" "and nothing is said about it"
+}
+
+test_a_fall_after_a_meal_settings_units_and_polish() {
+  pm_note $(( T0 - 600 )) "lunch"
+  local m; for m in $(seq 0 12); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1 ALERT_POSTMEAL_ON=1 ALERT_POSTMEAL_FALL=20; done
+  assert_eq "$(count 'Falling fast after a meal')" "1" "ALERT_POSTMEAL_FALL=20: after a fall of 20"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*
+  for m in $(seq 0 12); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1 ALERT_POSTMEAL_ON=1 ALERT_POSTMEAL_FALL=1.1 GLUCOSE_UNIT=mmol; done
+  assert_eq "$(count 'Falling fast after a meal')" "1" "in mmol/L: 1.1 mmol/L is about 20 mg/dL"
+  assert_contains "$(log)" "down 1.1 mmol/L" "and the fall is told in mmol/L"
+  rm -f "$C/recent" "$SB/alerts.log" "$C"/alert.*
+  for m in $(seq 0 22); do at $m $(( 200 - 2 * m )) LOG_ENABLED=1 ALERT_POSTMEAL_ON=1 LANG_CODE=pl; done
+  assert_contains "$(log)" "Szybki spadek po posiłku" "Polish"
+  assert_contains "$(log)" "spadek o 40 mg/dL w ostatnich 30 minutach, po posiłku o " "Polish text"
 }
 
 run_tests

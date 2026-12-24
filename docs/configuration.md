@@ -20,7 +20,7 @@ Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinku
 The folder and everything the plugin writes into it is private (mode `700` / `600`).
 
 **The quickest way:** *Tools → Settings → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
-unit, the language and whether to alert about high glucose, writes them to the config file (the other lines and comments of the file stay as they are) and, when the
+unit, the language and whether to alert about high glucose (and, if you say so, for the goal for the time in range, the quiet hours and the limits of the training mode and of the night), writes them to the config file (the other lines and comments of the file stay as they are) and, when the
 Keychain has no password yet, opens Terminal at the secure prompt of `security`: the password is never typed into a dialog. `--setup` does the same from a terminal.
 
 Settings live in **`~/.cgm-librelinkup-swiftbar/config`**, outside the script and the repository, so nothing personal is
@@ -45,9 +45,14 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
 | `GMI_ENABLED` | `1` | the *A1C* (GMI) submenu |
 | `ALERT_LOW_ON` / `ALERT_HIGH_ON` | `1` / `0` | threshold alerts |
-| `ALERT_NODATA_MIN` | `20` | no-data alert after N minutes (0 = off); never lower than `STALE_MIN` (raised automatically) |
-| `ALERT_PREDICT_MIN` | `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (0 = off) |
+| `ALERT_NODATA_ON` / `ALERT_NODATA_MIN` | `1` / `20` | no-data alert after N minutes (`ALERT_NODATA_MIN=0` or `ALERT_NODATA_ON=0` = off); never lower than `STALE_MIN` (raised automatically); *Tools → Settings → Alert: no data* switches it (■ / □) |
+| `ALERT_PREDICT_ON` / `ALERT_PREDICT_MIN` | `1` / `20` | predictive alerts: warn when the glucose is on course to reach the low threshold (or, with `ALERT_HIGH_ON`, the high one) within this many minutes (`ALERT_PREDICT_MIN=0` or `ALERT_PREDICT_ON=0` = off); *Tools → Settings → Alert: predicted low or high* switches it (■ / □) |
 | `ALERT_RATE_ON` / `ALERT_RATE` | `1` / `3` mg/dL per minute (`0.2` mmol/L) | rapid-change alerts: a fall (with `ALERT_LOW_ON`) or a rise (with `ALERT_HIGH_ON`) of this many per minute or more, see [Alerts](#alerts) |
+| `ALERT_POSTMEAL_ON` | `0` | the alert about a fast fall after a meal note; *Tools → Settings → Alert: fall after a meal* switches it (■ / □), see [Alerts](#alerts) |
+| `ALERT_POSTMEAL_FALL` | `40` mg/dL | how far below the highest reading of the last 30 minutes the glucose must be for that alert, in your unit |
+| `SHORTCUT_ON` | `0` | every fresh reading is written to `latest.json` in the working directory and, with `SHORTCUT_NAME`, handed to that macOS Shortcut; *Tools → Settings → Send readings to Shortcuts* switches it (■ / □), see [Shortcuts and Apple Health](#shortcuts-and-apple-health) |
+| `SHORTCUT_NAME` | empty | the name of the Shortcut to run with every new reading (empty = only the file is written; at most 80 characters, not starting with `-`) |
+| `SENSOR_REPORT_ON` | `0` | after the first 72 hours of a new sensor, save the sensor change report to `report/archive` and say so in a notification; *Tools → Settings → Report after a sensor change* switches it (■ / □), see [Reports](reports.md#sensor-change-report) |
 | `ALERT_STUCK_ON` | `1` | the alert about a sensor that does not change: the very same value in one new reading after another (it may be stuck or not measuring); *Tools → Settings → Alert: value not changing* switches it (■ / □), see [Alerts](#alerts) |
 | `ALERT_STUCK_MIN` | `45` | how many minutes of the very same value it takes (at least 20 readings, and at least 20 minutes) |
 | `ALERT_HIGH_LONG_MIN` | `120` | alert when the glucose has been above `GLUCOSE_HIGH` for this many minutes without a break (0 = off); independent of `ALERT_HIGH_ON`, see [Alerts](#alerts) |
@@ -67,7 +72,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ACTIVITY_WORDS` | translated defaults | words (separated by `;`) that make a note an activity: a 💪 in front of it in the *Notes* menu and a tick under the report's daily profile; meals use `MEAL_WORDS` (🍎) |
 | `INSULIN_WORDS` | translated defaults | words (separated by `;`) that put a 💉 in front of a note in the *Notes* menu (empty = none) |
 | `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
-| `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; see [Saved reports](reports.md#saved-reports) |
+| `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; *Tools → Settings → Weekly and monthly report* switches it (■ / □); see [Saved reports](reports.md#saved-reports) |
 | `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Saved reports](reports.md#saved-reports) |
 | `MEAL_WORDS` | `meal;lunch;dinner;breakfast;supper;snack` (translated) | notes containing one of these words (`;`-separated, case ignored) count as meals in the report's *After meals* section |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
@@ -200,6 +205,7 @@ For the night (`NIGHT_START`-`NIGHT_END`) the low and high limits of the alerts,
 | Rising fast | `ALERT_RATE_ON`, `ALERT_HIGH_ON`, the value is still below `GLUCOSE_HIGH`, a rising arrow and a rise of `ALERT_RATE` or more per minute | repeats every `ALERT_REPEAT_MIN` minutes while the rise continues |
 | High for a long time | the glucose has been above `GLUCOSE_HIGH` for `ALERT_HIGH_LONG_MIN` minutes (default 120) without a break; a gap of over 30 minutes in the readings breaks it, a reading at `GLUCOSE_HIGH - ALERT_HYST` or lower ends it; works with `ALERT_HIGH_ON` off | repeats at the longer of `ALERT_REPEAT_MIN` and 60 minutes while the glucose stays high; follows the snooze |
 | Value not changing | the very same value in one new reading after another for `ALERT_STUCK_MIN` minutes (default 45; at least 20 readings); a gap of over 10 minutes between two readings starts the count again | a different value; repeats every hour while it lasts, and follows the snooze and the quiet hours |
+| Falling fast after a meal | a meal note (a word of `MEAL_WORDS`) from the last 3 hours, the glucose at least `ALERT_POSTMEAL_FALL` below its highest reading of the last 30 minutes and not low yet; with earlier meals that have readings (3 at least, the last 30 days) it must also be at least 1.5 times the usual biggest 30 minute fall after them | repeats at most once an hour; off by default; follows the snooze and the quiet hours |
 | Sensor ending | `ALERT_SENSOR_HOURS` or less of the sensor's wear time (`SENSOR_DAYS`) is left, or it has run out | once per sensor; follows the snooze, and a failed attempt is retried |
 | No data | last known reading is `>= ALERT_NODATA_MIN` minutes old (offline, or the sensor/sharing went quiet) | a fresh reading arrives |
 
@@ -238,6 +244,18 @@ System Events / show notifications, so allow it.
 
 > The alert depends on your Mac, SwiftBar and the internet. It does **not** replace the alarms of the
 > FreeStyle Libre app or reader.
+
+## Shortcuts and Apple Health
+
+With `SHORTCUT_ON=1` (*Tools → Settings → Send readings to Shortcuts*) every new reading is written to `latest.json` in the working directory, for any program that wants to read it:
+
+```json
+{"mg_dl":112,"value":"6.2","unit":"mmol/L","trend":"stable","arrow":"→","time":"2026-12-24T09:41:00+0100","epoch":1798101660}
+```
+
+`trend` is one of `falling_fast`, `falling`, `stable`, `rising`, `rising_fast`; `mg_dl` is always in mg/dL, `value` is in your unit. With `SHORTCUT_NAME=Glucose` the Shortcut of that name is also run in the background, once per new reading, with the file as its input
+(`shortcuts run Glucose --input-path latest.json`). In the Shortcuts app build it as: *Get Dictionary from Input* → *Get Dictionary Value* `mg_dl` → *Log Health Sample* (Blood Glucose, mg/dL) — or speak the value, switch a light, and so on.
+Apple Health has no other door: a program cannot write to it directly, only a Shortcut can. The file holds nothing but the reading and stays on your Mac.
 
 ## Advanced
 

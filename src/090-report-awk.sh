@@ -316,12 +316,8 @@ END {
     printf "HQ|<text x=\"%d\" y=\"%.1f\" font-size=\"10\" text-anchor=\"end\" fill=\"#666\">%d%%</text>\n", ql - 4, qt + qh * (100 - g) / 100 + 3, g
   }
   # The time in ranges by hour as a smooth stacked area: for every run of hours the five boundaries between the ranges are smooth curves through the
-  # hourly shares (the ends of a run repeat its first and last hour), so the colours melt into each other along the day, and a small blur softens the
-  # boundaries between the colours. The boundaries that sit at 0% or at 100% run a few pixels beyond them and are clipped, so the blur does not fade
-  # the bottom and top edges (and a range with no readings in that hour stays a line of no thickness).
+  # hourly shares (the ends of a run repeat its first and last hour), so the colours follow each other along the day; the edges are sharp (no blur).
   split("#a0151b #e5322d #2e9b4a #f0a020 #c76a00", qcol, " ")          # bottom to top: very low, low, in range, high, very high
-  printf "HQ|<defs><clipPath id=\"hqclip\"><rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\"/></clipPath><filter id=\"hqsoft\" x=\"-2%%\" y=\"-10%%\" width=\"104%%\" height=\"120%%\"><feGaussianBlur stdDeviation=\"1.3\"/></filter></defs>\n", ql, qt, 712 - ql, qh
-  printf "HQ|<g clip-path=\"url(#hqclip)\"><g filter=\"url(#hqsoft)\">\n"
   hh = 0
   while (hh < 24) {
     if (hn[hh] <= 0) { hh++; continue }
@@ -334,7 +330,7 @@ END {
       for (qi = 0; qi <= 5; qi++) {
         if (qi > 0) qcum += hb[qh2, qi - 1] * 100 / hn[qh2]
         KC[nkn, qi] = qcum
-        KY[nkn, qi] = qt + qh * (100 - qcum) / 100 + (qcum < 0.001 ? 8 : (qcum > 99.999 ? -8 : 0))
+        KY[nkn, qi] = qt + qh * (100 - qcum) / 100
       }
     }
     for (qi = 0; qi < 5; qi++) {                                           # one area per range, between two boundaries
@@ -346,7 +342,6 @@ END {
       printf "HQ|<path d=\"%s %s Z\" fill=\"%s\"/>\n", pts, smoothpath(nkn, "L"), qcol[qi + 1]
     }
   }
-  printf "HQ|</g></g>\n"
   for (hh = 0; hh < 24; hh++) if (hn[hh] > 0)
     printf "HQ|<rect x=\"%.1f\" y=\"%d\" width=\"%.1f\" height=\"%d\" fill=\"#000\" fill-opacity=\"0\"><title>%02d:00: %d%% %s, %d%% %s, %d%% %s (%d)</title></rect>\n", ql + hh * qbw, qt, qbw - 1, qh, hh, \
            (hb[hh, 0] + hb[hh, 1]) * 100 / hn[hh] + 0.5, tbelow, hb[hh, 2] * 100 / hn[hh] + 0.5, tin, (hb[hh, 3] + hb[hh, 4]) * 100 / hn[hh] + 0.5, tabove, hn[hh]

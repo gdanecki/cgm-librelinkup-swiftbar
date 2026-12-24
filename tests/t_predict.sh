@@ -29,6 +29,17 @@ test_predictive_alert_on_a_steady_fall() {
   assert_eq "$(count 'Glucose falling')" "2" "exactly two predictive alerts"
 }
 
+test_predictive_alert_switch() {
+  sim 14 '130 - 2*i' 1 ALERT_PREDICT_ON=0
+  assert_eq "$(count 'Glucose falling')" "0" "ALERT_PREDICT_ON=0 (the switch in Tools -> Settings): no warning"
+  reset
+  sim 14 '130 - 2*i' 1 ALERT_PREDICT_MIN=0
+  assert_eq "$(count 'Glucose falling')" "0" "ALERT_PREDICT_MIN=0 still means off"
+  reset
+  sim 14 '130 - 2*i' 1 ALERT_PREDICT_MIN=0 ALERT_PREDICT_ON=1
+  assert_eq "$(count 'Glucose falling')" "1" "the switch turned on while the minutes are 0 brings back the default of 20"
+}
+
 test_predictive_alert_needs_a_real_fall() {
   sim 12 '78 - i/2' 2
   assert_eq "$(count 'Glucose falling')" "0" "a slow fall (0.5 mg/dL/min) close to the threshold is ignored"
