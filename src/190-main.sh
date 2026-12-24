@@ -120,6 +120,7 @@ main() {
     auto_reports
     auto_sensor_report
     export_latest
+    auto_daily_summary
   fi
 
   age_short=""

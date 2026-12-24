@@ -48,6 +48,15 @@ ALERT_POSTMEAL_ON=0
 # The report of the first 72 hours of a new sensor next to the sensor before it, saved to report/archive when those 72 hours are over, with a notification.
 # Off by default; Tools -> Settings switches it (Reports -> More... -> Sensor change report makes it by hand at any time).
 SENSOR_REPORT_ON=0
+# The sounds of the alerts: a system sound (Basso Blow Bottle Frog Funk Glass Hero Morse Ping Pop Purr Sosumi Submarine Tink) or none.
+# Tools -> Settings -> Alert sounds chooses them. The urgent one (below 54 mg/dL) is played three times.
+# ALERT_SOUND_LOW=Basso
+# ALERT_SOUND_HIGH=Basso
+# ALERT_SOUND_URGENT=Basso
+# ALERT_SOUND=Basso
+# In the evening (from DAILY_SUMMARY_HOUR) one notification about the day: time in range, lowest, highest, lows. Needs logging. Off by default.
+DAILY_SUMMARY_ON=0
+# DAILY_SUMMARY_HOUR=21
 # Write every fresh reading to latest.json (in the working directory) and, with SHORTCUT_NAME, run that macOS Shortcut with the file as its input (for Apple Health,
 # a light, a spoken value ...). Off by default; Tools -> Settings switches it.
 SHORTCUT_ON=0

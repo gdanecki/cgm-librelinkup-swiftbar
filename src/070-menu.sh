@@ -92,6 +92,37 @@ cfg_warn_text() {
   esac
 }
 
+# settings_choices: the entries of Tools -> Settings that are chosen from a list: the unit, the low and the high limit and the sounds of the alerts, each a submenu
+# whose current value has a check mark (U+25A0, the others U+25A1). They run `--set KEY VALUE`. The limits offered are in the unit in use.
+settings_choices() {
+  local cur lows highs v k name sn mark
+  echo "----$T_TOOL_UNIT: $UNIT_TXT | $NOOP"
+  for v in mgdl mmol; do
+    mark=□; [ "$GLUCOSE_UNIT" = "$v" ] && mark=■
+    echo "------$mark $([ "$v" = mmol ] && echo mmol/L || echo mg/dL) | shell=$SELF param1=--set param2=GLUCOSE_UNIT param3=$v terminal=false refresh=true"
+  done
+  if [ "$GLUCOSE_UNIT" = mmol ]; then lows="3.3 3.6 3.9 4.2 4.4 5.0"; highs="7.8 8.3 8.9 10.0 11.1 12.2 13.9"
+  else lows="60 65 70 75 80 90"; highs="140 150 160 180 200 220 250"; fi
+  for k in GLUCOSE_LOW GLUCOSE_HIGH; do
+    if [ "$k" = GLUCOSE_LOW ]; then name=$T_TOOL_LOWLIMIT; v=$lows; else name=$T_TOOL_HIGHLIMIT; v=$highs; fi
+    fmt_into cur "${!k}"
+    echo "----$name: $cur $UNIT_TXT | $NOOP"
+    for sn in $v; do
+      mark=□; [ "$sn" = "$cur" ] && mark=■
+      echo "------$mark $sn $UNIT_TXT | shell=$SELF param1=--set param2=$k param3=$sn terminal=false refresh=true"
+    done
+  done
+  echo "----$T_TOOL_SOUNDS | $NOOP"
+  for k in ALERT_SOUND_LOW:$T_SOUND_LOW ALERT_SOUND_HIGH:$T_SOUND_HIGH ALERT_SOUND_URGENT:$T_SOUND_URGENT ALERT_SOUND:$T_SOUND_OTHER; do
+    name=${k#*:}; k=${k%%:*}
+    echo "------$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}") | $NOOP"
+    for sn in ${ALERT_SOUNDS}; do
+      mark=□; [ "$sn" = "${!k}" ] && mark=■
+      echo "--------$mark $([ "$sn" = none ] && echo "$T_SOUND_NONE" || echo "$sn") | shell=$SELF param1=--set param2=$k param3=$sn terminal=false refresh=true"
+    done
+  done
+}
+
 # print_footer: the lower part of the menu. Configuration warnings in one submenu (if any) and the tools submenu.
 # Submenu items carry the "--" prefix. It is also shown on error screens (where the tools are needed most).
 print_footer() {
@@ -174,9 +205,11 @@ print_footer() {
       echo "----$( ((ALERT_STUCK_ON)) && echo ■ || echo □ ) $T_TOOL_STUCK | shell=$SELF param1=--toggle param2=ALERT_STUCK_ON terminal=false refresh=true"
       echo "----$( ((ALERT_POSTMEAL_ON)) && echo ■ || echo □ ) $T_TOOL_POSTMEAL | shell=$SELF param1=--toggle param2=ALERT_POSTMEAL_ON terminal=false refresh=true"
       echo "----$( ((REPORT_AUTO)) && echo ■ || echo □ ) $T_TOOL_REPORTAUTO | shell=$SELF param1=--toggle param2=REPORT_AUTO terminal=false refresh=true"
+      echo "----$( ((DAILY_SUMMARY_ON)) && echo ■ || echo □ ) $T_TOOL_DAILY | shell=$SELF param1=--toggle param2=DAILY_SUMMARY_ON terminal=false refresh=true"
       echo "----$( ((SHORTCUT_ON)) && echo ■ || echo □ ) $T_TOOL_SHORTCUT | shell=$SELF param1=--toggle param2=SHORTCUT_ON terminal=false refresh=true"
       echo "----$( ((SENSOR_REPORT_ON)) && echo ■ || echo □ ) $T_TOOL_SENSORREPORT_AUTO | shell=$SELF param1=--toggle param2=SENSOR_REPORT_ON terminal=false refresh=true"
     fi
+    (( script_ok )) && settings_choices
     if (( conf_ok )); then
       echo "----$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
     fi

@@ -37,8 +37,8 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `LLU_EMAIL` | *(empty)* | LibreLinkUp account e-mail. **Required**: until set, the menu shows a hint. |
 | `LLU_PATIENT` | *(empty = the first person)* | which person to show when the account follows several: a number or part of the name, see [Several people](menu.md#several-people-on-one-account) |
 | `LLU_REGION` | `eu` | server region, see [Server region](#server-region) |
-| `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units) |
-| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app |
+| `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units); *Tools → Settings → Unit* changes it and rewrites the limits in the file in the new unit |
+| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app; *Tools → Settings → Low limit / High limit* offers usual values |
 | `ACCOUNT_TARGETS` | `1` | follow the target range set in the Libre app (`targetLow` / `targetHigh`), see [Alerts](#alerts) |
 | `MENUBAR_CHART` | `1` | in the `image` style, a little chart of the last 24 hours in front of the value (needs logging); `0` = the value only. *Tools → Settings → Chart in the main menu* switches it (■ / □) |
 | `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see [Menu bar as an image](menu.md#menu-bar-as-an-image) |
@@ -50,6 +50,8 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_RATE_ON` / `ALERT_RATE` | `1` / `3` mg/dL per minute (`0.2` mmol/L) | rapid-change alerts: a fall (with `ALERT_LOW_ON`) or a rise (with `ALERT_HIGH_ON`) of this many per minute or more, see [Alerts](#alerts) |
 | `ALERT_POSTMEAL_ON` | `0` | the alert about a fast fall after a meal note; *Tools → Settings → Alert: fall after a meal* switches it (■ / □), see [Alerts](#alerts) |
 | `ALERT_POSTMEAL_FALL` | `40` mg/dL | how far below the highest reading of the last 30 minutes the glucose must be for that alert, in your unit |
+| `ALERT_SOUND_LOW` / `ALERT_SOUND_HIGH` / `ALERT_SOUND_URGENT` / `ALERT_SOUND` | `Basso` | the sound of a low alert (also the predicted low, the fall after a meal, the fast fall), of a high alert (also the predicted high, the long high, the fast rise), of a reading below 54 mg/dL (played three times) and of the other alerts; a system sound (`Basso`, `Blow`, `Bottle`, `Frog`, `Funk`, `Glass`, `Hero`, `Morse`, `Ping`, `Pop`, `Purr`, `Sosumi`, `Submarine`, `Tink`) or `none`; *Tools → Settings → Alert sounds* chooses them and plays a sample |
+| `DAILY_SUMMARY_ON` / `DAILY_SUMMARY_HOUR` | `0` / `21` | in the evening, from this hour on, one notification about the day from the log: the time in range, the lowest and the highest reading and the number of lows (a day with fewer than 60 readings gets none; needs logging); *Tools → Settings → Daily summary* switches it (■ / □) |
 | `SHORTCUT_ON` | `0` | every fresh reading is written to `latest.json` in the working directory and, with `SHORTCUT_NAME`, handed to that macOS Shortcut; *Tools → Settings → Send readings to Shortcuts* switches it (■ / □), see [Shortcuts and Apple Health](#shortcuts-and-apple-health) |
 | `SHORTCUT_NAME` | empty | the name of the Shortcut to run with every new reading (empty = only the file is written; at most 80 characters, not starting with `-`) |
 | `SENSOR_REPORT_ON` | `0` | after the first 72 hours of a new sensor, save the sensor change report to `report/archive` and say so in a notification; *Tools → Settings → Report after a sensor change* switches it (■ / □), see [Reports](reports.md#sensor-change-report) |

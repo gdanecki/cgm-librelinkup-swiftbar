@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.33.0</xbar.version>
+# <xbar.version>v1.34.0</xbar.version>
 # <xbar.codename>Robert April</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.33.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.34.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -86,7 +86,7 @@ parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN ALERT_POSTMEAL_ON ALERT_POSTMEAL_FALL SENSOR_REPORT_ON ALERT_PREDICT_ON ALERT_NODATA_ON SHORTCUT_ON SHORTCUT_NAME "
+    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN ALERT_POSTMEAL_ON ALERT_POSTMEAL_FALL SENSOR_REPORT_ON ALERT_PREDICT_ON ALERT_NODATA_ON SHORTCUT_ON SHORTCUT_NAME ALERT_SOUND ALERT_SOUND_LOW ALERT_SOUND_HIGH ALERT_SOUND_URGENT DAILY_SUMMARY_ON DAILY_SUMMARY_HOUR "
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -114,6 +114,16 @@ num()  { local n=$1 raw=${!1-}
 flag() { local n=$1 raw=${!1-}
   case $raw in 1|true|TRUE|True|yes|on) printf -v "$n" 1;; 0|false|FALSE|False|no|off) printf -v "$n" 0;;
     *) [ -n "$raw" ] && cfg_warn invalid "$n" "$raw" "$2"; printf -v "$n" %s "$2";; esac; }
+
+# The system sounds an alert can use (/System/Library/Sounds/<name>.aiff), and "none" for silence.
+ALERT_SOUNDS=" Basso Blow Bottle Frog Funk Glass Hero Morse Ping Pop Purr Sosumi Submarine Tink none "
+
+# snd NAME DEFAULT: a sound setting: one of ALERT_SOUNDS. Invalid value: warning + default.
+snd() {
+  local n=$1 raw=${!1-}
+  if [ -n "$raw" ] && { [[ ! $raw =~ ^[A-Za-z]+$ ]] || [[ $ALERT_SOUNDS != *" $raw "* ]]; }; then cfg_warn invalid "$n" "$raw" "$2"; raw=""; fi
+  printf -v "$n" %s "${raw:-$2}"
+}
 
 # fmt_into VAR MG: stores the value MG (mg/dL) in the user's unit (mmol/L: one decimal place).
 fmt_into() {
@@ -208,6 +218,13 @@ if (( TIR_TARGET > 100 )); then cfg_warn invalid TIR_TARGET "$TIR_TARGET" 100; T
 num NOTE_RECENT 3             # one-click notes: the last distinct notes you wrote (0 = none, at most 5)
 if (( NOTE_RECENT > 5 )); then cfg_warn invalid NOTE_RECENT "$NOTE_RECENT" 5; NOTE_RECENT=5; fi
 PDF_BROWSER=${PDF_BROWSER:-}  # a Chromium-based browser used for "Save as PDF" (empty = look for Chrome, Edge, Brave, Chromium)
+snd ALERT_SOUND Basso            # the sound of the alerts that are neither about a low nor a high (no data, sensor, value not changing); Tools -> Settings -> Alert sounds sets them
+snd ALERT_SOUND_LOW Basso        # ... of a low alert (also the predicted low, the fall after a meal and the fast fall)
+snd ALERT_SOUND_HIGH Basso       # ... of a high alert (also the predicted high, the long high and the fast rise)
+snd ALERT_SOUND_URGENT Basso     # ... of a reading below 54 mg/dL; it is played three times
+flag DAILY_SUMMARY_ON 0          # in the evening a notification about the day: time in range, lowest, highest, lows (needs logging) (Tools -> Settings switches it)
+num DAILY_SUMMARY_HOUR 21        # ... from this hour (0-23)
+if (( DAILY_SUMMARY_HOUR > 23 )); then cfg_warn invalid DAILY_SUMMARY_HOUR "$DAILY_SUMMARY_HOUR" 21; DAILY_SUMMARY_HOUR=21; fi
 flag SHORTCUT_ON 0              # write every fresh reading to latest.json and hand it to a Shortcut (Apple Health, home automation...) (Tools -> Settings switches it)
 SHORTCUT_NAME=${SHORTCUT_NAME:-}     # the name of the Shortcut to run with the reading (empty = only the file is written)
 if [ -n "$SHORTCUT_NAME" ] && { (( ${#SHORTCUT_NAME} > 80 )) || [[ $SHORTCUT_NAME == -* || $SHORTCUT_NAME == *[[:cntrl:]]* ]]; }; then
@@ -845,6 +862,29 @@ T_TOOL_PREDICT="Alert: predicted low or high"
 T_TOOL_NODATA="Alert: no data"
 T_TOOL_REPORTAUTO="Weekly and monthly report"
 T_TOOL_SHORTCUT="Send readings to Shortcuts"
+
+# Tools -> Settings: lists, sounds, daily summary
+T_TOOL_UNIT="Unit"
+T_TOOL_LOWLIMIT="Low limit"
+T_TOOL_HIGHLIMIT="High limit"
+T_TOOL_SOUNDS="Alert sounds"
+T_SOUND_LOW="Low"
+T_SOUND_HIGH="High"
+T_SOUND_URGENT="Urgent low"
+T_SOUND_OTHER="Other alerts"
+T_SOUND_NONE="No sound"
+T_TOOL_DAILY="Daily summary"
+T_DAILY_TITLE="Daily summary"
+T_DAILY_MSG="In range {t}%, lowest {a}, highest {b} {u}, lows: {n}"
+
+# --doctor: Shortcuts
+T_DR_SC_OFF="Shortcuts: off (SHORTCUT_ON=0, Tools -> Settings -> Send readings to Shortcuts)"
+T_DR_SC_FILE="Shortcuts: latest.json written {a}"
+T_DR_SC_NOFILE="Shortcuts: latest.json is not written yet (it is with the next fresh reading)"
+T_DR_SC_NONAME="Shortcuts: no SHORTCUT_NAME, only latest.json is written"
+T_DR_SC_NOCMD="Shortcuts: the shortcuts command is missing (macOS 12 or newer has it), only latest.json is written"
+T_DR_SC_FOUND="Shortcuts: the Shortcut '{n}' exists"
+T_DR_SC_MISSING="Shortcuts: there is no Shortcut named '{n}' (see the list with: shortcuts list)"
 __EN_LANG__
 # END EMBEDDED en.lang
 # --- Data ---
@@ -1503,6 +1543,24 @@ alert_due() {
 # Removes the state file only if it exists (so rm is not spawned on every refresh).
 alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; }
 
+# alert_sound KIND: sets ALERT_SND (the sound) and ALERT_SND_TIMES for the kind of alert: a reading below URGENT_LOW has its own sound and is played three times.
+alert_sound() {
+  ALERT_SND_TIMES=1
+  case $1 in
+    low) if (( ${val:-999} < URGENT_LOW )); then ALERT_SND=$ALERT_SOUND_URGENT; ALERT_SND_TIMES=3; else ALERT_SND=$ALERT_SOUND_LOW; fi ;;
+    predict|postmeal|ratefall) ALERT_SND=$ALERT_SOUND_LOW ;;
+    high|predicthigh|highlong|riserate) ALERT_SND=$ALERT_SOUND_HIGH ;;
+    *) ALERT_SND=$ALERT_SOUND ;;
+  esac
+}
+
+# play_sound NAME [TIMES]: plays a system sound one after the other (nothing for "none"); the name was checked against ALERT_SOUNDS.
+play_sound() {
+  local i
+  [ "$1" = none ] && return 0
+  for (( i = 0; i < ${2:-1}; i++ )); do afplay "/System/Library/Sounds/$1.aiff"; done
+}
+
 # show_alert KIND TITLE MESSAGE: an alert window (osascript) or, when it cannot be shown (macOS permission
 # missing, AppleScript error), a plain system notification. If neither works we delete the alert's timestamp
 # so that the next refresh tries again instead of waiting ALERT_REPEAT_MIN minutes in silence.
@@ -1510,7 +1568,8 @@ alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; 
 # without inheriting the output, so SwiftBar does not wait for the window to be closed.
 show_alert() {
   local kind=$1 title=$2 msg=$3
-  ( afplay /System/Library/Sounds/Basso.aiff &
+  alert_sound "$kind"
+  ( play_sound "$ALERT_SND" "$ALERT_SND_TIMES" &
     osascript -e 'on run argv' \
               -e 'display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 600' \
               -e 'end run' "$title" "$msg" \
@@ -1939,6 +1998,37 @@ cfg_warn_text() {
   esac
 }
 
+# settings_choices: the entries of Tools -> Settings that are chosen from a list: the unit, the low and the high limit and the sounds of the alerts, each a submenu
+# whose current value has a check mark (U+25A0, the others U+25A1). They run `--set KEY VALUE`. The limits offered are in the unit in use.
+settings_choices() {
+  local cur lows highs v k name sn mark
+  echo "----$T_TOOL_UNIT: $UNIT_TXT | $NOOP"
+  for v in mgdl mmol; do
+    mark=□; [ "$GLUCOSE_UNIT" = "$v" ] && mark=■
+    echo "------$mark $([ "$v" = mmol ] && echo mmol/L || echo mg/dL) | shell=$SELF param1=--set param2=GLUCOSE_UNIT param3=$v terminal=false refresh=true"
+  done
+  if [ "$GLUCOSE_UNIT" = mmol ]; then lows="3.3 3.6 3.9 4.2 4.4 5.0"; highs="7.8 8.3 8.9 10.0 11.1 12.2 13.9"
+  else lows="60 65 70 75 80 90"; highs="140 150 160 180 200 220 250"; fi
+  for k in GLUCOSE_LOW GLUCOSE_HIGH; do
+    if [ "$k" = GLUCOSE_LOW ]; then name=$T_TOOL_LOWLIMIT; v=$lows; else name=$T_TOOL_HIGHLIMIT; v=$highs; fi
+    fmt_into cur "${!k}"
+    echo "----$name: $cur $UNIT_TXT | $NOOP"
+    for sn in $v; do
+      mark=□; [ "$sn" = "$cur" ] && mark=■
+      echo "------$mark $sn $UNIT_TXT | shell=$SELF param1=--set param2=$k param3=$sn terminal=false refresh=true"
+    done
+  done
+  echo "----$T_TOOL_SOUNDS | $NOOP"
+  for k in ALERT_SOUND_LOW:$T_SOUND_LOW ALERT_SOUND_HIGH:$T_SOUND_HIGH ALERT_SOUND_URGENT:$T_SOUND_URGENT ALERT_SOUND:$T_SOUND_OTHER; do
+    name=${k#*:}; k=${k%%:*}
+    echo "------$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}") | $NOOP"
+    for sn in ${ALERT_SOUNDS}; do
+      mark=□; [ "$sn" = "${!k}" ] && mark=■
+      echo "--------$mark $([ "$sn" = none ] && echo "$T_SOUND_NONE" || echo "$sn") | shell=$SELF param1=--set param2=$k param3=$sn terminal=false refresh=true"
+    done
+  done
+}
+
 # print_footer: the lower part of the menu. Configuration warnings in one submenu (if any) and the tools submenu.
 # Submenu items carry the "--" prefix. It is also shown on error screens (where the tools are needed most).
 print_footer() {
@@ -2021,9 +2111,11 @@ print_footer() {
       echo "----$( ((ALERT_STUCK_ON)) && echo ■ || echo □ ) $T_TOOL_STUCK | shell=$SELF param1=--toggle param2=ALERT_STUCK_ON terminal=false refresh=true"
       echo "----$( ((ALERT_POSTMEAL_ON)) && echo ■ || echo □ ) $T_TOOL_POSTMEAL | shell=$SELF param1=--toggle param2=ALERT_POSTMEAL_ON terminal=false refresh=true"
       echo "----$( ((REPORT_AUTO)) && echo ■ || echo □ ) $T_TOOL_REPORTAUTO | shell=$SELF param1=--toggle param2=REPORT_AUTO terminal=false refresh=true"
+      echo "----$( ((DAILY_SUMMARY_ON)) && echo ■ || echo □ ) $T_TOOL_DAILY | shell=$SELF param1=--toggle param2=DAILY_SUMMARY_ON terminal=false refresh=true"
       echo "----$( ((SHORTCUT_ON)) && echo ■ || echo □ ) $T_TOOL_SHORTCUT | shell=$SELF param1=--toggle param2=SHORTCUT_ON terminal=false refresh=true"
       echo "----$( ((SENSOR_REPORT_ON)) && echo ■ || echo □ ) $T_TOOL_SENSORREPORT_AUTO | shell=$SELF param1=--toggle param2=SENSOR_REPORT_ON terminal=false refresh=true"
     fi
+    (( script_ok )) && settings_choices
     if (( conf_ok )); then
       echo "----$T_TOOL_CONFIG | shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
     fi
@@ -2419,10 +2511,47 @@ config_set() {
 # `script --toggle KEY` (Tools -> Settings): flips a yes/no setting of the config file (only the ones listed here) and ends; the menu refreshes itself.
 toggle_cmd() {
   case $1 in
-    MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON)
+    MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON)
       config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }; return 0 ;;
   esac
-  echo "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON" >&2; return 1
+  echo "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON" >&2; return 1
+}
+
+# convert_thresholds UNIT: the settings that hold a glucose value in the user's unit (the limits, the night and training limits, the narrow range, the rates)
+# are rewritten in the config file in UNIT, from the values in force (mg/dL inside), so changing the unit keeps every limit where it was.
+convert_thresholds() {
+  local k cv keys="GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW NARROW_LOW NARROW_HIGH ALERT_RATE ALERT_POSTMEAL_FALL ALERT_HYST"
+  [ -r "$CONF" ] || return 0
+  for k in $keys; do
+    grep -q "^[[:space:]]*${k}[[:space:]]*=" "$CONF" 2>/dev/null || continue
+    [[ ${!k} =~ ^[0-9]+$ ]] || continue
+    GLUCOSE_UNIT=$1 fmt_into cv "${!k}"
+    config_set "$k" "$cv" || return 1
+  done
+}
+
+# `script --set KEY VALUE` (Tools -> Settings -> Unit, Low limit, High limit, Alert sounds): writes one setting that is chosen from a list in the menu. Only these
+# keys and only valid values: GLUCOSE_UNIT (mgdl or mmol; the other limits in the file are converted), GLUCOSE_LOW and GLUCOSE_HIGH (in the unit in use, the low below
+# the high), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
+set_cmd() {
+  local key=${1:-} val=${2:-} t
+  case $key in
+    GLUCOSE_UNIT)
+      [[ $val == mgdl || $val == mmol ]] || { echo "usage: --set GLUCOSE_UNIT mgdl|mmol" >&2; return 1; }
+      convert_thresholds "$val" || { echo "cannot write $CONF" >&2; return 1; } ;;
+    GLUCOSE_LOW|GLUCOSE_HIGH)
+      t=$val; thr t 0 20 600
+      (( t > 0 )) || { echo "not a valid limit: $val" >&2; return 1; }
+      if [ "$key" = GLUCOSE_LOW ]; then (( t < GLUCOSE_HIGH )) || { echo "the low limit must be below the high one" >&2; return 1; }
+      else (( t > GLUCOSE_LOW )) || { echo "the high limit must be above the low one" >&2; return 1; }; fi ;;
+    ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT)
+      [[ $val =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $val "* ]] || { echo "not a sound: $val" >&2; return 1; }
+      config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
+      play_sound "$val" 1 </dev/null >/dev/null 2>&1 &
+      return 0 ;;
+    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
+  esac
+  config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
 setup_cmd() {
@@ -2501,6 +2630,7 @@ dispatch_mode() {
     --doctor) doctor_cmd "${2:-}" ;;
     --setup) setup_cmd ;;
     --toggle) toggle_cmd "${2:-}" ;;
+    --set) set_cmd "${2:-}" "${3:-}" ;;
     *) return 0 ;;                       # no mode: SwiftBar's normal refresh
   esac
   exit $?                                # the mode is done: its status is the status of the script
@@ -2636,6 +2766,17 @@ doctor_cmd() {
   sensor_load
   if [[ $s_a =~ ^[0-9]{9,11}$ ]] && compute_sensor_stats; then dr_ok "$(dr_t "$T_DR_SENSOR_OK" "n=$ss_n" "t=$(date -r "$s_a" '+%Y-%m-%d %H:%M')")"
   else dr_info "$T_DR_SENSOR_NO"; fi
+  if (( SHORTCUT_ON )); then
+    local lj="" lep
+    [ -r "$LATEST_FILE" ] && lj=$(cat "$LATEST_FILE" 2>/dev/null)
+    if [[ $lj =~ \"epoch\":([0-9]{9,11}) ]]; then lep=${BASH_REMATCH[1]}
+      if (( (NOW - lep) / 60 > 30 )); then dr_warn "$(dr_t "$T_DR_SC_FILE" "a=$(dr_age "$lep")")"; else dr_ok "$(dr_t "$T_DR_SC_FILE" "a=$(dr_age "$lep")")"; fi
+    else dr_info "$T_DR_SC_NOFILE"; fi
+    if [ -z "$SHORTCUT_NAME" ]; then dr_info "$T_DR_SC_NONAME"
+    elif ! command -v shortcuts >/dev/null 2>&1; then dr_warn "$T_DR_SC_NOCMD"
+    elif shortcuts list 2>/dev/null | grep -qxF -- "$SHORTCUT_NAME"; then dr_ok "$(dr_t "$T_DR_SC_FOUND" "n=$SHORTCUT_NAME")"
+    else dr_warn "$(dr_t "$T_DR_SC_MISSING" "n=$SHORTCUT_NAME")"; fi
+  else dr_info "$T_DR_SC_OFF"; fi
   local tmpn; tmpn=$(find "$BASE/report" "$BASE/export" -maxdepth 2 -name '*.tmp.*' 2>/dev/null | wc -l | tr -d ' ')
   if (( tmpn > 0 )); then dr_info "$(dr_t "$T_DR_TMP" "n=$tmpn")"; fi
 
@@ -3243,6 +3384,27 @@ auto_reports() {
     ( ( CGM_REPORT_OUT="$BASE/report/archive/report-$pm.html" CGM_REPORT_NO_OPEN=1 generate_report "$pm" ) >/dev/null 2>&1
       [ -s "$BASE/report/archive/report-$pm.html" ] && show_note "$T_REP_AUTO_TITLE" "$(tr_ "$T_REP_AUTO_MONTH" "m=$pm")" ) </dev/null >/dev/null 2>&1 &
   fi
+  return 0
+}
+
+# auto_daily_summary: with DAILY_SUMMARY_ON (and logging), from DAILY_SUMMARY_HOUR on, once a day, a notification about the day so far from the log of the day:
+# the time in range (GLUCOSE_LOW to GLUCOSE_HIGH), the lowest and the highest reading and the number of lows. Called for a fresh reading, so the day and the hour are
+# those of that reading (d_iso, t_hm); cache/daily.summary holds the day (YYYYMMDD) it was made for. A day with fewer than 60 readings gets none.
+auto_daily_summary() {
+  (( DAILY_SUMMARY_ON )) && [ -n "$LOG_DIR" ] && [ -n "${d_iso:-}" ] && [ -n "${d_file:-}" ] || return 0
+  local day=${d_iso//-/} done_day=0 n tir mn mx lows a b
+  (( 10#${t_hm%%:*} >= DAILY_SUMMARY_HOUR )) || return 0
+  state_load "$CACHE_DIR/daily.summary" done_day
+  (( done_day == day )) && return 0
+  state_save "$CACHE_DIR/daily.summary" "$day"
+  read -r n tir mn mx lows < <(LC_ALL=C awk -F, -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
+    $3 ~ /^[0-9]+$/ { v = $3 + 0; n++; if (v >= lo && v <= hi) ok++
+      if (n == 1 || v < mn) mn = v; if (n == 1 || v > mx) mx = v
+      if (v < lo) { if (!low) lows++; low = 1 } else low = 0 }
+    END { printf "%d %d %d %d %d\n", n, (n ? 100 * ok / n + 0.5 : 0), mn, mx, lows }' "$LOG_DIR/$d_file.log" 2>/dev/null)
+  [[ ${n:-} =~ ^[0-9]+$ ]] && (( n >= 60 )) || return 0
+  fmt_into a "$mn"; fmt_into b "$mx"
+  ( show_note "$T_DAILY_TITLE" "$(tr_ "$T_DAILY_MSG" "t=$tir" "a=$a" "b=$b" "u=$UNIT_TXT" "n=${lows:-0}")" ) </dev/null >/dev/null 2>&1 &
   return 0
 }
 
@@ -4394,6 +4556,7 @@ main() {
     auto_reports
     auto_sensor_report
     export_latest
+    auto_daily_summary
   fi
 
   age_short=""

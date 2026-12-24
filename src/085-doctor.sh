@@ -129,6 +129,17 @@ doctor_cmd() {
   sensor_load
   if [[ $s_a =~ ^[0-9]{9,11}$ ]] && compute_sensor_stats; then dr_ok "$(dr_t "$T_DR_SENSOR_OK" "n=$ss_n" "t=$(date -r "$s_a" '+%Y-%m-%d %H:%M')")"
   else dr_info "$T_DR_SENSOR_NO"; fi
+  if (( SHORTCUT_ON )); then
+    local lj="" lep
+    [ -r "$LATEST_FILE" ] && lj=$(cat "$LATEST_FILE" 2>/dev/null)
+    if [[ $lj =~ \"epoch\":([0-9]{9,11}) ]]; then lep=${BASH_REMATCH[1]}
+      if (( (NOW - lep) / 60 > 30 )); then dr_warn "$(dr_t "$T_DR_SC_FILE" "a=$(dr_age "$lep")")"; else dr_ok "$(dr_t "$T_DR_SC_FILE" "a=$(dr_age "$lep")")"; fi
+    else dr_info "$T_DR_SC_NOFILE"; fi
+    if [ -z "$SHORTCUT_NAME" ]; then dr_info "$T_DR_SC_NONAME"
+    elif ! command -v shortcuts >/dev/null 2>&1; then dr_warn "$T_DR_SC_NOCMD"
+    elif shortcuts list 2>/dev/null | grep -qxF -- "$SHORTCUT_NAME"; then dr_ok "$(dr_t "$T_DR_SC_FOUND" "n=$SHORTCUT_NAME")"
+    else dr_warn "$(dr_t "$T_DR_SC_MISSING" "n=$SHORTCUT_NAME")"; fi
+  else dr_info "$T_DR_SC_OFF"; fi
   local tmpn; tmpn=$(find "$BASE/report" "$BASE/export" -maxdepth 2 -name '*.tmp.*' 2>/dev/null | wc -l | tr -d ' ')
   if (( tmpn > 0 )); then dr_info "$(dr_t "$T_DR_TMP" "n=$tmpn")"; fi
 

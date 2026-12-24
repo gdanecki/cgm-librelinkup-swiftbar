@@ -26,6 +26,24 @@ alert_due() {
 # Removes the state file only if it exists (so rm is not spawned on every refresh).
 alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; }
 
+# alert_sound KIND: sets ALERT_SND (the sound) and ALERT_SND_TIMES for the kind of alert: a reading below URGENT_LOW has its own sound and is played three times.
+alert_sound() {
+  ALERT_SND_TIMES=1
+  case $1 in
+    low) if (( ${val:-999} < URGENT_LOW )); then ALERT_SND=$ALERT_SOUND_URGENT; ALERT_SND_TIMES=3; else ALERT_SND=$ALERT_SOUND_LOW; fi ;;
+    predict|postmeal|ratefall) ALERT_SND=$ALERT_SOUND_LOW ;;
+    high|predicthigh|highlong|riserate) ALERT_SND=$ALERT_SOUND_HIGH ;;
+    *) ALERT_SND=$ALERT_SOUND ;;
+  esac
+}
+
+# play_sound NAME [TIMES]: plays a system sound one after the other (nothing for "none"); the name was checked against ALERT_SOUNDS.
+play_sound() {
+  local i
+  [ "$1" = none ] && return 0
+  for (( i = 0; i < ${2:-1}; i++ )); do afplay "/System/Library/Sounds/$1.aiff"; done
+}
+
 # show_alert KIND TITLE MESSAGE: an alert window (osascript) or, when it cannot be shown (macOS permission
 # missing, AppleScript error), a plain system notification. If neither works we delete the alert's timestamp
 # so that the next refresh tries again instead of waiting ALERT_REPEAT_MIN minutes in silence.
@@ -33,7 +51,8 @@ alert_clear() { local f="$ALERT_STATE.$1"; [ -e "$f" ] && rm -f "$f"; return 0; 
 # without inheriting the output, so SwiftBar does not wait for the window to be closed.
 show_alert() {
   local kind=$1 title=$2 msg=$3
-  ( afplay /System/Library/Sounds/Basso.aiff &
+  alert_sound "$kind"
+  ( play_sound "$ALERT_SND" "$ALERT_SND_TIMES" &
     osascript -e 'on run argv' \
               -e 'display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 600' \
               -e 'end run' "$title" "$msg" \

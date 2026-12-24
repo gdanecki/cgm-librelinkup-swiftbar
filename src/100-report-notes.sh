@@ -27,6 +27,27 @@ auto_reports() {
   return 0
 }
 
+# auto_daily_summary: with DAILY_SUMMARY_ON (and logging), from DAILY_SUMMARY_HOUR on, once a day, a notification about the day so far from the log of the day:
+# the time in range (GLUCOSE_LOW to GLUCOSE_HIGH), the lowest and the highest reading and the number of lows. Called for a fresh reading, so the day and the hour are
+# those of that reading (d_iso, t_hm); cache/daily.summary holds the day (YYYYMMDD) it was made for. A day with fewer than 60 readings gets none.
+auto_daily_summary() {
+  (( DAILY_SUMMARY_ON )) && [ -n "$LOG_DIR" ] && [ -n "${d_iso:-}" ] && [ -n "${d_file:-}" ] || return 0
+  local day=${d_iso//-/} done_day=0 n tir mn mx lows a b
+  (( 10#${t_hm%%:*} >= DAILY_SUMMARY_HOUR )) || return 0
+  state_load "$CACHE_DIR/daily.summary" done_day
+  (( done_day == day )) && return 0
+  state_save "$CACHE_DIR/daily.summary" "$day"
+  read -r n tir mn mx lows < <(LC_ALL=C awk -F, -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
+    $3 ~ /^[0-9]+$/ { v = $3 + 0; n++; if (v >= lo && v <= hi) ok++
+      if (n == 1 || v < mn) mn = v; if (n == 1 || v > mx) mx = v
+      if (v < lo) { if (!low) lows++; low = 1 } else low = 0 }
+    END { printf "%d %d %d %d %d\n", n, (n ? 100 * ok / n + 0.5 : 0), mn, mx, lows }' "$LOG_DIR/$d_file.log" 2>/dev/null)
+  [[ ${n:-} =~ ^[0-9]+$ ]] && (( n >= 60 )) || return 0
+  fmt_into a "$mn"; fmt_into b "$mx"
+  ( show_note "$T_DAILY_TITLE" "$(tr_ "$T_DAILY_MSG" "t=$tir" "a=$a" "b=$b" "u=$UNIT_TXT" "n=${lows:-0}")" ) </dev/null >/dev/null 2>&1 &
+  return 0
+}
+
 # week_summary_text WEEK: the text of the notification about the weekly report: the time in range and its change from the week before, the low episodes
 # and the mean, from the numbers the report left in cache/report.summary (just the plain message when there are none or the week had little data).
 week_summary_text() {

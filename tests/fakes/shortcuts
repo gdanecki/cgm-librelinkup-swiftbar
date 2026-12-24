@@ -1,3 +1,4 @@
 #!/bin/sh
-# the macOS Shortcuts command: records its arguments and the input file it was given
+# the macOS Shortcuts command: "list" prints the names in $SB/shortcuts.list, anything else is recorded
+if [ "$1" = list ]; then cat "$SB/shortcuts.list" 2>/dev/null; exit 0; fi
 echo "shortcuts $*" >> "$SB/shortcuts.log"

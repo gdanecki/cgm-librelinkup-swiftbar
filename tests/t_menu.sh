@@ -258,11 +258,11 @@ test_settings_submenu_with_a_check_box_for_the_chart() {
   assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "--Ustawienia | shell=" "Polish"
   assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "----■ Wykres w menu głównym | shell=" "Polish"
   assert_eq "$(printf '%s\n' "$out" | awk '/^Tools \| /{t=1} t&&/^--Info \| /{i=NR} t&&/^--Settings \| /{s=NR} END{print (i>0 && s>i)}')" "1" "Settings comes after Info"
-  assert_eq "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----/{n++; next} s{exit} END{print n+0}')" "10" "Settings holds the chart, the alert and report switches, Open configuration and Setup…"
-  assert_contains "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s{print}' | sed -n 9p)" "----Open configuration | shell=/bin/sh" "the ninth entry opens the config file..."
-  assert_contains "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s{print}' | sed -n 10p)" "----Setup… | shell=" "...and the tenth is the setup"
+  assert_eq "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{n++; next} s&&/^------/{next} s{exit} END{print n+0}')" "15" "Settings holds the chart, the switches, the four lists, Open configuration and Setup…"
+  assert_contains "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{print}' | sed -n 14p)" "----Open configuration | shell=/bin/sh" "the fourteenth entry opens the config file..."
+  assert_contains "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{print}' | sed -n 15p)" "----Setup… | shell=" "...and the fifteenth is the setup"
   assert_eq "$(printf '%s\n' "$out" | grep -c '^--Open configuration\|^--Setup')" "0" "neither is left in the main part of Tools"
-  assert_eq "$(printf '%s\n' "$(plug MENUBAR_STYLE=text)" | awk '/^--Settings \| /{s=1; next} s&&/^----/{n++; next} s{exit} END{print n+0}')" "9" "with the text style there is no chart to switch: nine entries"
+  assert_eq "$(printf '%s\n' "$(plug MENUBAR_STYLE=text)" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{n++; next} s&&/^------/{next} s{exit} END{print n+0}')" "14" "with the text style there is no chart to switch: fourteen entries"
 }
 
 test_toggle_flips_the_chart_in_the_config() {
@@ -279,7 +279,7 @@ test_toggle_flips_the_chart_in_the_config() {
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_STUCK_ON; assert_contains "$(cat "$SB/conf")" "ALERT_STUCK_ON=1" "and on again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=1" "the fall-after-a-meal alert (off by default) is switched on the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=0" "and off again"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON" "other settings are not toggled"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON" "other settings are not toggled"
   plug LLU_CONFIG="$SB/conf" -- --toggle SENSOR_REPORT_ON; assert_contains "$(cat "$SB/conf")" "SENSOR_REPORT_ON=1" "the report after a sensor change (off by default) is switched on the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle SENSOR_REPORT_ON; assert_contains "$(cat "$SB/conf")" "SENSOR_REPORT_ON=0" "and off again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_PREDICT_ON; assert_contains "$(cat "$SB/conf")" "ALERT_PREDICT_ON=0" "the predictive alert (on by default) is switched off the same way"
@@ -290,6 +290,52 @@ test_toggle_flips_the_chart_in_the_config() {
   assert_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1)" "----■ Weekly and monthly report" "...and the reports on"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1 LANG_CODE=pl)" "----■ Raport tygodniowy i miesięczny" "in Polish too"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle 2>&1)" "usage: --toggle" "nor an empty name"
+  assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
+}
+
+# --- lists in Settings: unit, limits, sounds -----------------------------------------------------------
+test_settings_lists() {
+  local out set
+  out=$(plug FK_NO_RENDER=1)
+  set=$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s{print}')
+  assert_contains "$set" "----Unit: mg/dL | shell=/usr/bin/true terminal=false" "the unit is a submenu with its value..."
+  assert_contains "$set" "------■ mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mgdl terminal=false refresh=true" "...the one in use is checked"
+  assert_contains "$set" "------□ mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mmol" "...and the other offered"
+  assert_contains "$set" "----Low limit: 70 mg/dL |" "the low limit with its value..."
+  assert_contains "$set" "------■ 70 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=70" "...the value in force checked"
+  assert_contains "$set" "------□ 160 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_HIGH param3=160" "usual values for the high limit"
+  assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "------■ 3.9 mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=3.9" "in mmol/L the values are mmol/L"
+  assert_contains "$set" "----Alert sounds | shell=/usr/bin/true terminal=false" "the sounds are a submenu..."
+  assert_contains "$set" "------Low: Basso |" "...with a list for each kind of alert..."
+  assert_contains "$set" "--------■ Basso | shell=$SB/plugin.sh param1=--set param2=ALERT_SOUND_LOW param3=Basso" "...the sound in use checked"
+  assert_contains "$set" "--------□ No sound | shell=$SB/plugin.sh param1=--set param2=ALERT_SOUND_URGENT param3=none" "...and silence among them"
+  assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl)" "----Dźwięki alarmów" "in Polish"
+}
+
+test_set_command() {
+  printf '# my settings\nGLUCOSE_LOW=65\nGLUCOSE_HIGH=200\nALERT_RATE=3\nALERT_LOW_NIGHT=0\n' > "$SB/conf"
+  plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 75; assert_eq "$?" "0" "a limit from the list is written"
+  assert_contains "$(cat "$SB/conf")" "GLUCOSE_LOW=75" "in the file"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 250 2>&1)" "the low limit must be below the high one" "a low limit above the high one is refused"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_HIGH 70 2>&1)" "the high limit must be above the low one" "and the other way round"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 5 2>&1)" "not a valid limit" "an implausible number is refused"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 'x;y' 2>&1)" "not a valid limit" "so is text"
+  assert_contains "$(cat "$SB/conf")" "GLUCOSE_LOW=75" "nothing changed by the refusals"
+  plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_UNIT mmol; assert_eq "$?" "0" "the unit is switched"
+  assert_contains "$(cat "$SB/conf")" "GLUCOSE_UNIT=mmol" "in the file"
+  assert_contains "$(cat "$SB/conf")" "GLUCOSE_LOW=4.2" "and the limits in the file follow it (75 mg/dL = 4.2 mmol/L)"
+  assert_contains "$(cat "$SB/conf")" "GLUCOSE_HIGH=11.1" "(200 mg/dL = 11.1 mmol/L)"
+  assert_contains "$(cat "$SB/conf")" "ALERT_RATE=0.2" "the rate too"
+  assert_contains "$(cat "$SB/conf")" "ALERT_LOW_NIGHT=0" "a 0 stays 0"
+  plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_UNIT mgdl >/dev/null
+  assert_contains "$(cat "$SB/conf")" "GLUCOSE_LOW=76" "and back (4.2 mmol/L is 76 mg/dL)"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_UNIT feet 2>&1)" "usage: --set GLUCOSE_UNIT mgdl|mmol" "no other unit"
+  plug LLU_CONFIG="$SB/conf" -- --set ALERT_SOUND_HIGH Glass; assert_eq "$?" "0" "a sound is chosen"
+  assert_contains "$(cat "$SB/conf")" "ALERT_SOUND_HIGH=Glass" "in the file"
+  settle; assert_contains "$(cat "$SB/afplay.log")" "afplay /System/Library/Sounds/Glass.aiff" "and played once as a sample"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set ALERT_SOUND_HIGH '../x' 2>&1)" "not a sound" "a path is not a sound"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set ALERT_SOUND_HIGH 'Glass Hero' 2>&1)" "not a sound" "nor two"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set NOPE x 2>&1)" "usage: --set GLUCOSE_UNIT|" "other settings are not set this way"
   assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
 }
 

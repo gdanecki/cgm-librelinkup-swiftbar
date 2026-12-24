@@ -154,10 +154,47 @@ config_set() {
 # `script --toggle KEY` (Tools -> Settings): flips a yes/no setting of the config file (only the ones listed here) and ends; the menu refreshes itself.
 toggle_cmd() {
   case $1 in
-    MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON)
+    MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON)
       config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }; return 0 ;;
   esac
-  echo "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON" >&2; return 1
+  echo "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON" >&2; return 1
+}
+
+# convert_thresholds UNIT: the settings that hold a glucose value in the user's unit (the limits, the night and training limits, the narrow range, the rates)
+# are rewritten in the config file in UNIT, from the values in force (mg/dL inside), so changing the unit keeps every limit where it was.
+convert_thresholds() {
+  local k cv keys="GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW NARROW_LOW NARROW_HIGH ALERT_RATE ALERT_POSTMEAL_FALL ALERT_HYST"
+  [ -r "$CONF" ] || return 0
+  for k in $keys; do
+    grep -q "^[[:space:]]*${k}[[:space:]]*=" "$CONF" 2>/dev/null || continue
+    [[ ${!k} =~ ^[0-9]+$ ]] || continue
+    GLUCOSE_UNIT=$1 fmt_into cv "${!k}"
+    config_set "$k" "$cv" || return 1
+  done
+}
+
+# `script --set KEY VALUE` (Tools -> Settings -> Unit, Low limit, High limit, Alert sounds): writes one setting that is chosen from a list in the menu. Only these
+# keys and only valid values: GLUCOSE_UNIT (mgdl or mmol; the other limits in the file are converted), GLUCOSE_LOW and GLUCOSE_HIGH (in the unit in use, the low below
+# the high), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
+set_cmd() {
+  local key=${1:-} val=${2:-} t
+  case $key in
+    GLUCOSE_UNIT)
+      [[ $val == mgdl || $val == mmol ]] || { echo "usage: --set GLUCOSE_UNIT mgdl|mmol" >&2; return 1; }
+      convert_thresholds "$val" || { echo "cannot write $CONF" >&2; return 1; } ;;
+    GLUCOSE_LOW|GLUCOSE_HIGH)
+      t=$val; thr t 0 20 600
+      (( t > 0 )) || { echo "not a valid limit: $val" >&2; return 1; }
+      if [ "$key" = GLUCOSE_LOW ]; then (( t < GLUCOSE_HIGH )) || { echo "the low limit must be below the high one" >&2; return 1; }
+      else (( t > GLUCOSE_LOW )) || { echo "the high limit must be above the low one" >&2; return 1; }; fi ;;
+    ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT)
+      [[ $val =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $val "* ]] || { echo "not a sound: $val" >&2; return 1; }
+      config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
+      play_sound "$val" 1 </dev/null >/dev/null 2>&1 &
+      return 0 ;;
+    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
+  esac
+  config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
 setup_cmd() {
@@ -236,6 +273,7 @@ dispatch_mode() {
     --doctor) doctor_cmd "${2:-}" ;;
     --setup) setup_cmd ;;
     --toggle) toggle_cmd "${2:-}" ;;
+    --set) set_cmd "${2:-}" "${3:-}" ;;
     *) return 0 ;;                       # no mode: SwiftBar's normal refresh
   esac
   exit $?                                # the mode is done: its status is the status of the script

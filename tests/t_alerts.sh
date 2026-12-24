@@ -61,6 +61,28 @@ test_no_data_alert() {
   assert_eq "$(count 'No glucose data')" "1" "the switch turned on while the minutes are 0 brings back the default of 20"
 }
 
+played() { settle; grep -c "afplay /System/Library/Sounds/$1.aiff" "$SB/afplay.log" 2>/dev/null || true; }
+
+test_alert_sounds() {
+  at 0 60
+  assert_eq "$(played Basso)" "1" "a low alert plays Basso by default, once"
+  rm -f "$SB/afplay.log" "$C"/alert.*; at 0 60 ALERT_SOUND_LOW=Glass ALERT_SOUND_HIGH=Ping
+  assert_eq "$(played Glass)" "1" "ALERT_SOUND_LOW chooses the sound of a low alert"
+  rm -f "$SB/afplay.log" "$C"/alert.*; at 0 50 ALERT_SOUND_URGENT=Hero ALERT_SOUND_LOW=Glass
+  assert_eq "$(played Hero)" "3" "a reading below 54 mg/dL has its own sound, played three times"
+  assert_eq "$(played Glass)" "0" "instead of the low one"
+  rm -f "$SB/afplay.log" "$C"/alert.*; at 0 200 ALERT_HIGH_ON=1 ALERT_SOUND_HIGH=Ping
+  assert_eq "$(played Ping)" "1" "a high alert has its own sound"
+  rm -f "$SB/afplay.log" "$C"/alert.*; plug FK_AGE_MIN=25 ALERT_SOUND=Tink >/dev/null
+  assert_eq "$(played Tink)" "1" "and the other alerts (here: no data) theirs"
+  rm -f "$SB/afplay.log" "$SB/alerts.log" "$C"/alert.*; at 0 60 ALERT_SOUND_LOW=none
+  assert_eq "$(count 'Low glucose')" "1" "with none the alert still comes..."
+  assert_no_file "$SB/afplay.log" "...without a sound"
+  rm -f "$SB/afplay.log" "$C"/alert.*
+  assert_contains "$(plug FK_VAL=60 ALERT_SOUND_LOW=../../x)" "invalid value of ALERT_SOUND_LOW" "a name that is not a sound is reported..."
+  assert_eq "$(played Basso)" "1" "...and the default is played"
+}
+
 test_notification_when_the_window_cannot_be_shown() {
   at 0 60 FK_OSA=fail_alert
   assert_contains "$(log)" "FAILED-alert" "the window failed"

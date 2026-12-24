@@ -54,13 +54,18 @@ Tools
     □ Weekly and monthly report                 <- the reports of the week and of the month, saved by themselves to report/archive: ■ on, □ off (REPORT_AUTO)
     □ Send readings to Shortcuts                <- every new reading to latest.json and to a macOS Shortcut (SHORTCUT_ON, off by default; Apple Health)
     □ Report after a sensor change              <- the report of the first 3 days of a new sensor, made by itself: ■ on, □ off (SENSOR_REPORT_ON, off by default)
+    Unit: mg/dL                                 <- a list: mg/dL or mmol/L (the limits in the config file are converted)
+    Low limit: 70 mg/dL                         <- a list of usual values; the current one is marked ■ (GLUCOSE_LOW)
+    High limit: 180 mg/dL                       <- the same for GLUCOSE_HIGH
+    Alert sounds                                <- for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts: a system sound or none; choosing one plays it
+    □ Daily summary                             <- in the evening one notification: time in range, lowest, highest, lows (DAILY_SUMMARY_ON, off by default)
     Open configuration                          <- opens the config file in a text editor (creates it if missing)
     Setup…                                      <- dialogs for the e-mail, region, unit, language and the high alert (and, if you say so, the goal, the quiet hours and the limits); the first run starts here
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
   Diagnostics                                   <- a report of the installation and the connection, opened in a text editor
-  About / documentation (v1.33.0)
+  About / documentation (v1.34.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

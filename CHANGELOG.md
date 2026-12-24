@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-24
+
+### Added
+- **Alert sounds** (`ALERT_SOUND_LOW`, `ALERT_SOUND_HIGH`, `ALERT_SOUND_URGENT`, `ALERT_SOUND`; *Tools → Settings → Alert sounds*): a system sound or none for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts; choosing one plays it.
+- **Choose from lists in Tools → Settings**: the unit (the limits in the config file are converted with it), the low and the high limit; `--set KEY VALUE` checks the value before it is written.
+- **Daily summary** (`DAILY_SUMMARY_ON`, `DAILY_SUMMARY_HOUR`; *Tools → Settings → Daily summary*, off by default): in the evening a notification with the time in range, the lowest and the highest reading and the number of lows.
+- `--doctor` checks the Shortcuts setup: the file, the `shortcuts` command and the Shortcut's name.
+
+### Removed
+- An empty `l.js` that was committed by mistake.
+
 ## [1.33.0] - 2026-12-24
 
 ### Added
@@ -508,7 +519,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.33.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.34.0...HEAD
+[1.34.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.30.0...v1.31.0

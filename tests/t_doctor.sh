@@ -26,6 +26,26 @@ test_a_healthy_installation() {
   assert_not_contains "$(cat "$SB/security.log")" " -w" "the password was not even read"
 }
 
+test_shortcuts_are_checked() {
+  healthy
+  local out
+  out=$(doc LLU_CONFIG="$SB/conf")
+  assert_contains "$out" "INFO  Shortcuts: off" "Shortcuts off: said so"
+  out=$(doc LLU_CONFIG="$SB/conf" SHORTCUT_ON=1)
+  assert_contains "$out" "INFO  Shortcuts: latest.json is not written yet" "on, no file yet"
+  assert_contains "$out" "INFO  Shortcuts: no SHORTCUT_NAME, only latest.json is written" "and no name"
+  printf '{"mg_dl":120,"epoch":%s}\n' "$(date +%s)" > "$BASE/latest.json"
+  printf 'Other\nGlucose\n' > "$SB/shortcuts.list"
+  out=$(doc LLU_CONFIG="$SB/conf" SHORTCUT_ON=1 SHORTCUT_NAME=Glucose)
+  assert_contains "$out" "OK    Shortcuts: latest.json written" "a fresh file"
+  assert_contains "$out" "OK    Shortcuts: the Shortcut 'Glucose' exists" "the Shortcut is in the list"
+  out=$(doc LLU_CONFIG="$SB/conf" SHORTCUT_ON=1 SHORTCUT_NAME=Missing)
+  assert_contains "$out" "WARN  Shortcuts: there is no Shortcut named 'Missing'" "a Shortcut that is not there is a warning"
+  printf '{"mg_dl":120,"epoch":%s}\n' "$(( $(date +%s) - 7200 ))" > "$BASE/latest.json"
+  assert_contains "$(doc LLU_CONFIG="$SB/conf" SHORTCUT_ON=1 SHORTCUT_NAME=Glucose)" "WARN  Shortcuts: latest.json written" "an old file is a warning"
+  assert_contains "$(doc LLU_CONFIG="$SB/conf" SHORTCUT_ON=1 LANG_CODE=pl)" "Skróty: brak SHORTCUT_NAME" "in Polish"
+}
+
 test_what_is_missing_is_a_failure() {
   local out
   out=$(doc LLU_EMAIL=); assert_eq "$(rc)" "1" "no e-mail: exit status 1"
