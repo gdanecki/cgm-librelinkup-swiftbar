@@ -26,21 +26,26 @@ update_delta() {
   delta_txt=$(tr_ "$T_DELTA" "d=$sign$dtxt" "u=$UNIT_TXT" "n=$n")
 }
 
-# compute_stats: statistics from the log for the last 24 h (today's and yesterday's file): count, min, max, mean,
+# compute_stats [today]: statistics from the log for the last 24 h (with "today": since midnight, from the file of today only) (today's and yesterday's file): count, min, max, mean,
 # share of readings below/in/above the range, variability (SD and CV), the low episodes (count, total minutes,
 # lowest value), the number of hours with data and an hourly text chart (fixed scale 40-300 mg/dL, "·" = no
 # data in that hour). One `date` and one `awk`. A low episode is a run of readings below the lower threshold
 # with gaps of at most 20 minutes.
 compute_stats() {
-  local y t24 f1 f2 out
+  local y t24 f1 f2 out since=$(( NOW - 86400 )) hh mm ss
   s_n=""
   [ -n "$LOG_DIR" ] && (( STATS_ENABLED )) && [ -n "$d_file" ] || return 1
   IFS='|' read -r y t24 <<<"$(date -r $(( NOW - 86400 )) '+%d-%m-%Y|%Y-%m-%d %H:%M' 2>/dev/null)"
   [ -n "$t24" ] || return 1
   f1="$LOG_DIR/$y.log"; f2="$LOG_DIR/$d_file.log"
+  if [ "${1:-}" = today ]; then                         # from midnight: only the file of today
+    IFS='|' read -r t24 hh mm ss <<<"$(date -r "$NOW" '+%Y-%m-%d 00:00|%H|%M|%S' 2>/dev/null)"
+    [ -n "$t24" ] || return 1
+    since=$(( NOW - 10#$hh * 3600 - 10#$mm * 60 - 10#$ss )); f1=$f2; f2=/dev/null
+  fi
   [ -r "$f1" ] || f1=/dev/null
   [ -r "$f2" ] && [ "$y" != "$d_file" ] || f2=/dev/null
-  out=$(LC_ALL=C awk -F, -v thr="$t24" -v thre="$(( NOW - 86400 ))" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
+  out=$(LC_ALL=C awk -F, -v thr="$t24" -v thre="$since" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" '
     function dn(y, m, d,   era, yoe, doy) {
       if (m <= 2) y--
       era = int(y / 400); yoe = y - era * 400

@@ -24,11 +24,89 @@ cfg_warn() {  # cfg_warn KIND KEY [VALUE] [DEFAULT]; the value is shortened and 
 # executed. From a terminal: LLU_EMAIL=you@example.com ./cgm-librelinkup-swiftbar.1m.sh
 CONF="${LLU_CONFIG:-$BASE/config}"
 
+# SETTINGS_TABLE: every setting of the config file and the environment, one row each: TYPE NAME DEFAULT [MIN MAX].
+#   flag  1/0, yes/no, on/off, true/false          num   a whole number 0-99999        snd   a sound of ALERT_SOUNDS
+#   thr   a glucose value in the user's unit, kept in mg/dL (MIN and MAX in mg/dL, default 20 and 600)    thr0  the same, 0 is allowed
+#   any   a setting that is looked at where it is used (text, or a choice checked in check_choices), so only its name is known here
+# A DEFAULT that starts with $ is the name of a variable that holds it (a default worked out first). The rows run in this order; what depends on
+# several settings (a limit above the other, minutes of one alert and its switch) is checked after them, in check_limits. Which names are known
+# (an unknown one in the config file is a warning) comes from this table, and tests/t_meta.sh checks that every row is in docs/configuration.md and config.example.
+SETTINGS_TABLE='
+any  LLU_EMAIL
+any  LLU_REGION
+any  LLU_CLIENT_VERSION
+any  LLU_PATIENT
+any  LANG_CODE
+any  GLUCOSE_UNIT
+any  ACCOUNT_TARGETS
+thr  GLUCOSE_LOW $acc_low
+thr  GLUCOSE_HIGH $acc_high
+flag ALERT_LOW_ON 1
+flag ALERT_HIGH_ON 0
+flag ALERT_NODATA_ON $nodata_on
+num  ALERT_NODATA_MIN 20
+num  ALERT_REPEAT_MIN 15
+num  ALERT_SENSOR_HOURS 24
+flag ALERT_PREDICT_ON $predict_on
+num  ALERT_PREDICT_MIN 20
+flag ALERT_RATE_ON 1
+thr  ALERT_RATE 3 1 20
+thr  ALERT_HYST 5 1 200
+num  ALERT_HIGH_LONG_MIN 120
+flag ALERT_STUCK_ON 1
+num  ALERT_STUCK_MIN 45
+flag ALERT_POSTMEAL_ON 0
+thr  ALERT_POSTMEAL_FALL 40 10 300
+thr0 ALERT_LOW_NIGHT 0
+thr0 ALERT_HIGH_NIGHT 0
+thr0 TRAINING_LOW 100
+any  QUIET_HOURS
+any  QUIET_HOURS_WEEKEND
+snd  ALERT_SOUND Basso
+snd  ALERT_SOUND_LOW Basso
+snd  ALERT_SOUND_HIGH Basso
+snd  ALERT_SOUND_URGENT Basso
+num  STALE_MIN 10
+num  NIGHT_START 0
+num  NIGHT_END 6
+thr  NARROW_LOW 80
+thr  NARROW_HIGH 140
+num  TIR_TARGET 70
+num  SENSOR_DAYS 14
+flag STATS_ENABLED 1
+flag GMI_ENABLED 1
+any  MENUBAR_STYLE
+flag MENUBAR_CHART 1
+flag LOG_ENABLED 1
+any  LOG_DIR
+num  LOG_BACKFILL_MIN 20
+any  NOTE_PRESETS
+num  NOTE_RECENT 3
+any  MEAL_WORDS
+any  ACTIVITY_WORDS
+any  INSULIN_WORDS
+flag REPORT_AUTO 0
+any  REPORT_THEME
+any  PDF_BROWSER
+flag SENSOR_REPORT_ON 0
+flag DAILY_SUMMARY_ON 0
+num  DAILY_SUMMARY_HOUR 21
+flag SHORTCUT_ON 0
+any  SHORTCUT_NAME
+'
+
+# cfg_keys: CFG_KEYS = the names in the table, with a space on both sides
+cfg_keys() {
+  local ty n
+  CFG_KEYS=" "
+  while read -r ty n _; do [ -n "$n" ] && CFG_KEYS="$CFG_KEYS$n "; done <<<"$SETTINGS_TABLE"
+}
+
 parse_config_file() {
   local conf_re CFG_KEYS lineno line k v
   if [ -r "$CONF" ]; then
     conf_re='^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$'
-    CFG_KEYS=" LLU_EMAIL LLU_REGION LLU_CLIENT_VERSION GLUCOSE_LOW GLUCOSE_HIGH ALERT_LOW_ON ALERT_HIGH_ON ALERT_NODATA_MIN ALERT_REPEAT_MIN ALERT_HYST STALE_MIN LOG_ENABLED LOG_DIR LOG_BACKFILL_MIN LANG_CODE GLUCOSE_UNIT STATS_ENABLED GMI_ENABLED MENUBAR_STYLE SENSOR_DAYS ACCOUNT_TARGETS ALERT_PREDICT_MIN ALERT_SENSOR_HOURS LLU_PATIENT NOTE_PRESETS MEAL_WORDS NIGHT_START NIGHT_END ALERT_RATE_ON ALERT_RATE NARROW_LOW NARROW_HIGH REPORT_AUTO REPORT_THEME ALERT_HIGH_LONG_MIN TIR_TARGET NOTE_RECENT PDF_BROWSER ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW QUIET_HOURS QUIET_HOURS_WEEKEND ACTIVITY_WORDS INSULIN_WORDS MENUBAR_CHART ALERT_STUCK_ON ALERT_STUCK_MIN ALERT_POSTMEAL_ON ALERT_POSTMEAL_FALL SENSOR_REPORT_ON ALERT_PREDICT_ON ALERT_NODATA_ON SHORTCUT_ON SHORTCUT_NAME ALERT_SOUND ALERT_SOUND_LOW ALERT_SOUND_HIGH ALERT_SOUND_URGENT DAILY_SUMMARY_ON DAILY_SUMMARY_HOUR "
+    cfg_keys
     lineno=0
     while IFS= read -r line || [ -n "$line" ]; do
       lineno=$(( lineno + 1 ))
@@ -110,19 +188,34 @@ parse_quiet_hours() {
   printf -v "$2" %s "${out% }"
 }
 
-# apply_settings: validates every setting (the environment and the config file were merged by parse_config_file) and
-# applies the defaults; mistakes become warnings in the menu. The settings are global variables.
-apply_settings() {
-  local acc_low acc_high lo_t hi_t nd
-  # Display unit: mgdl (default) or mmol. Internally everything is mg/dL; thresholds from the config
-  # are given in the selected unit (in mmol/L with a decimal part, e.g. 3.9), and the logs stay in mg/dL.
-  case ${GLUCOSE_UNIT:-mgdl} in
-    mgdl|MGDL|mg/dL|mg) GLUCOSE_UNIT=mgdl ;;
-    mmol|MMOL|mmol/L)   GLUCOSE_UNIT=mmol ;;
-    *) cfg_warn invalid GLUCOSE_UNIT "$GLUCOSE_UNIT" mgdl; GLUCOSE_UNIT=mgdl ;;
-  esac
-  UNIT_TXT="mg/dL"; [ "$GLUCOSE_UNIT" = mmol ] && UNIT_TXT="mmol/L"
+# thr0 NAME DEFAULT [MIN MAX]: like thr, and a plain 0 is a value too (0 = off, or the same as by day).
+thr0() { if [ "${!1-}" = 0 ]; then printf -v "$1" 0; else thr "$@"; fi; }
 
+# apply_table: validates every row of SETTINGS_TABLE (the environment and the config file were merged by parse_config_file): the value, or the default
+# with a warning in the menu when it is wrong.
+apply_table() {
+  local ty n def min max d
+  while read -r ty n def min max; do
+    [ -n "$n" ] || continue
+    if [[ $def == '$'* ]]; then d=${def#\$}; def=${!d}; fi
+    # (MIN and MAX are left unquoted on purpose: when a row has none they are not passed and thr uses its own bounds)
+    # shellcheck disable=SC2086
+    case $ty in
+      flag) flag "$n" "$def" ;;
+      num)  num "$n" "$def" ;;
+      thr)  thr "$n" "$def" $min $max ;;
+      thr0) thr0 "$n" "$def" $min $max ;;
+      snd)  snd "$n" "$def" ;;
+    esac
+  done <<<"$SETTINGS_TABLE"
+}
+
+# apply_settings: validates every setting and applies the defaults; mistakes become warnings in the menu. The settings are global variables.
+# (acc_low, acc_high, nodata_on and predict_on are the defaults that rows of SETTINGS_TABLE name with a $: apply_table reads them by name)
+# shellcheck disable=SC2034
+apply_settings() {
+  local acc_low acc_high nodata_on=1 predict_on=1
+  check_unit
   # Defaults for the two thresholds: the target range set in the Libre app ("targetLow"/"targetHigh" of the
   # connection, remembered in cache/targets after the first successful fetch), unless ACCOUNT_TARGETS=0 or the
   # config sets GLUCOSE_LOW / GLUCOSE_HIGH itself. Until the first fetch (and without the app's values) 70 / 180.
@@ -135,58 +228,62 @@ apply_settings() {
       acc_low=$t_lo; acc_high=$t_hi
     fi
   fi
-  thr GLUCOSE_LOW "$acc_low"       # below = red and low alert (default 70 mg/dL = 3.9 mmol/L)
-  thr GLUCOSE_HIGH "$acc_high"     # above = orange and high alert (180 mg/dL = 10.0 mmol/L)
-  flag ALERT_LOW_ON 1
-  flag ALERT_HIGH_ON 0
-  # The yes/no switches of the predictive and the no-data alert (Tools -> Settings) sit on top of the minutes: a 0 in the config still means off,
-  # and a switch turned on while the minutes are 0 brings back the default.
-  nd=1; [ "${ALERT_NODATA_MIN:-}" = 0 ] && nd=0
-  flag ALERT_NODATA_ON "$nd"
-  num ALERT_NODATA_MIN 20     # 0 = no-data alert disabled
-  if (( ! ALERT_NODATA_ON )); then ALERT_NODATA_MIN=0; elif (( ALERT_NODATA_MIN == 0 )); then ALERT_NODATA_MIN=20; fi
-  num ALERT_REPEAT_MIN 15
-  num ALERT_SENSOR_HOURS 24   # warn once when the sensor has this many hours left (0 = off; needs SENSOR_DAYS > 0)
+  # The yes/no switches of the predictive and the no-data alert (Tools -> Alerts) sit on top of the minutes: a 0 in the config still means off.
+  [ "${ALERT_NODATA_MIN:-}" = 0 ] && nodata_on=0
+  [ "${ALERT_PREDICT_MIN:-}" = 0 ] && predict_on=0
+  apply_table
+  check_choices
+  check_limits
+  # what is used as it is, with the empty default
   LLU_PATIENT="${LLU_PATIENT:-}"   # which connection to show when the account follows several people: a number or part of the name
+  PDF_BROWSER=${PDF_BROWSER:-}     # a Chromium-based browser used for "Save as PDF" (empty = look for Chrome, Edge, Brave, Chromium)
+  SHORTCUT_NAME=${SHORTCUT_NAME:-}
+  if [ -n "$SHORTCUT_NAME" ] && { (( ${#SHORTCUT_NAME} > 80 )) || [[ $SHORTCUT_NAME == -* || $SHORTCUT_NAME == *[[:cntrl:]]* ]]; }; then
+    cfg_warn invalid SHORTCUT_NAME "${SHORTCUT_NAME//[[:cntrl:]]/}" ""; SHORTCUT_NAME=""
+  fi
+  LOG_DIR="${LOG_DIR:-}"      # empty = default directory (see below)
+  LANG_CODE="${LANG_CODE:-}"  # empty = automatic, from the macOS settings
+  EMAIL="${LLU_EMAIL:-}"
+}
+
+# check_unit: display unit, mgdl (default) or mmol. Internally everything is mg/dL; thresholds from the config
+# are given in the selected unit (in mmol/L with a decimal part, e.g. 3.9), and the logs stay in mg/dL.
+check_unit() {
+  case ${GLUCOSE_UNIT:-mgdl} in
+    mgdl|MGDL|mg/dL|mg) GLUCOSE_UNIT=mgdl ;;
+    mmol|MMOL|mmol/L)   GLUCOSE_UNIT=mmol ;;
+    *) cfg_warn invalid GLUCOSE_UNIT "$GLUCOSE_UNIT" mgdl; GLUCOSE_UNIT=mgdl ;;
+  esac
+  UNIT_TXT="mg/dL"; [ "$GLUCOSE_UNIT" = mmol ] && UNIT_TXT="mmol/L"
+}
+
+# check_choices: the settings that are one of a few words.
+check_choices() {
   case ${REPORT_THEME:-auto} in                        # the look of the reports: follow the system (auto), or always light or dark
-  auto|AUTO|Auto) REPORT_THEME=auto ;;
-  light|LIGHT|Light) REPORT_THEME=light ;;
-  dark|DARK|Dark) REPORT_THEME=dark ;;
-  *) cfg_warn invalid REPORT_THEME "$REPORT_THEME" auto; REPORT_THEME=auto ;;
-esac
-flag REPORT_AUTO 0        # save a weekly (Sunday evening) and a monthly report to report/archive and say so in a notification
-num TIR_TARGET 70             # your goal for the time in range, in per cent (0 = no goal)
-if (( TIR_TARGET > 100 )); then cfg_warn invalid TIR_TARGET "$TIR_TARGET" 100; TIR_TARGET=100; fi
-num NOTE_RECENT 3             # one-click notes: the last distinct notes you wrote (0 = none, at most 5)
-if (( NOTE_RECENT > 5 )); then cfg_warn invalid NOTE_RECENT "$NOTE_RECENT" 5; NOTE_RECENT=5; fi
-PDF_BROWSER=${PDF_BROWSER:-}  # a Chromium-based browser used for "Save as PDF" (empty = look for Chrome, Edge, Brave, Chromium)
-snd ALERT_SOUND Basso            # the sound of the alerts that are neither about a low nor a high (no data, sensor, value not changing); Tools -> Settings -> Alert sounds sets them
-snd ALERT_SOUND_LOW Basso        # ... of a low alert (also the predicted low, the fall after a meal and the fast fall)
-snd ALERT_SOUND_HIGH Basso       # ... of a high alert (also the predicted high, the long high and the fast rise)
-snd ALERT_SOUND_URGENT Basso     # ... of a reading below 54 mg/dL; it is played three times
-flag DAILY_SUMMARY_ON 0          # in the evening a notification about the day: time in range, lowest, highest, lows (needs logging) (Tools -> Settings switches it)
-num DAILY_SUMMARY_HOUR 21        # ... from this hour (0-23)
-if (( DAILY_SUMMARY_HOUR > 23 )); then cfg_warn invalid DAILY_SUMMARY_HOUR "$DAILY_SUMMARY_HOUR" 21; DAILY_SUMMARY_HOUR=21; fi
-flag SHORTCUT_ON 0              # write every fresh reading to latest.json and hand it to a Shortcut (Apple Health, home automation...) (Tools -> Settings switches it)
-SHORTCUT_NAME=${SHORTCUT_NAME:-}     # the name of the Shortcut to run with the reading (empty = only the file is written)
-if [ -n "$SHORTCUT_NAME" ] && { (( ${#SHORTCUT_NAME} > 80 )) || [[ $SHORTCUT_NAME == -* || $SHORTCUT_NAME == *[[:cntrl:]]* ]]; }; then
-  cfg_warn invalid SHORTCUT_NAME "${SHORTCUT_NAME//[[:cntrl:]]/}" ""; SHORTCUT_NAME=""
-fi
-flag SENSOR_REPORT_ON 0         # 72 hours after a new sensor was started, save a report of its first days next to the sensor before it (Tools -> Settings switches it)
-flag ALERT_POSTMEAL_ON 0      # alert when the glucose falls fast after a meal note, faster than it usually does after your meals (Tools -> Settings switches it)
-thr ALERT_POSTMEAL_FALL 40 10 300   # ... and has fallen by at least this much (in your unit) in the last 30 minutes
-flag ALERT_STUCK_ON 1       # alert when the sensor keeps showing the very same value (Tools -> Settings switches it)
-num ALERT_STUCK_MIN 45        # ... for this many minutes (at least 20; fewer is taken as 20)
-(( ALERT_STUCK_MIN < 20 )) && ALERT_STUCK_MIN=20
-num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HIGH for this many minutes without a break (0 = off)
-  flag ALERT_RATE_ON 1        # rapid-change alerts (a fall while ALERT_LOW_ON is on, a rise while ALERT_HIGH_ON is on)
-  thr ALERT_RATE 3 1 20       # ... when the glucose changes this fast (3 mg/dL per minute = 0.2 mmol/L per minute)
-  nd=1; [ "${ALERT_PREDICT_MIN:-}" = 0 ] && nd=0
-  flag ALERT_PREDICT_ON "$nd"
-  num ALERT_PREDICT_MIN 20    # predictive low alert: warn when the glucose is on course to go below the low threshold within this many minutes (0 = off)
+    auto|AUTO|Auto) REPORT_THEME=auto ;;
+    light|LIGHT|Light) REPORT_THEME=light ;;
+    dark|DARK|Dark) REPORT_THEME=dark ;;
+    *) cfg_warn invalid REPORT_THEME "$REPORT_THEME" auto; REPORT_THEME=auto ;;
+  esac
+  # Menu bar look: text (default) or image. In image mode the value is drawn as a picture (PNG),
+  # so the item has no text title that changes every minute (this helps Bartender, among others).
+  case ${MENUBAR_STYLE:-text} in
+    text|image) ;;
+    *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
+  esac
+  MENUBAR_STYLE=${MENUBAR_STYLE:-text}
+}
+
+# check_limits: what depends on more than one setting, or on a bound: a switch and the minutes of its alert, the no-data alert not before the staleness
+# threshold, the low limit below the high one, the night, the narrow range, the night and training limits, the quiet hours.
+check_limits() {
+  local lo_t hi_t
+  if (( ! ALERT_NODATA_ON )); then ALERT_NODATA_MIN=0; elif (( ALERT_NODATA_MIN == 0 )); then ALERT_NODATA_MIN=20; fi
   if (( ! ALERT_PREDICT_ON )); then ALERT_PREDICT_MIN=0; elif (( ALERT_PREDICT_MIN == 0 )); then ALERT_PREDICT_MIN=20; fi
-  thr ALERT_HYST 5 1 200     # alert hysteresis (5 mg/dL = 0.3 mmol/L)
-  num STALE_MIN 10            # a reading older than this many minutes is stale
+  (( ALERT_STUCK_MIN < 20 )) && ALERT_STUCK_MIN=20      # at least 20 minutes
+  if (( TIR_TARGET > 100 )); then cfg_warn invalid TIR_TARGET "$TIR_TARGET" 100; TIR_TARGET=100; fi
+  if (( NOTE_RECENT > 5 )); then cfg_warn invalid NOTE_RECENT "$NOTE_RECENT" 5; NOTE_RECENT=5; fi
+  if (( DAILY_SUMMARY_HOUR > 23 )); then cfg_warn invalid DAILY_SUMMARY_HOUR "$DAILY_SUMMARY_HOUR" 21; DAILY_SUMMARY_HOUR=21; fi
   # The no-data alert must not come before the staleness threshold, otherwise it could never fire
   # (a reading younger than STALE_MIN is "fresh" and subject to the threshold alerts).
   if (( ALERT_NODATA_MIN > 0 && ALERT_NODATA_MIN < STALE_MIN )); then
@@ -195,29 +292,15 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
   if (( GLUCOSE_LOW >= GLUCOSE_HIGH )); then
     fmt_into lo_t "$GLUCOSE_LOW"; fmt_into hi_t "$GLUCOSE_HIGH"; cfg_warn range GLUCOSE_LOW "$lo_t" "$hi_t"
   fi
-  # Menu bar look: text (default) or image. In image mode the value is drawn as a picture (PNG),
-  # so the item has no text title that changes every minute (this helps Bartender, among others).
-  case ${MENUBAR_STYLE:-text} in
-    text|image) ;;
-    *) cfg_warn invalid MENUBAR_STYLE "$MENUBAR_STYLE" text; MENUBAR_STYLE=text ;;
-  esac
-  MENUBAR_STYLE=${MENUBAR_STYLE:-text}
-  flag MENUBAR_CHART 1        # in the image style: a little chart of the last 24 hours in front of the value (needs logging)
   # The night of the report's "Night and day" table: from NIGHT_START to NIGHT_END (hours 0-23; it may span midnight, e.g. 22 to 6).
-  num NIGHT_START 0
-  num NIGHT_END 6
   if (( NIGHT_START > 23 || NIGHT_END > 23 || NIGHT_START == NIGHT_END )); then
     cfg_warn invalid NIGHT_START "$NIGHT_START-$NIGHT_END" "0-6"; NIGHT_START=0; NIGHT_END=6
   fi
   # The narrow range of the report ("tight range", default 80-140 mg/dL), in the selected unit.
-  thr NARROW_LOW 80
-  thr NARROW_HIGH 140
   if (( NARROW_LOW >= NARROW_HIGH )); then
     cfg_warn invalid NARROW_LOW "$NARROW_LOW-$NARROW_HIGH" "80-140"; NARROW_LOW=80; NARROW_HIGH=140
   fi
   # Other limits for the alerts (and the colour of the value) during the night, NIGHT_START to NIGHT_END: 0 or empty = the same as by day.
-  thr ALERT_LOW_NIGHT 0
-  thr ALERT_HIGH_NIGHT 0
   if (( ALERT_LOW_NIGHT > 0 && ALERT_LOW_NIGHT >= GLUCOSE_HIGH )); then fmt_into lo_t "$ALERT_LOW_NIGHT"; cfg_warn invalid ALERT_LOW_NIGHT "$lo_t" 0; ALERT_LOW_NIGHT=0; fi
   if (( ALERT_HIGH_NIGHT > 0 && ALERT_HIGH_NIGHT <= GLUCOSE_LOW )); then fmt_into hi_t "$ALERT_HIGH_NIGHT"; cfg_warn invalid ALERT_HIGH_NIGHT "$hi_t" 0; ALERT_HIGH_NIGHT=0; fi
   if (( ALERT_LOW_NIGHT > 0 && ALERT_HIGH_NIGHT > 0 && ALERT_LOW_NIGHT >= ALERT_HIGH_NIGHT )); then
@@ -228,17 +311,8 @@ num ALERT_HIGH_LONG_MIN 120   # alert when the glucose has been above GLUCOSE_HI
   parse_quiet_hours QUIET_HOURS QUIET_DAY
   parse_quiet_hours QUIET_HOURS_WEEKEND QUIET_WEEKEND
   QUIET_NOW=0; QUIET_END=""
-  # Training mode (Alerts -> Training mode): while it lasts the low alert (and the colour of the value) is at TRAINING_LOW, if that is higher than the usual limit;
+  # Training mode (Alerts -> Training): while it lasts the low alert (and the colour of the value) is at TRAINING_LOW, if that is higher than the usual limit;
   # 0 = the training mode changes nothing.
-  if [ "${TRAINING_LOW:-}" != 0 ]; then thr TRAINING_LOW 100; fi
   if (( TRAINING_LOW >= GLUCOSE_HIGH )); then fmt_into lo_t "$TRAINING_LOW"; cfg_warn invalid TRAINING_LOW "$lo_t" 0; TRAINING_LOW=0; fi
   A_LOW=$GLUCOSE_LOW; A_HIGH=$GLUCOSE_HIGH       # the limits in force now (set_alert_limits changes them at night)
-  num SENSOR_DAYS 14        # sensor wear time in days, for the sensor line (0 = hide it)
-  flag STATS_ENABLED 1
-  flag GMI_ENABLED 1
-  flag LOG_ENABLED 1
-  num LOG_BACKFILL_MIN 20     # a log gap longer than this many minutes is filled from the server history (0 = off)
-  LOG_DIR="${LOG_DIR:-}"      # empty = default directory (see below)
-  LANG_CODE="${LANG_CODE:-}"  # empty = automatic, from the macOS settings
-  EMAIL="${LLU_EMAIL:-}"
 }

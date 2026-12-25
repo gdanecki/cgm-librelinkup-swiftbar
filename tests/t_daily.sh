@@ -25,7 +25,7 @@ test_the_summary() {
   assert_eq "$(notes)" "0" "before 21:00: not yet"
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 DAILY_SUMMARY_ON=1 NOW_FIX=$ev >/dev/null
   assert_eq "$(notes)" "1" "from 21:00: the summary"
-  assert_contains "$(cat "$SB/alerts.log")" "Daily summary | In range 81%, lowest 60, highest 200 mg/dL, lows: 1" "the time in range, the extremes and the lows"
+  assert_contains "$(settle; cat "$SB/alerts.log")" "Daily summary | In range 81%, lowest 60, highest 200 mg/dL, lows: 1" "the time in range, the extremes and the lows"
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 DAILY_SUMMARY_ON=1 NOW_FIX=$((ev + 60)) >/dev/null
   assert_eq "$(notes)" "1" "once a day"
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 DAILY_SUMMARY_ON=1 DAILY_SUMMARY_HOUR=22 NOW_FIX="$(ep_of '2026-12-21 21:30')" >/dev/null
@@ -37,7 +37,7 @@ test_the_summary() {
 test_mmol_and_polish() {
   day_log
   plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 DAILY_SUMMARY_ON=1 GLUCOSE_UNIT=mmol LANG_CODE=pl NOW_FIX="$(ep_of '2026-12-20 21:30')" >/dev/null
-  assert_contains "$(cat "$SB/alerts.log")" "Podsumowanie dnia | W zakresie 80%, najniższy 3.3, najwyższy 11.1 mmol/L, niskie: 1" "in the unit and the language"
+  assert_contains "$(settle; cat "$SB/alerts.log")" "Podsumowanie dnia | W zakresie 80%, najniższy 3.3, najwyższy 11.1 mmol/L, niskie: 1" "in the unit and the language"
 }
 
 test_the_switch_in_the_menu() {

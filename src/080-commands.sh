@@ -134,7 +134,7 @@ ask_choice() {
 # none; comments and the other keys stay. The file is written to a temporary file and moved into place.
 config_set() {
   local key=$1 val=$2 line done=0 tmp="$CONF.tmp.$$"
-  local ok_val='^[A-Za-z0-9._@+%:;-]*$'                   # (in a variable: a ";" would end a pattern written inside [[ ]])
+  local ok_val=${3:-'^[A-Za-z0-9._@+%:;-]*$'}              # (in a variable: a ";" would end a pattern written inside [[ ]]); a caller may allow more, for text
   [[ $key =~ ^[A-Z_]+$ && $val =~ $ok_val ]] || return 1
   ensure_dir "${CONF%/*}" || return 1
   {
@@ -151,13 +151,14 @@ config_set() {
   if ! mv "$tmp" "$CONF" 2>/dev/null; then rm -f "$tmp"; return 1; fi
 }
 
-# `script --toggle KEY` (Tools -> Settings): flips a yes/no setting of the config file (only the ones listed here) and ends; the menu refreshes itself.
+# `script --toggle KEY` (the check boxes of the menu): flips a yes/no setting of the config file (only the ones in TOGGLE_KEYS) and ends; the menu refreshes itself.
+TOGGLE_KEYS="MENUBAR_CHART ALERT_LOW_ON ALERT_HIGH_ON ALERT_PREDICT_ON ALERT_NODATA_ON ALERT_STUCK_ON ALERT_POSTMEAL_ON REPORT_AUTO SENSOR_REPORT_ON DAILY_SUMMARY_ON SHORTCUT_ON"
 toggle_cmd() {
-  case $1 in
-    MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON)
-      config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }; return 0 ;;
-  esac
-  echo "usage: --toggle MENUBAR_CHART|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|SENSOR_REPORT_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|REPORT_AUTO|SHORTCUT_ON|DAILY_SUMMARY_ON" >&2; return 1
+  if [ -n "${1:-}" ] && [[ " $TOGGLE_KEYS " == *" $1 "* ]]; then
+    config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }
+    return 0
+  fi
+  echo "usage: --toggle ${TOGGLE_KEYS// /|}" >&2; return 1
 }
 
 # convert_thresholds UNIT: the settings that hold a glucose value in the user's unit (the limits, the night and training limits, the narrow range, the rates)
@@ -173,7 +174,25 @@ convert_thresholds() {
   done
 }
 
-# `script --set KEY VALUE` (Tools -> Settings -> Unit, Low limit, High limit, Alert sounds): writes one setting that is chosen from a list in the menu. Only these
+# `script --meal-word WORD` (Notes -> More… -> Count as a meal): adds the word to MEAL_WORDS in the config file (the list in force now, then the word); only a word that
+# meal_word_ok allows, and not one that is a meal word already. The value may hold letters of any language, so the file is written with a wider pattern than the
+# usual one (still nothing a config line or a menu line could mistake for something else).
+meal_word_cmd() {
+  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re
+  meal_word_ok "$w" || { echo "not a word for meals: $w" >&2; return 1; }
+  is_meal_note "$w" && return 0
+  [ -n "$list" ] && list="$list;"
+  re='^[^[:cntrl:]"'"'"'\\`$|<>&#=]*$'
+  config_set MEAL_WORDS "$list$w" "$re" || { echo "cannot write $CONF" >&2; return 1; }
+}
+
+# `script --play SOUND` (Alerts -> Alert sounds -> Listen): plays a sound once, changes nothing.
+play_cmd() {
+  [[ ${1:-} =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $1 "* ]] || { echo "not a sound: ${1:-}" >&2; return 1; }
+  play_sound "$1" 1
+}
+
+# `script --set KEY VALUE` (Tools -> Settings -> Unit, Low limit, High limit; Alerts -> Alert sounds): writes one setting that is chosen from a list in the menu. Only these
 # keys and only valid values: GLUCOSE_UNIT (mgdl or mmol; the other limits in the file are converted), GLUCOSE_LOW and GLUCOSE_HIGH (in the unit in use, the low below
 # the high), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
 set_cmd() {
@@ -274,6 +293,8 @@ dispatch_mode() {
     --setup) setup_cmd ;;
     --toggle) toggle_cmd "${2:-}" ;;
     --set) set_cmd "${2:-}" "${3:-}" ;;
+    --play) play_cmd "${2:-}" ;;
+    --meal-word) meal_word_cmd "${2:-}" ;;
     *) return 0 ;;                       # no mode: SwiftBar's normal refresh
   esac
   exit $?                                # the mode is done: its status is the status of the script

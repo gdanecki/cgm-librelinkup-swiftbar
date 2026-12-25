@@ -1,22 +1,41 @@
 # --- main -----------------------------------------------------------------------------------------------------
-# main: the normal run (a SwiftBar refresh): checks, fetch (sign in when needed), the reading, the log, the alerts and the menu.
+# The normal run (a SwiftBar refresh): checks, fetch (sign in when needed), the reading, the log, the alerts and the menu, one function for each (main below runs them).
 # Everything above only defines functions and reads the settings, so a test can source this file without running a refresh;
 # the line at the very end starts main only when the file is run as a script.
+# error_screen LINE...: the menu of a run that has nothing to show: the "?" title, the lines, the footer; and the end of the run.
+error_screen() {
+  echo "🩸 ?"; echo "---"
+  (( $# )) && printf '%s\n' "$@"
+  print_footer
+  exit 0
+}
+
+# main: the stages of a refresh, in order. Each stage ends the run itself (error_screen) when there is nothing to go on with.
 main() {
   dispatch_mode "$@"
   set_alert_limits
   set_quiet_now
-  # jq does all the JSON work; without it nothing else can succeed, so say so plainly.
-  if ! command -v jq >/dev/null 2>&1; then
-    echo "🩸 ?"; echo "---"; echo "$T_ERR_NOJQ"; print_footer; exit 0
-  fi
+  main_check
+  main_fetch
+  main_patient
+  main_reading
+  main_times
+  main_log
+  main_alerts
+  main_menu
+}
 
+# main_check: what has to be there at all: jq does all the JSON work, and an e-mail address.
+main_check() {
+  command -v jq >/dev/null 2>&1 || error_screen "$T_ERR_NOJQ"
   if [ -z "$EMAIL" ]; then
-    echo "🩸 ?"; echo "---"; echo "$T_NO_EMAIL"
-    if [[ $SELF == /* ]] && safe_path "$SELF"; then echo "$T_TOOL_SETUP | shell=$SELF param1=--setup terminal=false refresh=true"; fi
-    print_footer; exit 0
+    if [[ $SELF == /* ]] && safe_path "$SELF"; then error_screen "$T_NO_EMAIL" "$T_TOOL_SETUP | shell=$SELF param1=--setup terminal=false refresh=true"; fi
+    error_screen "$T_NO_EMAIL"
   fi
+}
 
+# main_fetch: the reply of the server, signing in when it is needed (only when the token is missing or was rejected).
+main_fetch() {
   HTTP_CODE=""; HTTP_BODY=""; reason=""; BACKOFF_LEFT=""; LOGIN_CODE=""
   [ -f "$CACHE" ] && fetch
   data=$HTTP_BODY
@@ -34,22 +53,19 @@ main() {
       fi
     fi
   fi
+}
 
-  # LLU_PATIENT names nobody (or several people): say so instead of showing someone else's glucose.
+# main_patient: whose data this is. LLU_PATIENT names nobody (or several people): say so instead of showing someone else's glucose. The caches hold one
+# person's data (last reading, change, recent readings, sensor, target range, alert state); when the person changes (the first connection is replaced, or
+# LLU_PATIENT is edited while there is no connection and the reply cannot say who it is), they are dropped, so nothing of the previous person is shown as
+# "last known" or compared with the new readings. cache/patient holds the id of the person and the LLU_PATIENT it was chosen with.
+main_patient() {
+  local sel_txt prev_pid="" prev_sel="" reset
   if [ -n "$patient_err" ]; then
     sel_txt=${LLU_PATIENT//|/ }; sel_txt=${sel_txt//[[:cntrl:]]/}; sel_txt=${sel_txt:0:40}
-    echo "🩸 ?"; echo "---"
-    echo "$(tr_ "$T_ERR_PATIENT" "p=$sel_txt" "n=$patient_n") | color=red"
-    echo "$patient_list"
-    print_footer; exit 0
+    error_screen "$(tr_ "$T_ERR_PATIENT" "p=$sel_txt" "n=$patient_n") | color=red" "$patient_list"
   fi
-
-  # The caches hold one person's data (last reading, change, recent readings, sensor, target range, alert state). When the
-  # person changes (the first connection is replaced, or LLU_PATIENT is edited while there is no connection and the reply
-  # cannot say who it is), they are dropped, so nothing of the previous person is shown as "last known" or compared with
-  # the new readings. cache/patient holds the id of the person and the LLU_PATIENT it was chosen with.
   PATIENT_FILE="$CACHE_DIR/patient"
-  prev_pid=""; prev_sel=""
   [ -r "$PATIENT_FILE" ] && { IFS= read -r prev_pid; IFS= read -r prev_sel; } < "$PATIENT_FILE"
   if [ -n "$prev_pid" ]; then
     reset=""
@@ -63,17 +79,18 @@ main() {
   if [[ $pid =~ ^[A-Za-z0-9-]{1,64}$ ]] && [ "$prev_pid $prev_sel" != "$pid $LLU_PATIENT" ]; then
     ensure_dir "$CACHE_DIR"; printf '%s\n%s\n' "$pid" "$LLU_PATIENT" > "$PATIENT_FILE" 2>/dev/null
   fi
+}
 
-  # No reply (network, API, sign-in): show the last known reading marked "offline".
+# main_reading: the reading to show: the fresh one, or (no reply: network, API, sign-in) the last known one marked "offline"; its fields are checked, and
+# a fresh one is kept for the next refresh.
+main_reading() {
   offline=""
   if [ -z "$m" ]; then
     [ -n "$reason" ] || reason=$(derive_reason)
     # remember what the server said, unless this run made no new request about it (the sign-in pause)
     case $reason in rejected|terms|network|ratelimit|server|noconn|unknown) [ -n "${HTTP_URL:-}" ] && [ -z "$BACKOFF_LEFT" ] && save_exchange ;; esac
     m=""; [ -r "$LAST" ] && read -r m < "$LAST"
-    if [ -z "$m" ]; then
-      echo "🩸 ?"; echo "---"; echo "$T_NO_DATA"; err_line "$(reason_text)"; print_footer; exit 0
-    fi
+    [ -n "$m" ] || error_screen "$T_NO_DATA" "$(err_line "$(reason_text)")"
     offline=1
   fi
 
@@ -82,9 +99,7 @@ main() {
 
   # API data is untrusted: bash treats values in (( )) and in array indexes as arithmetic expressions
   # (which may contain $(...)), so before use they must be plain numbers.
-  if ! [[ $val =~ ^[0-9]{1,4}$ ]]; then
-    echo "🩸 ?"; echo "---"; echo "$T_BAD_READING"; print_footer; exit 0
-  fi
+  [[ $val =~ ^[0-9]{1,4}$ ]] || error_screen "$T_BAD_READING"
   val=$(( 10#$val ))                   # no interpretation of leading zeros as octal
   [[ $trend =~ ^[1-5]$ ]] || trend=0   # unknown trend => "?"
 
@@ -96,7 +111,10 @@ main() {
     # Temporary file with the PID: parallel runs (manual + automatic refresh) do not overwrite each other's data.
     { printf '%s\n' "$m" > "$LAST.tmp.$$" && mv "$LAST.tmp.$$" "$LAST"; } 2>/dev/null || rm -f "$LAST.tmp.$$"
   fi
+}
 
+# main_times: the arrow, and the age of the reading with the forms of its time (for the log, the menu and the alerts).
+main_times() {
   arrows=("?" "↓" "↘" "→" "↗" "↑")
   arrow=${arrows[$trend]}
   age=""; epoch=""; d_iso=""; t_hm=""; d_file=""; when_txt="?"
@@ -107,7 +125,11 @@ main() {
     IFS='|' read -r d_iso t_hm d_file when_txt <<<"$(date -r "$epoch" '+%Y-%m-%d|%H:%M|%d-%m-%Y|%d-%m-%Y %H:%M:%S' 2>/dev/null)"
     [ -n "$when_txt" ] || when_txt="?"
   fi
+}
 
+# main_log: the displayed form of the value, the change since the last reading, and the log of a fresh reading with what hangs on it (the automatic
+# reports, the Shortcut, the summary of the day).
+main_log() {
   # The displayed form of the value (mg/dL or mmol/L) for the menu bar, alerts and the dropdown.
   fmt_into vtxt "$val"
   delta_txt=""
@@ -122,7 +144,11 @@ main() {
     export_latest
     auto_daily_summary
   fi
+}
 
+# main_alerts: how old the reading is in words (age_txt, stale), the offline warning, and the alerts: the threshold alerts for a fresh reading, the no-data
+# alert when there is none.
+main_alerts() {
   age_short=""
   if [ -z "$age" ]; then
     age_txt="$T_AGE_UNKNOWN"; stale=" ⚠️"
@@ -157,7 +183,10 @@ main() {
     else check_nodata_alert "$age"; fi
   fi
   (( ALERT_SENSOR_HOURS > 0 && SENSOR_DAYS > 0 )) && check_sensor_alert
+}
 
+# main_menu: the menu bar title and the dropdown: the reading, the Info rows, the lines about a snooze, a quiet time, a training or no connection, the footer.
+main_menu() {
   color=""
   (( val < A_LOW ))  && color=" | color=red"
   (( val > A_HIGH )) && color=" | color=orange"
@@ -187,7 +216,8 @@ main() {
   elif [ -n "$stale" ]; then
     echo "$T_STALE_MSG | color=red"
   fi
-  stats_txt=$(print_stats); [ -n "$stats_txt" ] && info_row "$stats_txt"       # "Last 24 h" is a submenu of Info, in Tools
+  stats_txt=$(print_stats today); [ -n "$stats_txt" ] && info_row "$stats_txt"       # "Today" and "Last 24 h" are submenus of Info, in Tools
+  stats_txt=$(print_stats); [ -n "$stats_txt" ] && info_row "$stats_txt"
   print_gmi
   print_footer
   exit 0

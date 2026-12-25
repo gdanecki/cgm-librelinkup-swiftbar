@@ -274,11 +274,11 @@ T_REP_TIP_MEDIAN="mediana"
 T_REP_TIP_READINGS="odczytów"
 T_ALERT_STUCK_TITLE="Wartość się nie zmienia"
 T_ALERT_STUCK_MSG="Odczyt wynosi {v} {u} od {t} bez zmiany. Sensor może się zawiesić albo nie mierzyć; jeśli masz wątpliwości, sprawdź to inaczej."
-T_TOOL_STUCK="Alarm: wartość się nie zmienia"
+T_TOOL_STUCK="Wartość się nie zmienia"
 T_ALERT_LONGHIGH_TITLE="Glikemia wysoka od dłuższego czasu"
 T_ALERT_LONGHIGH_MSG="{v} {u} {a}: powyżej {hi} {u} od {t}"
 T_TOOL_SETTINGS="Ustawienia"
-T_TOOL_CHART="Wykres w menu głównym"
+T_TOOL_CHART="Wykres na pasku menu"
 T_TOOL_SETUP="Konfiguracja…"
 T_SETUP_TITLE="Konfiguracja LibreLinkUp"
 T_SETUP_EMAIL="Adres e-mail konta LibreLinkUp (obserwującego):"
@@ -443,7 +443,7 @@ T_TRAINING_NOTE="Trening {n} min"
 T_ALERT_POSTMEAL_TITLE="Szybki spadek po posiłku"
 T_ALERT_POSTMEAL_MSG="{v} {u} {a}: spadek o {d} {u} w ostatnich 30 minutach, po posiłku o {t} ({n})."
 T_ALERT_POSTMEAL_USUAL="Po Twoich posiłkach największy spadek w 30 minut to zwykle {x} {u}."
-T_TOOL_POSTMEAL="Alarm: spadek po posiłku"
+T_TOOL_POSTMEAL="Spadek po posiłku"
 
 # raport po zmianie sensora
 T_SC_TITLE="Raport po zmianie sensora"
@@ -459,7 +459,7 @@ T_SC_TOOEARLY="Obecny sensor ma mniej niż 6 godzin: za wcześnie na porównanie
 T_SC_NODATA="W logu nie ma odczytów obecnego sensora."
 T_SC_AUTO="Raport z pierwszych dni sensora uruchomionego {d} jest gotowy (Raporty -> Otwórz zapisane raporty)."
 T_TOOL_SENSORREPORT="Raport po zmianie sensora"
-T_TOOL_SENSORREPORT_AUTO="Raport po zmianie sensora (automatyczny)"
+T_TOOL_SENSORREPORT_AUTO="Raport po zmianie sensora"
 
 # setup: the goal, the quiet hours and the limits
 T_SETUP_MORE="Ustawić też cel czasu w zakresie, godziny ciszy i limity (trening, noc)?"
@@ -471,8 +471,8 @@ T_SETUP_NIGHTHIGH="Limit alarmu wysokiej glikemii w nocy, w {u} (puste = jak w d
 T_SETUP_BADNUM="Jedna z odpowiedzi jest niepoprawna: cel to liczba od 0 do 100, limity to liczby (kropka dla ułamków), godziny ciszy to GG:MM-GG:MM. Nic nie zapisano."
 
 # Tools -> Settings: more switches
-T_TOOL_PREDICT="Alarm: przewidywany spadek lub wzrost"
-T_TOOL_NODATA="Alarm: brak danych"
+T_TOOL_PREDICT="Przewidywany spadek lub wzrost"
+T_TOOL_NODATA="Brak danych"
 T_TOOL_REPORTAUTO="Raport tygodniowy i miesięczny"
 T_TOOL_SHORTCUT="Wysyłaj odczyty do Skrótów"
 
@@ -498,3 +498,22 @@ T_DR_SC_NONAME="Skróty: brak SHORTCUT_NAME, zapisywany jest tylko latest.json"
 T_DR_SC_NOCMD="Skróty: brak polecenia shortcuts (ma je macOS 12 i nowszy), zapisywany jest tylko latest.json"
 T_DR_SC_FOUND="Skróty: Skrót '{n}' istnieje"
 T_DR_SC_MISSING="Skróty: nie ma Skrótu o nazwie '{n}' (lista: shortcuts list)"
+
+# Today, listening to a sound
+T_TODAY_TITLE="Dziś"
+T_SOUND_LISTEN="Posłuchaj (bez wyboru)"
+
+# health in the menu, hint in the report
+T_HEALTH_OK="wszystko w porządku"
+T_HEALTH_N="do sprawdzenia: {n}"
+T_REP_MEALS_HINT="Brak sekcji o posiłkach i wykresu glukozy po posiłkach: potrzebne są co najmniej 3 notatki ze słowem posiłku ({w}), wokół których są odczyty; w tym okresie jest ich {n}."
+
+# Alerts menu
+T_TOOL_ALERT_LOW="Niska glukoza"
+T_TOOL_ALERT_HIGH="Wysoka glukoza"
+
+# why a part of the report is missing
+T_REP_CMP_NONE="Brak porównania z poprzednim okresem: w logu nie ma z niego odczytów."
+T_AN_HINT_WEEKDAY="Najtrudniejszy dzień tygodnia pojawia się, gdy co najmniej pięć dni tygodnia ma po trzy dni z odczytami, czyli przy okresie około trzech tygodni lub dłuższym."
+
+T_TOOL_MEALWORDS="Licz jako posiłek"

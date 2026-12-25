@@ -20,6 +20,12 @@ test_config_syntax_is_forgiving_but_safe() {
   assert_no_file /tmp/cgm-pwn3 "backticks are not executed either"
 }
 
+test_night_limits_of_zero_are_not_a_mistake() {
+  local out; out=$(plug FK_NO_RENDER=1 ALERT_LOW_NIGHT=0 ALERT_HIGH_NIGHT=0 TRAINING_LOW=0)
+  assert_not_contains "$out" "Config:" "a 0 is how the setup writes \"the same as by day\": no warning"
+  assert_contains "$(plug FK_NO_RENDER=1 ALERT_LOW_NIGHT=abc)" "invalid value of ALERT_LOW_NIGHT ('abc')" "a word is still one"
+}
+
 test_config_warnings_are_shown() {
   conf 'GLUCOSE_LOWW=60' 'this is garbage' 'GLUCOSE_LOW=abc' 'ALERT_LOW_ON=maybe' 'LLU_REGION=mars' 'ALERT_NODATA_MIN=3' 'MENUBAR_STYLE=banana' 'LLU_CLIENT_VERSION=4;rm'
   local out; out=$(plug LLU_CONFIG=$SB/conf)

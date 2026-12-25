@@ -134,8 +134,8 @@ test_open_writes_a_private_file_and_opens_it() {
 
 test_diagnostics_menu_entry() {
   local out; out=$(plug LOG_ENABLED=1)
-  assert_contains "$out" "--Diagnostics | shell=$SB/plugin.sh param1=--doctor param2=--open terminal=false" "Tools -> Diagnostics"
-  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Diagnostyka | shell=" "Polish"
+  assert_contains "$out" "--Diagnostics: all fine | shell=$SB/plugin.sh param1=--doctor param2=--open terminal=false" "Tools -> Diagnostics, with the state beside it"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Diagnostyka: wszystko w porządku | shell=" "Polish"
 }
 
 test_features_are_checked() {

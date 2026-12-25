@@ -274,11 +274,11 @@ T_REP_TIP_MEDIAN="median"
 T_REP_TIP_READINGS="readings"
 T_ALERT_STUCK_TITLE="Value not changing"
 T_ALERT_STUCK_MSG="The reading has been {v} {u} for {t} without a change. The sensor may be stuck or not measuring; if unsure, check it another way."
-T_TOOL_STUCK="Alert: value not changing"
+T_TOOL_STUCK="Value not changing"
 T_ALERT_LONGHIGH_TITLE="Glucose high for a long time"
 T_ALERT_LONGHIGH_MSG="{v} {u} {a}: above {hi} {u} for {t}"
 T_TOOL_SETTINGS="Settings"
-T_TOOL_CHART="Chart in the main menu"
+T_TOOL_CHART="Chart in the menu bar"
 T_TOOL_SETUP="Setup…"
 T_SETUP_TITLE="LibreLinkUp setup"
 T_SETUP_EMAIL="The e-mail address of your LibreLinkUp (follower) account:"
@@ -443,7 +443,7 @@ T_TRAINING_NOTE="Training {n} min"
 T_ALERT_POSTMEAL_TITLE="Falling fast after a meal"
 T_ALERT_POSTMEAL_MSG="{v} {u} {a}: down {d} {u} in the last 30 minutes, after a meal at {t} ({n})."
 T_ALERT_POSTMEAL_USUAL="After your meals the biggest fall in 30 minutes is usually {x} {u}."
-T_TOOL_POSTMEAL="Alert: fall after a meal"
+T_TOOL_POSTMEAL="Fall after a meal"
 
 # sensor change report
 T_SC_TITLE="Sensor change report"
@@ -471,8 +471,8 @@ T_SETUP_NIGHTHIGH="High alert limit at night, in {u} (empty = the same as by day
 T_SETUP_BADNUM="One of the answers is not valid: the goal is a number from 0 to 100, the limits are numbers (a dot for decimals), the quiet hours are HH:MM-HH:MM. Nothing was saved."
 
 # Tools -> Settings: more switches
-T_TOOL_PREDICT="Alert: predicted low or high"
-T_TOOL_NODATA="Alert: no data"
+T_TOOL_PREDICT="Predicted low or high"
+T_TOOL_NODATA="No data"
 T_TOOL_REPORTAUTO="Weekly and monthly report"
 T_TOOL_SHORTCUT="Send readings to Shortcuts"
 
@@ -498,3 +498,22 @@ T_DR_SC_NONAME="Shortcuts: no SHORTCUT_NAME, only latest.json is written"
 T_DR_SC_NOCMD="Shortcuts: the shortcuts command is missing (macOS 12 or newer has it), only latest.json is written"
 T_DR_SC_FOUND="Shortcuts: the Shortcut '{n}' exists"
 T_DR_SC_MISSING="Shortcuts: there is no Shortcut named '{n}' (see the list with: shortcuts list)"
+
+# Today, listening to a sound
+T_TODAY_TITLE="Today"
+T_SOUND_LISTEN="Listen (without choosing)"
+
+# health in the menu, hint in the report
+T_HEALTH_OK="all fine"
+T_HEALTH_N="{n} to check"
+T_REP_MEALS_HINT="There is no meal section and no chart of the glucose after meals: they need at least 3 notes with a meal word ({w}) that have readings around them; this period has {n}."
+
+# Alerts menu
+T_TOOL_ALERT_LOW="Low glucose"
+T_TOOL_ALERT_HIGH="High glucose"
+
+# why a part of the report is missing
+T_REP_CMP_NONE="No comparison with the previous period: the log has no readings for it."
+T_AN_HINT_WEEKDAY="The hardest day of the week appears when at least five weekdays have three days of readings each, so a period of about three weeks or more."
+
+T_TOOL_MEALWORDS="Count as a meal"

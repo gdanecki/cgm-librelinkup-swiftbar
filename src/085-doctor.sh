@@ -1,24 +1,18 @@
 # --- Commands ---
 # Commands: --doctor, the diagnostics of the installation and the connection.
 
-# `script --doctor [--open]`: checks the installation and the connection and prints a report (--open writes it to
-# report/doctor.txt and opens it in the default text editor: Tools -> Diagnostics). Every line starts with OK, WARN, FAIL or
-# INFO; the exit status is 1 when something FAILs. The report is meant to be pasted into a bug report: the e-mail is masked
-# and no secret is printed (not the password, not the token). The only request it makes is the one a refresh makes anyway.
-# The words after OK / WARN / FAIL / INFO and the headings of the sections are in the language of the menu (the T_DR_* texts); the four status words at the
-# start of a line are not translated, so a report can be searched and compared whatever the language is.
-doctor_cmd() {
-  local out="" nfail=0 nwarn=0 p i f d mode sz n ep age t code rc
-  dr_ok()   { out="$out$(printf 'OK    %s' "$1")"$'\n'; }
-  dr_info() { out="$out$(printf 'INFO  %s' "$1")"$'\n'; }
-  dr_warn() { out="$out$(printf 'WARN  %s' "$1")"$'\n'; nwarn=$(( nwarn + 1 )); }
-  dr_fail() { out="$out$(printf 'FAIL  %s' "$1")"$'\n'; nfail=$(( nfail + 1 )); }
-  dr_head() { out="$out"$'\n'"== $1"$'\n'; }
-  dr_t()    { tr_ "$@"; }      # a text of the report, in the language of the menu
-  dr_age()  { local s=$(( NOW - $1 )); (( s < 0 )) && s=0; if (( s < 3600 )); then tr_ "$T_DR_AGO_MIN" "n=$(( s / 60 ))"; elif (( s < 172800 )); then tr_ "$T_DR_AGO_H" "n=$(( s / 3600 ))"; else tr_ "$T_DR_AGO_D" "n=$(( s / 86400 ))"; fi; }
+# The helpers of the report: they add a line (or a heading) to `out` and count the warnings and failures; out, nfail and nwarn are the variables of doctor_cmd.
+dr_ok()   { out="$out$(printf 'OK    %s' "$1")"$'\n'; }
+dr_info() { out="$out$(printf 'INFO  %s' "$1")"$'\n'; }
+dr_warn() { out="$out$(printf 'WARN  %s' "$1")"$'\n'; nwarn=$(( nwarn + 1 )); }
+dr_fail() { out="$out$(printf 'FAIL  %s' "$1")"$'\n'; nfail=$(( nfail + 1 )); }
+dr_head() { out="$out"$'\n'"== $1"$'\n'; }
+dr_t()    { tr_ "$@"; }      # a text of the report, in the language of the menu
+dr_age()  { local s=$(( NOW - $1 )); (( s < 0 )) && s=0; if (( s < 3600 )); then tr_ "$T_DR_AGO_MIN" "n=$(( s / 60 ))"; elif (( s < 172800 )); then tr_ "$T_DR_AGO_H" "n=$(( s / 3600 ))"; else tr_ "$T_DR_AGO_D" "n=$(( s / 86400 ))"; fi; }
 
-  out="$(dr_t "$T_DR_TITLE" "v=$VERSION" "t=$(date '+%Y-%m-%d %H:%M')")"$'\n'"$T_DR_SAFE"$'\n'
-
+# dr_section_system: the section "system" of the report.
+dr_section_system() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_SYSTEM"
   dr_info "$(dr_t "$T_DR_SYS" "os=$(sw_vers -productVersion 2>/dev/null || echo '?')" "arch=$(uname -m 2>/dev/null)" "bash=$BASH_VERSION" "lang=${LANG_CODE:-?}")"
   if [[ $BASH_VERSION == 3.2* ]]; then dr_ok "$T_DR_BASH_OK"
@@ -30,7 +24,11 @@ doctor_cmd() {
   for p in iconv afplay open; do
     if f=$(command -v "$p" 2>/dev/null); then dr_ok "$p: $f"; else dr_warn "$(dr_t "$T_DR_TOOL_OPT" "p=$p")"; fi
   done
+}
 
+# dr_section_plugin: the section "plugin" of the report.
+dr_section_plugin() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_PLUGIN"
   local me=$SELF; [[ $me == /* ]] || me="$PWD/${me#./}"
   dr_info "$(dr_t "$T_DR_SCRIPT" "p=$me")"
@@ -40,7 +38,11 @@ doctor_cmd() {
   if [ -n "$I18N_DIR" ]; then dr_ok "$(dr_t "$T_DR_I18N_OK" "d=$I18N_DIR")"; else dr_warn "$T_DR_I18N_NO"; fi
   if (( ${#WK[@]} == 0 )); then dr_ok "$T_DR_CFG_OK"
   else for i in "${!WK[@]}"; do dr_warn "$(dr_t "$T_DR_CFG_W" "t=$(cfg_warn_text "$i")")"; done; fi
+}
 
+# dr_section_settings: the section "settings" of the report.
+dr_section_settings() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_SETTINGS"
   if [ -r "$CONF" ]; then dr_ok "$(dr_t "$T_DR_CONF_OK" "f=$CONF")"; else dr_warn "$(dr_t "$T_DR_CONF_NO" "f=$CONF")"; fi
   if [ -z "$EMAIL" ]; then dr_fail "$T_DR_EMAIL_NO"
@@ -50,7 +52,11 @@ doctor_cmd() {
     if security find-generic-password -s librelinkup -a "$EMAIL" >/dev/null 2>&1; then dr_ok "$T_DR_PW_OK"
     else dr_fail "$T_DR_PW_NO"; fi
   fi
+}
 
+# dr_section_folders: the section "folders" of the report.
+dr_section_folders() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_FOLDERS"
   for d in "$BASE" "$CACHE_DIR" ${LOG_DIR:+"$LOG_DIR"}; do
     if [ ! -d "$d" ]; then dr_warn "$(dr_t "$T_DR_DIR_NONE" "d=$d")"; continue; fi
@@ -58,7 +64,11 @@ doctor_cmd() {
     if ( : > "$d/.doctor.$$" ) 2>/dev/null; then rm -f "$d/.doctor.$$"; dr_ok "$(dr_t "$T_DR_DIR_OK" "d=$d" "m=${mode:-?}")"; else dr_fail "$(dr_t "$T_DR_DIR_RO" "d=$d")"; fi
     [[ ${mode:-700} =~ ..[1-7]|.[1-7]. ]] && dr_warn "$(dr_t "$T_DR_DIR_OPEN" "d=$d" "m=$mode")"
   done
+}
 
+# dr_section_server: the section "server" of the report.
+dr_section_server() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_SERVER"
   if [ -z "$EMAIL" ]; then dr_info "$T_DR_SRV_NOMAIL"
   elif command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
@@ -78,7 +88,11 @@ doctor_cmd() {
       *)   dr_fail "$(dr_t "$T_DR_SRV_UNEXPECTED" "c=$code")" ;;
     esac
   else dr_info "$T_DR_SRV_NOTOOLS"; fi
+}
 
+# dr_section_session: the section "session" of the report.
+dr_section_session() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_SESSION"
   if [ -f "$CACHE" ]; then dr_ok "$(dr_t "$T_DR_TOKEN_OK" "a=$(dr_age "$(stat -f %m "$CACHE" 2>/dev/null || echo "$NOW")")")"; else dr_info "$T_DR_TOKEN_NO"; fi
   if [ -f "$LOGIN_FAIL" ]; then read -r t i code < "$LOGIN_FAIL"; dr_warn "$(dr_t "$T_DR_LOGINFAIL" "k=$i" "c=$code" "a=$(dr_age "${t:-$NOW}")" "m=$LOGIN_BACKOFF_MIN")"; fi
@@ -86,7 +100,11 @@ doctor_cmd() {
   if [ -r "$LAST" ]; then dr_ok "$T_DR_LAST_OK"; else dr_info "$T_DR_LAST_NO"; fi
   snoozed && dr_info "$(dr_t "$T_DR_SNOOZED" "t=$(date -r "$snooze_until" +%H:%M)")"
   [ -f "$CACHE_DIR/gmi.lock" ] && [ -n "$(find "$CACHE_DIR/gmi.lock" -mmin +10 2>/dev/null)" ] && dr_warn "$T_DR_GMILOCK"
+}
 
+# dr_section_logs: the section "logs" of the report.
+dr_section_logs() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_LOGS"
   if [ -z "$LOG_DIR" ]; then dr_info "$T_DR_LOG_OFF"
   elif [ ! -d "$LOG_DIR" ]; then dr_info "$T_DR_LOG_NONE"
@@ -110,7 +128,11 @@ doctor_cmd() {
     [ -f "$LOG_DIR/notes.csv" ] && dr_info "$(dr_t "$T_DR_NOTES" "n=$(( $(wc -l < "$LOG_DIR/notes.csv") - 1 ))")"
     [ -f "$LOG_DIR/events.csv" ] && dr_info "$(dr_t "$T_DR_EVENTS" "n=$(( $(wc -l < "$LOG_DIR/events.csv") - 1 ))")"
   fi
+}
 
+# dr_section_features: the section "features" of the report.
+dr_section_features() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_FEATURES"
   find_pdf_browser
   if [ -n "$PDF_BIN" ]; then dr_ok "$(dr_t "$T_DR_PDF_OK" "b=$PDF_BIN")"
@@ -142,7 +164,11 @@ doctor_cmd() {
   else dr_info "$T_DR_SC_OFF"; fi
   local tmpn; tmpn=$(find "$BASE/report" "$BASE/export" -maxdepth 2 -name '*.tmp.*' 2>/dev/null | wc -l | tr -d ' ')
   if (( tmpn > 0 )); then dr_info "$(dr_t "$T_DR_TMP" "n=$tmpn")"; fi
+}
 
+# dr_section_swiftbar: the section "swiftbar" of the report.
+dr_section_swiftbar() {
+  local p i f d mode sz n ep age t code rc
   dr_head "$T_DR_H_SWIFTBAR"
   # pgrep says 0 = found, 1 = nothing found, anything else = it could not look at the processes (a restricted environment, e.g. a sandboxed terminal);
   # only "nothing found" is a warning, and then a second look with ps and lsappinfo before saying so.
@@ -166,6 +192,26 @@ doctor_cmd() {
     [ -n "$others" ] && dr_warn "$(dr_t "$T_DR_SB_STRAY" "f=$others")"
     [ -z "$others" ] && dr_ok "$T_DR_SB_CLEAN"
   else dr_info "$T_DR_SB_NODIR"; fi
+}
+
+# `script --doctor [--open]`: checks the installation and the connection and prints a report (--open writes it to
+# report/doctor.txt and opens it in the default text editor: Tools -> Diagnostics). Every line starts with OK, WARN, FAIL or
+# INFO; the exit status is 1 when something FAILs. The report is meant to be pasted into a bug report: the e-mail is masked
+# and no secret is printed (not the password, not the token). The only request it makes is the one a refresh makes anyway.
+# The words after OK / WARN / FAIL / INFO and the headings of the sections are in the language of the menu (the T_DR_* texts); the four status words at the
+# start of a line are not translated, so a report can be searched and compared whatever the language is.
+doctor_cmd() {
+  local out="" nfail=0 nwarn=0
+  out="$(dr_t "$T_DR_TITLE" "v=$VERSION" "t=$(date '+%Y-%m-%d %H:%M')")"$'\n'"$T_DR_SAFE"$'\n'
+  dr_section_system
+  dr_section_plugin
+  dr_section_settings
+  dr_section_folders
+  dr_section_server
+  dr_section_session
+  dr_section_logs
+  dr_section_features
+  dr_section_swiftbar
 
   out="$out"$'\n'"$(dr_t "$T_DR_RESULT" "f=$nfail" "w=$nwarn")"$'\n'
   if [ "${1:-}" = --open ]; then

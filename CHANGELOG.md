@@ -7,6 +7,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-25
+
+### Added
+- **The report says why a part is missing**: no "After meals" section and chart without three meal notes with readings around them, no comparison table without readings in the previous period, no hardest day of the week in a period that is too short; each in a line of its own, with the numbers and the words that count (not on the one page for a visit).
+- **The state beside Diagnostics** (*Tools → Diagnostics: all fine*, or *⚠️ Diagnostics: 2 to check* in orange): configuration warnings, no connection or an old reading, a rejected sign-in and a log folder that cannot be written to are counted from what the refresh already knows, without a request; a click opens the full report.
+- **Today** (*Tools → Info → Today*): the same numbers as *Last 24 h*, counted from midnight, so the menu shows how the day is going.
+- **Listen** (*Alerts → Alert sounds → Listen*): plays a sound without choosing it (`--play`).
+- **Count as a meal** (*Notes → More… → Count as a meal*): the first words of your recent notes that are not meal words yet; one click adds the word to `MEAL_WORDS` (`--meal-word`), so "Coffee with milk" is a meal in the reports from then on.
+- **Low glucose and High glucose** (`ALERT_LOW_ON`, `ALERT_HIGH_ON`) have check boxes in the Alerts menu.
+
+### Changed
+- **The menu is arranged by what things are for.** *Alerts* holds the snooze, the training mode, the check boxes of all alerts and the sounds; *Reports* ends with the two reports that are made by themselves; *Tools → Settings* keeps the general settings (the chart in the menu bar, the daily summary, the Shortcuts, the unit and the limits, the configuration file and the setup). The names no longer need a prefix ("Predicted low or high", "No data", "Weekly and monthly report"...).
+- **One table for the settings** (`SETTINGS_TABLE`): a setting is one row, and the config file, the validation and the check against the documentation all come from it. The checks that depend on several settings are in `check_limits`.
+- **Smaller functions**: a refresh is `main_check`, `main_fetch`, `main_patient`, `main_reading`, `main_times`, `main_log`, `main_alerts`, `main_menu`; the menu is `print_notes_menu`, `print_alerts_menu`, `print_reports_menu`, `print_tools_menu` and `print_settings_menu`, built with `menu_line`, `menu_run` and `menu_toggle` instead of hand-written dashes; `--doctor` and the analysis of a report are a function for each section; before the menu was arranged anew, the menus and the reports of nine kinds were compared byte for byte with the old ones.
+
+### Fixed
+- `ALERT_LOW_NIGHT=0`, `ALERT_HIGH_NIGHT=0` (what the setup writes for "the same as by day") were reported as invalid values.
+
 ## [1.34.0] - 2026-12-24
 
 ### Added
@@ -519,7 +537,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.34.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.35.0...HEAD
+[1.35.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.31.0...v1.32.0

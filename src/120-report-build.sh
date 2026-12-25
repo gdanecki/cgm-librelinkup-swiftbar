@@ -183,6 +183,8 @@ report_sec_compare() {
     cmp_row "$T_REP_CMP_LOWMIN" "$qepm" "$cepm" "$(sgn $(( cepm - qepm )))"
     echo "</table>"
     (( qcov < 70 )) && echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_CMP_LOWDATA" "c=$qcov")")</p>"
+  else
+    echo "<p class=\"muted\">$(html_esc "$T_REP_CMP_NONE")</p>"       # why there is no comparison table
   fi
 }
 
@@ -369,6 +371,8 @@ report_sec_notes() {
         echo "</svg><p class=\"muted\">$(html_esc "$T_REP_MEALS_CURVE_NOTE")</p>"
       fi
       echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_MEALS_NOTE" "w=$mw")")</p>"
+    elif [ -z "${CGM_REPORT_BRIEF:-}" ]; then      # why there is no "After meals" section (and no chart of it): it needs three meal notes with readings around them
+      echo "<p class=\"muted\">$(html_esc "$(tr_ "$T_REP_MEALS_HINT" "n=$(printf '%s' "$meals" | grep -c .)" "w=$mw")")</p>"
     fi
   fi
 }

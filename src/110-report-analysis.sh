@@ -6,12 +6,12 @@
 # low under 1%, above range under 25%), each with a general, non-binding idea. It reads the report's variables (it is called from
 # generate_report) and prints HTML. Nothing here is advice about treatment, and none of it mentions doses: for those, the text
 # sends the reader to the care team.
-report_analysis() {
-  local items="" tbr tar d a b c e f g
-  an_add() { items="$items<li>$(html_esc "$(tr_ "$@")")</li>"$'\n'; }
-  echo "<h2>$(html_esc "$T_REP_AN")</h2>"
-  if (( cov < 30 )); then echo "<p>$(html_esc "$(tr_ "$T_AN_FEWDATA" "c=$cov")")</p>"; return 0; fi
-  echo "<p class=\"muted\">$(html_esc "$T_REP_AN_INTRO")</p>"
+# an_add TEXT [VAR=VALUE...]: one observation of the report, a list item (items is the variable of report_analysis).
+an_add() { items="$items<li>$(html_esc "$(tr_ "$@")")</li>"$'\n'; }
+
+# an_basic: the variability, the time in range against 70% and the goal, the time below and above the range.
+an_basic() {
+  local d
   tbr=$(( pvl + plw )); tar=$(( phg + pvh ))
   if (( cv <= 36 )); then an_add "$T_AN_CV_OK" "cv=$cv"; else an_add "$T_AN_CV_HIGH" "cv=$cv"; fi
   if (( pir >= 70 )); then an_add "$T_AN_TIR_OK" "tir=$pir"; else an_add "$T_AN_TIR_LOW" "tir=$pir"; fi
@@ -20,6 +20,11 @@ report_analysis() {
   fi
   (( tbr >= 4 || pvl >= 1 )) && an_add "$T_AN_TBR_HIGH" "tbr=$tbr" "vl=$pvl"
   (( tar >= 25 )) && an_add "$T_AN_TAR_HIGH" "tar=$tar"
+}
+
+# an_hours: when in the day it is highest, lowest and least predictable (hour-of-day medians and 5-95% spreads).
+an_hours() {
+  local c d
   # when in the day it is highest, lowest and least predictable (hour-of-day medians and 5-95% spreads)
   if (( $(grep -c '^H|' <<<"$out") >= 12 )); then
     local hi_h hi_v lo_h lo_v sp_h sp_lo sp_hi
@@ -34,15 +39,25 @@ report_analysis() {
       an_add "$T_AN_HOURS" "hh=$hi_h" "hv=$hi_v" "lh=$lo_h" "lv=$lo_v" "sh=$sp_h" "sl=$sp_lo" "sx=$sp_hi" "u=$u"
     fi
   fi
+}
+
+# an_weekday: the hardest day of the week (time in range by weekday, needs at least three of each).
+an_weekday() {
+  local a b d
   # the hardest day of the week (time in range by weekday, needs at least three of each)
   local wk_w wk_t wk_b wk_bt wk_d
   read -r wk_w wk_t wk_b wk_bt wk_d <<<"$(grep '^WD|' <<<"$out" | awk -F'|' '$3 >= 3 && $4 > 0 { v = 100 * $5 / $4; m++
         if (m == 1 || v < lo) { lo = v; lw = $2 } if (m == 1 || v > hi) { hi = v; hw = $2 } if (m == 1 || $3 < md) md = $3 }
-      END { if (m >= 5 && hi - lo >= 15) printf "%d %d %d %d %d\n", lw, lo + 0.5, hw, hi + 0.5, md }')"
-  if [ -n "$wk_d" ]; then
+      END { if (m < 5) print "-1 0 0 0 0"; else if (hi - lo >= 15) printf "%d %d %d %d %d\n", lw, lo + 0.5, hw, hi + 0.5, md }')"
+  if [ "$wk_w" = -1 ]; then an_wd_short=1          # fewer than five weekdays have three days of readings: too short a period to say
+  elif [ -n "$wk_d" ]; then
     local -a wdn; IFS=';' read -ra wdn <<<"$T_REP_WD_SHORT"
     an_add "$T_AN_WEEKDAY" "w=${wdn[$(( (wk_w + 6) % 7 ))]}" "a=$wk_t" "x=${wdn[$(( (wk_b + 6) % 7 ))]}" "b=$wk_bt" "n=$wk_d"
   fi
+}
+
+# an_night: night against day.
+an_night() {
   # night against day
   local nm dm nt dt
   IFS='|' read -r _ _ _ nm _ _ nt _ <<<"$(grep -m1 '^N|1|' <<<"$out")"
@@ -55,6 +70,11 @@ report_analysis() {
       else an_add "$T_AN_NIGHT_LOWER" "nm=$nm_t" "dm=$dm_t" "u=$u" "nt=$nt" "dt=$dt"; fi
     fi
   fi
+}
+
+# an_weekend: weekends against weekdays.
+an_weekend() {
+  local d e
   # weekends against weekdays
   local wdc wdt wec wet
   IFS='|' read -r _ _ _ _ _ wdc wdt _ <<<"$(grep -m1 '^N|3|' <<<"$out")"
@@ -63,15 +83,30 @@ report_analysis() {
     d=$(( wet - wdt )); e=$(( wec - wdc ))
     if (( d >= 10 || d <= -10 || e >= 5 || e <= -5 )); then an_add "$T_AN_WEEKEND" "wdt=$wdt" "wet=$wet" "wdc=$wdc" "wec=$wec"; fi
   fi
+}
+
+# an_lowtime: whether the low episodes cluster at one time of the day.
+an_lowtime() {
+  local a b c d
   # do the low episodes cluster at one time of the day?
   read -r a b c < <(awk -F'|' '$1 == "E" { h = substr($2, 12, 2) + 0; k[h]++; t++ } END { for (h in k) if (k[h] > m || (k[h] == m && h < bh)) { m = k[h]; bh = h } print t + 0, m + 0, bh + 0 }' <<<"$out")
   if (( a >= 3 && b >= 2 && b * 100 / a >= 40 )); then printf -v c '%02d' "$c"; an_add "$T_AN_LOWS_TIME" "k=$b" "c=$a" "h=$c"; fi
+}
+
+# an_patterns: repeating highs and lows at one time of the day.
+an_patterns() {
+  local d
   # repeating highs and lows at one time of the day
   local pl pn pk
   IFS='|' read -r _ pl pn pk <<<"$(grep -m1 '^PH|' <<<"$out")"
   if [[ $pk =~ ^[0-9]+$ ]] && (( pn >= 5 && pk * 100 / pn >= 60 )); then printf -v pl '%02d' "$pl"; an_add "$T_AN_PAT_HIGH" "h=$pl" "k=$pk" "n=$pn"; fi
   pk=""; IFS='|' read -r _ pl pn pk <<<"$(grep -m1 '^PL|' <<<"$out")"
   if [[ $pk =~ ^[0-9]+$ ]] && (( pn >= 5 && pk * 100 / pn >= 40 )); then printf -v pl '%02d' "$pl"; an_add "$T_AN_PAT_LOW" "h=$pl" "k=$pk" "n=$pn"; fi
+}
+
+# an_notes: what the notes have in common with the lows (a note within 3 hours before a low episode) and with the rises (the first word of the note).
+an_notes() {
+  local a c
   # what the notes have in common with the lows (a note within 3 hours before a low episode) and with the rises (the first word of the note)
   if [ -n "$nrows" ]; then
     local nw nk nc nr nn2
@@ -80,12 +115,21 @@ report_analysis() {
     read -r nn2 nw nr <<<"$(pattern_note_rise "$nrows" "$out")"
     if (( nn2 >= 3 && nr >= 50 )) && [ "$nw" != - ]; then fmt_into nr "$nr"; an_add "$T_AN_PAT_NOTE_RISE" "w=$nw" "n=$nn2" "r=$nr" "u=$u"; fi
   fi
+}
+
+# an_meals: the meals, when the notes allow an "After meals" section.
+an_meals() {
   # meals (when the notes allow an "After meals" section)
   if [ -n "${meal_n:-}" ]; then
     local mr=${meal_rise_mg:-0}; (( mr < 0 )) && mr=$(( -mr )); fmt_into mr "$mr"
     if (( ${meal_rise_mg:-0} >= 50 )); then an_add "$T_AN_MEALS_HIGH" "r=$mr" "u=$u" "t=$m_hit" "m=$meal_n"
     else an_add "$T_AN_MEALS_OK" "r=$mr" "u=$u" "t=$m_hit" "m=$meal_n"; fi
   fi
+}
+
+# an_trend: the change against the previous period.
+an_trend() {
+  local d e
   # against the previous period
   if [ -n "${pline:-}" ] && (( ${qcov:-0} >= 50 )); then
     d=$(( pir - qir )); e=$(( cv - qcv ))
@@ -94,7 +138,26 @@ report_analysis() {
     (( e <= -3 )) && an_add "$T_AN_TREND_CV_DOWN" "d=$(( -e ))"
     (( e >= 3 )) && an_add "$T_AN_TREND_CV_UP" "d=$e"
   fi
+}
+
+report_analysis() {
+  local items="" tbr tar an_wd_short=0
+  echo "<h2>$(html_esc "$T_REP_AN")</h2>"
+  if (( cov < 30 )); then echo "<p>$(html_esc "$(tr_ "$T_AN_FEWDATA" "c=$cov")")</p>"; return 0; fi
+  echo "<p class=\"muted\">$(html_esc "$T_REP_AN_INTRO")</p>"
+  an_basic
+  an_hours
+  an_weekday
+  an_night
+  an_weekend
+  an_lowtime
+  an_patterns
+  an_notes
+  an_meals
+  an_trend
   echo "<ul>"; printf '%s' "$items"; echo "</ul>"
+  (( an_wd_short )) && echo "<p class=\"muted\">$(html_esc "$T_AN_HINT_WEEKDAY")</p>"
+  return 0
 }
 
 # fade_bg "COLOUR ..." VALUE...: the CSS gradient of a segmented bar whose neighbouring colours melt into each other. Each segment keeps its own

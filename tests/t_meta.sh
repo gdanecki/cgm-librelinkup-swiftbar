@@ -67,7 +67,7 @@ test_no_personal_data_in_the_repository() {
 
 test_every_setting_is_documented() {
   local keys k missing_doc="" missing_ex=""
-  keys=$(sed -n 's/^ *CFG_KEYS="\(.*\)"$/\1/p' "$SCRIPT")
+  keys=$(awk "/^SETTINGS_TABLE='/{t=1; next} t&&/^'/{exit} t&&NF{print \$2}" "$SCRIPT")
   assert_match "$(printf '%s\n' $keys | wc -l | tr -d ' ')" '^[3-9][0-9]$' "the list of settings was found in the script (not an empty list that checks nothing)"
   for k in $keys; do
     grep -q "\`$k\`" "$ROOT/docs/configuration.md" || missing_doc="$missing_doc $k"

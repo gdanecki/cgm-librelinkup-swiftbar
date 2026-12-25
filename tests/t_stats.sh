@@ -19,6 +19,23 @@ put_legacy() {
   echo "$(date -r "$1" '+%Y-%m-%d,%H:%M'),$2,3," >> "$f"
 }
 
+test_today_since_midnight() {
+  local now i blk out
+  now=$(date -j -f '%Y-%m-%d %H:%M:%S' "2026-12-20 15:00:00" +%s)
+  for (( i = 0; i < 6; i++ )); do put_row "$(date -j -f '%Y-%m-%d %H:%M:%S' "2026-12-19 $((17 + i)):00:00" +%s)" 300; done      # yesterday: not in Today
+  for (( i = 0; i < 10; i++ )); do put_row $(( now - 7200 + i * 600 )) 100; done
+  for (( i = 0; i < 5; i++ )); do put_row $(( now - 3600 + i * 60 )) 60; done
+  out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$now)
+  blk=$(printf '%s\n' "$out" | awk '/^----Today /{t=1; next} t&&/^------/{print; next} t{exit}')
+  assert_contains "$out" "----Today " "Today is a submenu of Info..."
+  assert_eq "$(printf '%s\n' "$out" | grep -n '^----Today ' | cut -d: -f1)" "$(( $(printf '%s\n' "$out" | grep -n '^----Last 24 h' | cut -d: -f1) - $(printf '%s\n' "$blk" | grep -c .) - 1 ))" "...right before Last 24 h"
+  assert_contains "$blk" "Readings: 16" "only today's readings (15 and the current one) are counted, not yesterday's"
+  assert_contains "$blk" "Min / max: 60 / 140 mg/dL" "their extremes"
+  assert_contains "$blk" "Below: 31%   Above: 0%" "and the share below the range (5 of 16)"
+  assert_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 NOW_FIX=$now LANG_CODE=pl)" "----Dziś " "in Polish"
+  assert_not_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=0 NOW_FIX=$now)" "Today " "STATS_ENABLED=0 hides it with the rest"
+}
+
 test_last_24h_numbers() {
   # 17 readings, 10 minutes apart, ending 10 minutes ago; three of them (a 21 minute run) are lows; the plugin adds
   # the 18th (the current reading, value 140).

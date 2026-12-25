@@ -42,14 +42,14 @@ ALERT_STUCK_ON=1
 ALERT_STUCK_MIN=45
 # Alert when the glucose falls fast after a meal: a note with a word of MEAL_WORDS from the last 3 hours, and the glucose is ALERT_POSTMEAL_FALL (in your unit,
 # default 40 mg/dL = 2.2 mmol/L) or more below its highest reading of the last 30 minutes, and (once there are earlier meals with readings) faster than it usually
-# falls after your meals. Off by default; Tools -> Settings switches it.
+# falls after your meals. Off by default; Alerts switches it.
 ALERT_POSTMEAL_ON=0
 # ALERT_POSTMEAL_FALL=40
 # The report of the first 72 hours of a new sensor next to the sensor before it, saved to report/archive when those 72 hours are over, with a notification.
-# Off by default; Tools -> Settings switches it (Reports -> More... -> Sensor change report makes it by hand at any time).
+# Off by default; Reports switches it (Reports -> More... -> Sensor change report makes it by hand at any time).
 SENSOR_REPORT_ON=0
 # The sounds of the alerts: a system sound (Basso Blow Bottle Frog Funk Glass Hero Morse Ping Pop Purr Sosumi Submarine Tink) or none.
-# Tools -> Settings -> Alert sounds chooses them. The urgent one (below 54 mg/dL) is played three times.
+# Alerts -> Alert sounds chooses them. The urgent one (below 54 mg/dL) is played three times.
 # ALERT_SOUND_LOW=Basso
 # ALERT_SOUND_HIGH=Basso
 # ALERT_SOUND_URGENT=Basso
@@ -61,7 +61,7 @@ DAILY_SUMMARY_ON=0
 # a light, a spoken value ...). Off by default; Tools -> Settings switches it.
 SHORTCUT_ON=0
 # SHORTCUT_NAME=Glucose
-# The predictive alert and the no-data alert have switches too (Tools -> Settings); ALERT_PREDICT_MIN=0 and ALERT_NODATA_MIN=0 still mean off.
+# The predictive alert and the no-data alert have switches too (Alerts); ALERT_PREDICT_MIN=0 and ALERT_NODATA_MIN=0 still mean off.
 # ALERT_PREDICT_ON=1
 # ALERT_NODATA_ON=1
 # Rapid-change alerts: a fall (needs ALERT_LOW_ON) or a rise (needs ALERT_HIGH_ON) of ALERT_RATE per minute or more, in the selected

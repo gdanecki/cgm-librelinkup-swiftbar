@@ -28,7 +28,7 @@ Needs macOS, [SwiftBar](https://github.com/swiftbar/SwiftBar), `jq`, and for the
   `i18n/en.lang` and `i18n/pl.lang` (same keys in both), then run `tools/build.sh` because the English copy is also built
   into the script.
 - Treat everything from the network, the config file and translation files as untrusted (see [SECURITY.md](SECURITY.md)).
-- Document a new setting in `docs/configuration.md` and `config.example`, and add a line to `CHANGELOG.md` under `[Unreleased]`.
+- A new setting is one row in `SETTINGS_TABLE` (`src/010-settings.sh`: type, name, default, bounds; the name is then known to the config file and validated), and, if it is a yes/no switch of the menu, its name in `TOGGLE_KEYS` (`src/080-commands.sh`) and a `menu_toggle` line in the menu. Document it in `docs/configuration.md` and `config.example` (a test checks that every row is in both), and add a line to `CHANGELOG.md` under `[Unreleased]`.
 
 ## Checks
 

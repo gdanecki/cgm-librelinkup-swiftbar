@@ -57,6 +57,22 @@ test_a_range_of_dates_matches_the_oracle() {
   assert_contains "$html" "<th>This period ($a to $b)</th>" "with the dates in the table header"
 }
 
+test_the_report_says_why_a_part_is_missing() {
+  have_python || { skip "report hints (python3 not available)"; return; }
+  local g="$ROOT/tests/oracle/gen_day.py" now html
+  now=$(ep_of '2026-12-20 19:00')
+  python3 "$g" "$BASE/log" 2026-12-19 120; python3 "$g" "$BASE/log" 2026-12-20 120
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
+  assert_contains "$html" "No comparison with the previous period: the log has no readings for it." "two days of readings, none before them: the report says why there is no comparison"
+  assert_not_contains "$html" "Compared with the previous period" "(and there is no table)"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Brak porównania z poprzednim okresem" "Polish"
+  rm -rf "$BASE/log"; mkdir -p "$BASE/log"
+  python3 "$ROOT/tests/oracle/gen_logs.py" "$BASE/log"
+  now=$(date +%s)
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
+  assert_not_contains "$html" "No comparison with the previous period" "with a previous period there is the table, not the hint"
+}
+
 test_a_calendar_month() {
   have_python || { skip "months (python3 not available)"; return; }
   mkdir -p "$BASE/log"
@@ -366,14 +382,20 @@ test_after_meals_section() {
   mknotes "Curry" "curry" "insulin"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS="curry" -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
   assert_not_contains "$html" "After meals" "two meals are too few"
+  assert_contains "$html" "There is no meal section and no chart of the glucose after meals: they need at least 3 notes with a meal word (curry) that have readings around them; this period has 2." "...and the report says why, with the words and the number"
   mknotes "dinner" "lunch" "snack"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
   assert_contains "$html" "(3 meals)" "the default words work"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS="" -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
   assert_not_contains "$html" "After meals" "an empty list means no meals"
+  assert_contains "$html" "this period has 0." "...and the hint counts none"
   mknotes "dinner" "Obiad" "kolacja"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")
   assert_contains "$html" "Po posiłkach" "Polish"
+  mknotes "Curry" "insulin"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl MEAL_WORDS=curry -- --report 14 >/dev/null; cat "$BASE/report/report-14d.html")" "w tym okresie jest ich 1." "the hint in Polish"
+  html=$(plug LOG_ENABLED=1 NOW_FIX=$now MEAL_WORDS=curry CGM_REPORT_BRIEF=1 -- --report 14 >/dev/null; cat "$BASE/report/visit-14d.html" 2>/dev/null)
+  assert_not_contains "$html" "meal section" "the one page for a visit has no hint"
 }
 
 # --- GRI, narrow range, weekdays and weekends ----------------------------------------------------------------------
@@ -918,7 +940,9 @@ test_the_hardest_day_of_the_week() {
   assert_contains "$a" "Sat is your hardest day of the week: time in range 0%, against 100% on Sun, the best (over at least 4 of each)." "Saturdays are the hard ones"
   python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
   plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null
-  assert_not_contains "$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html")" "hardest day of the week" "with less than three of each weekday nothing is said"
+  assert_not_contains "$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html")" "is your hardest day of the week" "with less than three of each weekday no day is named..."
+  assert_contains "$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-7d.html")" "The hardest day of the week appears when at least five weekdays have three days of readings each, so a period of about three weeks or more." "...and the report says why"
+  assert_not_contains "$(sed -e 's/<[^>]*>/ /g' "$BASE/report/report-28d.html")" "The hardest day of the week appears when" "(the 28-day report found its day, no hint)"
 }
 
 test_the_first_24_hours_of_sensors_side_by_side() {
@@ -978,9 +1002,9 @@ test_sensor_change_report_menu_and_automatic_report() {
   out=$(plug LOG_ENABLED=1 NOW_FIX=$now)
   assert_contains "$out" "----Sensor change report | shell=" "Reports -> More… has the sensor change report once two sensors are known"
   assert_contains "$out" "param1=--sensor-report terminal=false" "which runs --sensor-report"
-  assert_contains "$out" "----□ Report after a sensor change | shell=" "and Settings has its check box, empty while the automatic report is off (the default)"
+  assert_contains "$out" "--□ Report after a sensor change | shell=" "and Settings has its check box, empty while the automatic report is off (the default)"
   assert_contains "$out" "param1=--toggle param2=SENSOR_REPORT_ON terminal=false refresh=true" "a click toggles it"
-  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now SENSOR_REPORT_ON=1)" "----■ Report after a sensor change" "filled while it is on"
+  assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now SENSOR_REPORT_ON=1)" "--■ Report after a sensor change" "filled while it is on"
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl)" "----Raport po zmianie sensora | shell=" "Polish"
   rm -f "$BASE/log/events.csv"
   assert_not_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now)" "----Sensor change report" "without two known sensors the entry is not offered"

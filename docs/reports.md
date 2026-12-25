@@ -58,7 +58,7 @@ anywhere; it is computed locally in a fraction of a second. A complete sample ma
 - **After meals**, when at least three notes of the period contain a meal word (`MEAL_WORDS`: *meal, lunch, dinner, breakfast, supper,
   snack* by default, case ignored, outside ASCII only as far as the system locale knows case): the average glucose at the
   meal, the highest value in the next two hours, the rise to it, the minutes until it and the value two hours after. It averages your
-  own notes against the readings around them, which shows how a typical meal goes; it is not advice. A chart shows the **change after a meal**: the
+  own notes against the readings around them, which shows how a typical meal goes; it is not advice. When there are fewer, the report says so in a line of its own (how many it found and which words count), so a missing section is never a mystery. A chart shows the **change after a meal**: the
   mean change from the glucose at the meal every 15 minutes from 30 minutes before to 3 hours after, one line for each meal word with at least two meals and
   a thick black one for all meals (hover a line for its numbers).
 - **Fastest rise and fall** over about 15 minutes.
@@ -78,7 +78,7 @@ period before it: the month before a month, or as many days as the range had. Th
 data coverage, mean, CV, time in range, below and above, low episodes (with the change), and a chart of the mean glucose of every hour since each sensor was started. It needs the
 starts of two sensors in the log (the plugin notes one when it sees a new sensor, see *Sensor changes* in [the menu](menu.md#sensor-changes)), and the current sensor must be at
 least 6 hours old; when it is younger than 3 days only the hours it has are compared. The file is `report/sensor-change-<date of the start>.html`.
-With `SENSOR_REPORT_ON` (*Tools → Settings → Report after a sensor change*) the report is saved to `report/archive/sensor-<date>.html` by itself, once the 72 hours of a new sensor
+With `SENSOR_REPORT_ON` (*Reports → Report after a sensor change*) the report is saved to `report/archive/sensor-<date>.html` by itself, once the 72 hours of a new sensor
 are over, and a notification says so. It is an overview of CGM numbers, not medical advice; a sensor that differs in the first hours may just have needed time to settle.
 
 ### One page for your visit
