@@ -152,7 +152,7 @@ config_set() {
 }
 
 # `script --toggle KEY` (the check boxes of the menu): flips a yes/no setting of the config file (only the ones in TOGGLE_KEYS) and ends; the menu refreshes itself.
-TOGGLE_KEYS="MENUBAR_CHART ALERT_LOW_ON ALERT_HIGH_ON ALERT_PREDICT_ON ALERT_NODATA_ON ALERT_STUCK_ON ALERT_POSTMEAL_ON REPORT_AUTO SENSOR_REPORT_ON DAILY_SUMMARY_ON SHORTCUT_ON"
+TOGGLE_KEYS="LOG_ENABLED MENUBAR_CHART ALERT_LOW_ON ALERT_HIGH_ON ALERT_PREDICT_ON ALERT_NODATA_ON ALERT_STUCK_ON ALERT_POSTMEAL_ON REPORT_AUTO SENSOR_REPORT_ON DAILY_SUMMARY_ON SHORTCUT_ON"
 toggle_cmd() {
   if [ -n "${1:-}" ] && [[ " $TOGGLE_KEYS " == *" $1 "* ]]; then
     config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }
@@ -178,7 +178,12 @@ convert_thresholds() {
 # meal_word_ok allows, and not one that is a meal word already. The value may hold letters of any language, so the file is written with a wider pattern than the
 # usual one (still nothing a config line or a menu line could mistake for something else).
 meal_word_cmd() {
-  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re
+  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re n=0
+  if [ "$w" = --clear ]; then       # the list of the menu starts afresh: remember how many lines the notes file has now; nothing is deleted
+    [ -s "$LOG_DIR/notes.csv" ] && n=$(wc -l < "$LOG_DIR/notes.csv")
+    state_save "$CACHE_DIR/mealwords.cleared" "${n//[[:space:]]/}" || return 1
+    return 0
+  fi
   meal_word_ok "$w" || { echo "not a word for meals: $w" >&2; return 1; }
   is_meal_note "$w" && return 0
   [ -n "$list" ] && list="$list;"
@@ -216,37 +221,53 @@ set_cmd() {
   config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
+# setup_cmd: the setup dialogs (Tools -> Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
+# The steps share the variables of this function; each ends with 0 (go on), 1 (a mistake, said on stderr) or 2 (the user cancelled a dialog).
 setup_cmd() {
   local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q more
   local goal="" quiet="" trl="" nlo="" nhi="" r bad=0
   [ "$GLUCOSE_UNIT" = mmol ] && cur_unit="mmol/L"
   (( ALERT_HIGH_ON )) && cur_high=$T_SETUP_YES
-  email=$(note_dialog "$T_SETUP_EMAIL" "$T_SETUP_TITLE" "$EMAIL") || return 0
+  setup_ask_basics || { [ $? -eq 2 ] && return 0; return 1; }
+  setup_ask_more || { [ $? -eq 2 ] && return 0; return 1; }
+  setup_write || return 1
+  setup_password
+  return 0
+}
+
+# setup_ask_basics: the e-mail address, the region, the unit, the language and the high alert.
+setup_ask_basics() {
+  email=$(note_dialog "$T_SETUP_EMAIL" "$T_SETUP_TITLE" "$EMAIL") || return 2
   email=${email//[[:space:]]/}
   if ! [[ $email =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
     osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_SETUP_BADMAIL" >/dev/null 2>&1; echo "$T_SETUP_BADMAIL" >&2; return 1
   fi
-  region=$(ask_choice "$T_SETUP_REGION" "$REGION" eu eu2 de fr us ca au ap jp ae la) || return 0
+  region=$(ask_choice "$T_SETUP_REGION" "$REGION" eu eu2 de fr us ca au ap jp ae la) || return 2
   [[ $region =~ ^(eu|eu2|de|fr|us|ca|au|ap|jp|ae|la)$ ]] || return 1
-  unit=$(ask_choice "$T_SETUP_UNIT" "$cur_unit" "mg/dL" "mmol/L") || return 0
+  unit=$(ask_choice "$T_SETUP_UNIT" "$cur_unit" "mg/dL" "mmol/L") || return 2
   langs=("$T_SETUP_AUTO")
   if [ -n "$I18N_DIR" ]; then for l in "$I18N_DIR"/*.lang; do l=${l##*/}; l=${l%.lang}; [[ $l =~ ^[a-z]{2,3}$ ]] && langs+=("$l"); done; fi
-  lang=$(ask_choice "$T_SETUP_LANG" "${cur_lang:-$T_SETUP_AUTO}" "${langs[@]}") || return 0
+  lang=$(ask_choice "$T_SETUP_LANG" "${cur_lang:-$T_SETUP_AUTO}" "${langs[@]}") || return 2
   [ "$lang" = "$T_SETUP_AUTO" ] && lang=""
   [[ $lang =~ ^[a-z]{0,3}$ ]] || return 1
-  high=$(ask_choice "$T_SETUP_HIGH" "$cur_high" "$T_SETUP_YES" "$T_SETUP_NO") || return 0
+  high=$(ask_choice "$T_SETUP_HIGH" "$cur_high" "$T_SETUP_YES" "$T_SETUP_NO") || return 2
   yes=0; [ "$high" = "$T_SETUP_YES" ] && yes=1
   if [ "$unit" = "mmol/L" ]; then unit=mmol; else unit=mgdl; fi
+  return 0
+}
+
+# setup_ask_more: the goal, the quiet hours and the limits, only when asked for.
+setup_ask_more() {
   # the goal, the quiet hours and the limits only when asked for (an empty goal or training limit keeps what is set; empty quiet hours or night limits mean none)
-  more=$(ask_choice "$T_SETUP_MORE" "$T_SETUP_NO" "$T_SETUP_YES" "$T_SETUP_NO") || return 0
+  more=$(ask_choice "$T_SETUP_MORE" "$T_SETUP_NO" "$T_SETUP_YES" "$T_SETUP_NO") || return 2
   if [ "$more" = "$T_SETUP_YES" ]; then
     local GLUCOSE_UNIT=$unit cur_t cur_n          # the numbers are shown, asked for and written in the unit that was just chosen
     fmt_into cur_t "$TRAINING_LOW"
-    goal=$(note_dialog "$T_SETUP_GOAL" "$T_SETUP_TITLE" "$TIR_TARGET") || return 0
-    quiet=$(note_dialog "$T_SETUP_QUIET" "$T_SETUP_TITLE" "${QUIET_HOURS:-}") || return 0
-    trl=$(note_dialog "$(tr_ "$T_SETUP_TRAINING" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$cur_t") || return 0
-    nlo=$(note_dialog "$(tr_ "$T_SETUP_NIGHTLOW" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_LOW_NIGHT)) && { fmt_into cur_n "$ALERT_LOW_NIGHT"; echo "$cur_n"; } )") || return 0
-    nhi=$(note_dialog "$(tr_ "$T_SETUP_NIGHTHIGH" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_HIGH_NIGHT)) && { fmt_into cur_n "$ALERT_HIGH_NIGHT"; echo "$cur_n"; } )") || return 0
+    goal=$(note_dialog "$T_SETUP_GOAL" "$T_SETUP_TITLE" "$TIR_TARGET") || return 2
+    quiet=$(note_dialog "$T_SETUP_QUIET" "$T_SETUP_TITLE" "${QUIET_HOURS:-}") || return 2
+    trl=$(note_dialog "$(tr_ "$T_SETUP_TRAINING" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$cur_t") || return 2
+    nlo=$(note_dialog "$(tr_ "$T_SETUP_NIGHTLOW" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_LOW_NIGHT)) && { fmt_into cur_n "$ALERT_LOW_NIGHT"; echo "$cur_n"; } )") || return 2
+    nhi=$(note_dialog "$(tr_ "$T_SETUP_NIGHTHIGH" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_HIGH_NIGHT)) && { fmt_into cur_n "$ALERT_HIGH_NIGHT"; echo "$cur_n"; } )") || return 2
     goal=${goal//[[:space:]]/}; quiet=${quiet//[[:space:]]/}; trl=${trl//[[:space:]]/}; nlo=${nlo//[[:space:]]/}; nhi=${nhi//[[:space:]]/}
     [[ $goal =~ ^([0-9]{1,3})?$ ]] && (( 10#${goal:-0} <= 100 )) || bad=1
     for r in $trl $nlo $nhi; do [[ $r =~ ^[0-9]{1,3}(\.[0-9]{1,2})?$ ]] || bad=1; done
@@ -259,12 +280,22 @@ setup_cmd() {
       osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_SETUP_BADNUM" >/dev/null 2>&1; echo "$T_SETUP_BADNUM" >&2; return 1
     fi
   fi
+  return 0
+}
+
+# setup_write: the answers into the config file.
+setup_write() {
   if ! { config_set LLU_EMAIL "$email" && config_set LLU_REGION "$region" && config_set GLUCOSE_UNIT "$unit" \
          && config_set LANG_CODE "$lang" && config_set ALERT_HIGH_ON "$yes"; }; then echo "cannot write $CONF" >&2; return 1; fi
   if [ "$more" = "$T_SETUP_YES" ]; then
     if ! { { [ -z "$goal" ] || config_set TIR_TARGET "$goal"; } && config_set QUIET_HOURS "$quiet" && { [ -z "$trl" ] || config_set TRAINING_LOW "$trl"; } \
            && config_set ALERT_LOW_NIGHT "${nlo:-0}" && config_set ALERT_HIGH_NIGHT "${nhi:-0}"; }; then echo "cannot write $CONF" >&2; return 1; fi
   fi
+  return 0
+}
+
+# setup_password: when the Keychain has no password for the address, offers to open Terminal at the prompt of `security` (the password is never typed into a dialog).
+setup_password() {
   if ! security find-generic-password -s librelinkup -a "$email" >/dev/null 2>&1; then
     pwd_q=$(ask_choice "$(tr_ "$T_SETUP_PASSWORD" "e=$email")" "$T_SETUP_YES" "$T_SETUP_YES" "$T_SETUP_NO") || return 0
     if [ "$pwd_q" = "$T_SETUP_YES" ]; then
@@ -295,6 +326,7 @@ dispatch_mode() {
     --set) set_cmd "${2:-}" "${3:-}" ;;
     --play) play_cmd "${2:-}" ;;
     --meal-word) meal_word_cmd "${2:-}" ;;
+    --started) state_save "$CACHE_DIR/started" 1 ;;
     *) return 0 ;;                       # no mode: SwiftBar's normal refresh
   esac
   exit $?                                # the mode is done: its status is the status of the script

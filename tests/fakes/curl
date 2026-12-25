@@ -1,8 +1,8 @@
 #!/bin/bash
 # Fake curl for the test-suite: answers like the LibreLinkUp API. Behaviour comes from FK_* variables:
 #   FK_BODY      the reply body for a 3-digit FK_MODE (default {})
-#   FK_MODE      good (default) | network | <3-digit HTTP code> | noconn | nomeasure | expired | rejected | terms |
-#                redirect | minver
+#   FK_MODE      good (default) | network | timeout | flaky | <3-digit HTTP code> | noconn | nomeasure | expired | rejected | terms |
+#                redirect | minver     (flaky: every other request fails like network, the others are good; $SB/flaky.n counts them)
 #   FK_VAL / FK_TREND / FK_AGE_MIN   reading value, TrendArrow, age of the reading in minutes
 #   FK_TS_RAW    raw Timestamp text (injection tests)       FK_FTS_RAW   raw FactoryTimestamp
 #   FK_TLOW / FK_THIGH               targetLow / targetHigh of the connection (omitted when empty)
@@ -56,7 +56,13 @@ graph() {
 }
 old_version() { [ "$ver" != 4.99.0 ] && [ "$(printf '%s\n4.99.0' "$ver" | sort -V | head -1)" = "$ver" ]; }
 
+if [ "${FK_MODE:-}" = flaky ]; then
+  n=$(( $(cat "$SB/flaky.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$SB/flaky.n"
+  if (( n % 2 )); then out "" 000; exit 6; fi
+  FK_MODE=good
+fi
 case "${FK_MODE:-good}" in
+  timeout) out "" 000; exit 28 ;;                 # curl's "operation timed out"
   network) out "" 000; exit 6 ;;                  # curl's "could not resolve host"
   [0-9][0-9][0-9]) fbody="{}"; [ -n "${FK_BODY:-}" ] && fbody=$FK_BODY; out "$fbody" "$FK_MODE" ;;
   noconn) out '{"data":[]}' 200 ;;

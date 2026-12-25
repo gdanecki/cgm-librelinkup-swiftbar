@@ -65,6 +65,16 @@ test_no_personal_data_in_the_repository() {
   assert_eq "$hits" "" "the maintainer's address is not in any file"
 }
 
+test_every_menu_entry_is_in_the_menu_doc() {
+  local k v missing=""
+  while IFS='=' read -r k v; do
+    v=${v#\"}; v=${v%\"}
+    [[ $v == *"{"* ]] && continue                     # an entry with a number in it (Last {n} days, ...): its text is not fixed
+    grep -qF -- "$v" "$ROOT/docs/menu.md" || missing="$missing [$k: $v]"
+  done < <(grep -E '^T_(TOOL_[A-Z0-9_]+|NOTES|ALERTS|REPORTS|TOOLS|INFO|START_[A-Z_]+|SOUND_[A-Z]+)=' "$ROOT/i18n/en.lang")
+  assert_eq "$missing" "" "every entry of the menu is named in docs/menu.md (a new one needs a line there)"
+}
+
 test_every_setting_is_documented() {
   local keys k missing_doc="" missing_ex=""
   keys=$(awk "/^SETTINGS_TABLE='/{t=1; next} t&&/^'/{exit} t&&NF{print \$2}" "$SCRIPT")

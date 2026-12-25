@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.35.0</xbar.version>
+# <xbar.version>v1.36.0</xbar.version>
 # <xbar.codename>Robert April</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.35.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.36.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -978,6 +978,18 @@ T_REP_CMP_NONE="No comparison with the previous period: the log has no readings 
 T_AN_HINT_WEEKDAY="The hardest day of the week appears when at least five weekdays have three days of readings each, so a period of about three weeks or more."
 
 T_TOOL_MEALWORDS="Count as a meal"
+T_TOOL_MEALWORDS_CLEAR="Clear list"
+
+# Getting started
+T_START_TITLE="Getting started: {n} of {t}"
+T_START_LOG_DONE="Logging is on"
+T_START_LOG="Turn on logging (notes and reports need it)"
+T_START_NOTE_DONE="You have written a note"
+T_START_NOTE="Add your first note (a meal, insulin, exercise)"
+T_START_REPORT_DONE="You have made a report"
+T_START_REPORT="Look at a report of the last 7 days"
+T_START_HIDE="Hide this list"
+T_TOOL_MEALWORDS_NONE="No words yet: they come from your notes"
 __EN_LANG__
 # END EMBEDDED en.lang
 # --- Data ---
@@ -2080,10 +2092,11 @@ meal_word_ok() {
 }
 
 # print_note_mealwords: in Notes -> More…, "Count as a meal": the first words of your recent notes that are not meal, activity or insulin words yet, each an item that
-# adds the word to MEAL_WORDS (at most five). A note such as "Coffee with milk" is then a meal in the reports from now on. No candidate, no submenu.
+# adds the word to MEAL_WORDS (at most five), and "Clear list" (--meal-word --clear) remembers how many lines notes.csv has (cache/mealwords.cleared): only the
+# notes added after that give words again; the notes themselves stay. A note such as "Coffee with milk" is then a meal in the reports from now on. The submenu is always there; with no candidate it says so.
 print_note_mealwords() {
-  local f="$LOG_DIR/notes.csv" w cnt=0 items="" seen=" "
-  [ -s "$f" ] || return 0
+  local f="$LOG_DIR/notes.csv" w cnt=0 items="" seen=" " cleared=0
+  state_load "$CACHE_DIR/mealwords.cleared" cleared
   while IFS= read -r w; do
     meal_word_ok "$w" || continue
     [[ $seen == *" $w "* ]] && continue
@@ -2093,10 +2106,12 @@ print_note_mealwords() {
     seen="$seen$w "
     items="$items$(menu_run 3 "$w" 1 --meal-word "$w")"$'\n'
     (( ++cnt >= 5 )) && break
-  done < <(tail -n 60 "$f" 2>/dev/null | sed '1!G;h;$!d' | awk -F, 'NR > 0 && $1 ~ /^[0-9]+$/ { t = $4; sub(/^[ \t]+/, "", t); split(t, k, /[ \t]+/); w = tolower(k[1]); sub(/[.,;:!?]+$/, "", w); if (w != "") print w }')
-  [ -n "$items" ] || return 0
+  done < <(tail -n +$(( 10#$cleared + 1 )) "$f" 2>/dev/null | tail -n 60 | sed '1!G;h;$!d' | awk -F, 'NR > 0 && $1 ~ /^[0-9]+$/ { t = $4; sub(/^[ \t]+/, "", t); split(t, k, /[ \t]+/); w = tolower(k[1]); sub(/[.,;:!?]+$/, "", w); if (w != "") print w }')
   menu_parent 2 "$T_TOOL_MEALWORDS"
-  printf '%s' "$items"
+  if [ -n "$items" ]; then
+    printf '%s' "$items"
+    menu_run 3 "$T_TOOL_MEALWORDS_CLEAR" 1 --meal-word --clear
+  else menu_parent 3 "$T_TOOL_MEALWORDS_NONE"; fi
 }
 
 print_note_undo() {
@@ -2214,11 +2229,12 @@ health_count() {
   return 0
 }
 
-# print_footer: the lower part of the menu: the configuration warnings, then Notes, Alerts, Reports and Tools, each one a submenu (items one level down).
+# print_footer: the lower part of the menu: the configuration warnings, the getting started list, then Notes, Alerts, Reports and Tools, each one a submenu (items one level down).
 # It is also shown on error screens (where the tools are needed most).
 print_footer() {
   echo "---"
   print_config_warnings
+  print_start_menu
   print_notes_menu
   print_alerts_menu
   print_reports_menu
@@ -2234,6 +2250,31 @@ print_config_warnings() {
     t=$(cfg_warn_text "$i")
     menu_parent 1 "${t//|/}"
   done
+}
+
+# print_start_menu: "Getting started", a short list for the first days, on the normal screen only: logging is on, a first note is written, a first report was
+# made. Each step that is not done is an item that does it. The list goes away by itself when all three are done, or when "Hide this list" (--started) is clicked;
+# cache/started remembers that.
+print_start_menu() {
+  local done_n=0 total=3 f="$LOG_DIR/notes.csv" lines=0 hidden=0
+  [ -n "${INFO_ROWS:-}" ] && menu_script_ok || return 0
+  state_load "$CACHE_DIR/started" hidden
+  (( hidden )) && return 0
+  local log_ok=0 note_ok=0 rep_ok=0
+  [ -n "$LOG_DIR" ] && log_ok=1
+  if [ -s "$f" ]; then lines=$(wc -l < "$f"); (( lines > 1 )) && note_ok=1; fi
+  compgen -G "$BASE/report/report-*.html" >/dev/null && rep_ok=1
+  done_n=$(( log_ok + note_ok + rep_ok ))
+  if (( done_n == total )); then state_save "$CACHE_DIR/started" 1; return 0; fi
+  menu_parent 0 "$(tr_ "$T_START_TITLE" "n=$done_n" "t=$total")"
+  if (( log_ok )); then menu_parent 1 "✓ $T_START_LOG_DONE"; else menu_run 1 "□ $T_START_LOG" 1 --toggle LOG_ENABLED; fi
+  if (( note_ok )); then menu_parent 1 "✓ $T_START_NOTE_DONE"
+  elif (( log_ok )); then menu_run 1 "□ $T_START_NOTE" 1 --note
+  else menu_parent 1 "□ $T_START_NOTE"; fi
+  if (( rep_ok )); then menu_parent 1 "✓ $T_START_REPORT_DONE"
+  elif (( log_ok )); then menu_run 1 "□ $T_START_REPORT" 0 --report 7
+  else menu_parent 1 "□ $T_START_REPORT"; fi
+  menu_run 1 "$T_START_HIDE" 1 --started
 }
 
 # print_notes_menu: add a note to the log (the plugin script itself is started with --note; without text it asks for it) and the one-click presets.
@@ -2363,22 +2404,22 @@ print_stats() {
   if [ "${1:-}" = today ]; then title=$T_TODAY_TITLE
   elif (( s_hrs < 23 )); then title=$(tr_ "$T_STATS_TITLE_PART" "h=$s_hrs"); fi
   echo "$title  $s_spark | $NOOP"
-  echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n") | $NOOP"
-  echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT") | $NOOP"
-  echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
-  echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in") | $NOOP"
-  echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above") | $NOOP"
+  menu_parent 1 "$(tr_ "$T_STATS_COUNT" "n=$s_n")"
+  menu_parent 1 "$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT")"
+  menu_parent 1 "$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT")"
+  menu_parent 1 "$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in")"
+  menu_parent 1 "$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above")"
   if (( TIR_TARGET > 0 )); then
     local gf=$(( s_in * 10 / TIR_TARGET )) gb="" gi gs
     (( gf > 10 )) && gf=10
     for (( gi = 0; gi < 10; gi++ )); do (( gi < gf )) && gb="$gb▰" || gb="$gb▱"; done
     if (( s_in >= TIR_TARGET )); then gs=$(tr_ "$T_STATS_GOAL_MET" "r=$s_in"); else gs=$(tr_ "$T_STATS_GOAL_TODO" "d=$(( TIR_TARGET - s_in ))" "r=$s_in"); fi
-    echo "--$(tr_ "$T_STATS_GOAL" "g=$TIR_TARGET" "bar=$gb" "st=$gs") | $NOOP"
+    menu_parent 1 "$(tr_ "$T_STATS_GOAL" "g=$TIR_TARGET" "bar=$gb" "st=$gs")"
   fi
-  echo "--$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv") | $NOOP"
+  menu_parent 1 "$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv")"
   if (( s_epn > 0 )); then     # low episodes: count, total minutes and the lowest value
     fmt_into lowest "$s_eplow"
-    echo "--$(tr_ "$T_STATS_LOWS" "lo=$lo" "n=$s_epn" "m=$s_epmin" "v=$lowest" "u=$UNIT_TXT") | $NOOP"
+    menu_parent 1 "$(tr_ "$T_STATS_LOWS" "lo=$lo" "n=$s_epn" "m=$s_epmin" "v=$lowest" "u=$UNIT_TXT")"
   fi
 }
 
@@ -2408,7 +2449,7 @@ print_gmi() {
   else echo "$T_GMI_NONE | $NOOP"; fi
   printf '%s' "$rows"
   # The last row opens the ADA page about A1C in the browser (what it is and how to interpret it).
-  echo "--$T_GMI_NOTE | href=https://diabetes.org/about-diabetes/a1c"
+  menu_line 1 "$T_GMI_NOTE" "href=https://diabetes.org/about-diabetes/a1c"
 }
 
 # print_sensor: one dropdown line with the sensor's age and remaining time. Orange when less than a day
@@ -2437,9 +2478,9 @@ print_sensor() {
   else echo "$line"; fi
   if (( sub )); then
     fmt_into sa "$ss_avg"; fmt_into sl "$GLUCOSE_LOW"; fmt_into sh "$GLUCOSE_HIGH"
-    echo "--$(tr_ "$T_SENSOR_STATS_SINCE" "d=$(date -r "$s_a" '+%Y-%m-%d %H:%M')" "n=$ss_n") | $NOOP"
-    echo "--$(tr_ "$T_SENSOR_STATS_AVG" "a=$sa" "u=$UNIT_TXT" "c=$ss_cv") | $NOOP"
-    echo "--$(tr_ "$T_SENSOR_STATS_TIR" "lo=$sl" "hi=$sh" "u=$UNIT_TXT" "r=$ss_in" "b=$ss_below" "a=$ss_above") | $NOOP"
+    menu_parent 1 "$(tr_ "$T_SENSOR_STATS_SINCE" "d=$(date -r "$s_a" '+%Y-%m-%d %H:%M')" "n=$ss_n")"
+    menu_parent 1 "$(tr_ "$T_SENSOR_STATS_AVG" "a=$sa" "u=$UNIT_TXT" "c=$ss_cv")"
+    menu_parent 1 "$(tr_ "$T_SENSOR_STATS_TIR" "lo=$sl" "hi=$sh" "u=$UNIT_TXT" "r=$ss_in" "b=$ss_below" "a=$ss_above")"
   fi
 }
 
@@ -2723,7 +2764,7 @@ config_set() {
 }
 
 # `script --toggle KEY` (the check boxes of the menu): flips a yes/no setting of the config file (only the ones in TOGGLE_KEYS) and ends; the menu refreshes itself.
-TOGGLE_KEYS="MENUBAR_CHART ALERT_LOW_ON ALERT_HIGH_ON ALERT_PREDICT_ON ALERT_NODATA_ON ALERT_STUCK_ON ALERT_POSTMEAL_ON REPORT_AUTO SENSOR_REPORT_ON DAILY_SUMMARY_ON SHORTCUT_ON"
+TOGGLE_KEYS="LOG_ENABLED MENUBAR_CHART ALERT_LOW_ON ALERT_HIGH_ON ALERT_PREDICT_ON ALERT_NODATA_ON ALERT_STUCK_ON ALERT_POSTMEAL_ON REPORT_AUTO SENSOR_REPORT_ON DAILY_SUMMARY_ON SHORTCUT_ON"
 toggle_cmd() {
   if [ -n "${1:-}" ] && [[ " $TOGGLE_KEYS " == *" $1 "* ]]; then
     config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }
@@ -2749,7 +2790,12 @@ convert_thresholds() {
 # meal_word_ok allows, and not one that is a meal word already. The value may hold letters of any language, so the file is written with a wider pattern than the
 # usual one (still nothing a config line or a menu line could mistake for something else).
 meal_word_cmd() {
-  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re
+  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re n=0
+  if [ "$w" = --clear ]; then       # the list of the menu starts afresh: remember how many lines the notes file has now; nothing is deleted
+    [ -s "$LOG_DIR/notes.csv" ] && n=$(wc -l < "$LOG_DIR/notes.csv")
+    state_save "$CACHE_DIR/mealwords.cleared" "${n//[[:space:]]/}" || return 1
+    return 0
+  fi
   meal_word_ok "$w" || { echo "not a word for meals: $w" >&2; return 1; }
   is_meal_note "$w" && return 0
   [ -n "$list" ] && list="$list;"
@@ -2787,37 +2833,53 @@ set_cmd() {
   config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
+# setup_cmd: the setup dialogs (Tools -> Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
+# The steps share the variables of this function; each ends with 0 (go on), 1 (a mistake, said on stderr) or 2 (the user cancelled a dialog).
 setup_cmd() {
   local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q more
   local goal="" quiet="" trl="" nlo="" nhi="" r bad=0
   [ "$GLUCOSE_UNIT" = mmol ] && cur_unit="mmol/L"
   (( ALERT_HIGH_ON )) && cur_high=$T_SETUP_YES
-  email=$(note_dialog "$T_SETUP_EMAIL" "$T_SETUP_TITLE" "$EMAIL") || return 0
+  setup_ask_basics || { [ $? -eq 2 ] && return 0; return 1; }
+  setup_ask_more || { [ $? -eq 2 ] && return 0; return 1; }
+  setup_write || return 1
+  setup_password
+  return 0
+}
+
+# setup_ask_basics: the e-mail address, the region, the unit, the language and the high alert.
+setup_ask_basics() {
+  email=$(note_dialog "$T_SETUP_EMAIL" "$T_SETUP_TITLE" "$EMAIL") || return 2
   email=${email//[[:space:]]/}
   if ! [[ $email =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
     osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_SETUP_BADMAIL" >/dev/null 2>&1; echo "$T_SETUP_BADMAIL" >&2; return 1
   fi
-  region=$(ask_choice "$T_SETUP_REGION" "$REGION" eu eu2 de fr us ca au ap jp ae la) || return 0
+  region=$(ask_choice "$T_SETUP_REGION" "$REGION" eu eu2 de fr us ca au ap jp ae la) || return 2
   [[ $region =~ ^(eu|eu2|de|fr|us|ca|au|ap|jp|ae|la)$ ]] || return 1
-  unit=$(ask_choice "$T_SETUP_UNIT" "$cur_unit" "mg/dL" "mmol/L") || return 0
+  unit=$(ask_choice "$T_SETUP_UNIT" "$cur_unit" "mg/dL" "mmol/L") || return 2
   langs=("$T_SETUP_AUTO")
   if [ -n "$I18N_DIR" ]; then for l in "$I18N_DIR"/*.lang; do l=${l##*/}; l=${l%.lang}; [[ $l =~ ^[a-z]{2,3}$ ]] && langs+=("$l"); done; fi
-  lang=$(ask_choice "$T_SETUP_LANG" "${cur_lang:-$T_SETUP_AUTO}" "${langs[@]}") || return 0
+  lang=$(ask_choice "$T_SETUP_LANG" "${cur_lang:-$T_SETUP_AUTO}" "${langs[@]}") || return 2
   [ "$lang" = "$T_SETUP_AUTO" ] && lang=""
   [[ $lang =~ ^[a-z]{0,3}$ ]] || return 1
-  high=$(ask_choice "$T_SETUP_HIGH" "$cur_high" "$T_SETUP_YES" "$T_SETUP_NO") || return 0
+  high=$(ask_choice "$T_SETUP_HIGH" "$cur_high" "$T_SETUP_YES" "$T_SETUP_NO") || return 2
   yes=0; [ "$high" = "$T_SETUP_YES" ] && yes=1
   if [ "$unit" = "mmol/L" ]; then unit=mmol; else unit=mgdl; fi
+  return 0
+}
+
+# setup_ask_more: the goal, the quiet hours and the limits, only when asked for.
+setup_ask_more() {
   # the goal, the quiet hours and the limits only when asked for (an empty goal or training limit keeps what is set; empty quiet hours or night limits mean none)
-  more=$(ask_choice "$T_SETUP_MORE" "$T_SETUP_NO" "$T_SETUP_YES" "$T_SETUP_NO") || return 0
+  more=$(ask_choice "$T_SETUP_MORE" "$T_SETUP_NO" "$T_SETUP_YES" "$T_SETUP_NO") || return 2
   if [ "$more" = "$T_SETUP_YES" ]; then
     local GLUCOSE_UNIT=$unit cur_t cur_n          # the numbers are shown, asked for and written in the unit that was just chosen
     fmt_into cur_t "$TRAINING_LOW"
-    goal=$(note_dialog "$T_SETUP_GOAL" "$T_SETUP_TITLE" "$TIR_TARGET") || return 0
-    quiet=$(note_dialog "$T_SETUP_QUIET" "$T_SETUP_TITLE" "${QUIET_HOURS:-}") || return 0
-    trl=$(note_dialog "$(tr_ "$T_SETUP_TRAINING" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$cur_t") || return 0
-    nlo=$(note_dialog "$(tr_ "$T_SETUP_NIGHTLOW" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_LOW_NIGHT)) && { fmt_into cur_n "$ALERT_LOW_NIGHT"; echo "$cur_n"; } )") || return 0
-    nhi=$(note_dialog "$(tr_ "$T_SETUP_NIGHTHIGH" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_HIGH_NIGHT)) && { fmt_into cur_n "$ALERT_HIGH_NIGHT"; echo "$cur_n"; } )") || return 0
+    goal=$(note_dialog "$T_SETUP_GOAL" "$T_SETUP_TITLE" "$TIR_TARGET") || return 2
+    quiet=$(note_dialog "$T_SETUP_QUIET" "$T_SETUP_TITLE" "${QUIET_HOURS:-}") || return 2
+    trl=$(note_dialog "$(tr_ "$T_SETUP_TRAINING" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$cur_t") || return 2
+    nlo=$(note_dialog "$(tr_ "$T_SETUP_NIGHTLOW" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_LOW_NIGHT)) && { fmt_into cur_n "$ALERT_LOW_NIGHT"; echo "$cur_n"; } )") || return 2
+    nhi=$(note_dialog "$(tr_ "$T_SETUP_NIGHTHIGH" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_HIGH_NIGHT)) && { fmt_into cur_n "$ALERT_HIGH_NIGHT"; echo "$cur_n"; } )") || return 2
     goal=${goal//[[:space:]]/}; quiet=${quiet//[[:space:]]/}; trl=${trl//[[:space:]]/}; nlo=${nlo//[[:space:]]/}; nhi=${nhi//[[:space:]]/}
     [[ $goal =~ ^([0-9]{1,3})?$ ]] && (( 10#${goal:-0} <= 100 )) || bad=1
     for r in $trl $nlo $nhi; do [[ $r =~ ^[0-9]{1,3}(\.[0-9]{1,2})?$ ]] || bad=1; done
@@ -2830,12 +2892,22 @@ setup_cmd() {
       osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_SETUP_BADNUM" >/dev/null 2>&1; echo "$T_SETUP_BADNUM" >&2; return 1
     fi
   fi
+  return 0
+}
+
+# setup_write: the answers into the config file.
+setup_write() {
   if ! { config_set LLU_EMAIL "$email" && config_set LLU_REGION "$region" && config_set GLUCOSE_UNIT "$unit" \
          && config_set LANG_CODE "$lang" && config_set ALERT_HIGH_ON "$yes"; }; then echo "cannot write $CONF" >&2; return 1; fi
   if [ "$more" = "$T_SETUP_YES" ]; then
     if ! { { [ -z "$goal" ] || config_set TIR_TARGET "$goal"; } && config_set QUIET_HOURS "$quiet" && { [ -z "$trl" ] || config_set TRAINING_LOW "$trl"; } \
            && config_set ALERT_LOW_NIGHT "${nlo:-0}" && config_set ALERT_HIGH_NIGHT "${nhi:-0}"; }; then echo "cannot write $CONF" >&2; return 1; fi
   fi
+  return 0
+}
+
+# setup_password: when the Keychain has no password for the address, offers to open Terminal at the prompt of `security` (the password is never typed into a dialog).
+setup_password() {
   if ! security find-generic-password -s librelinkup -a "$email" >/dev/null 2>&1; then
     pwd_q=$(ask_choice "$(tr_ "$T_SETUP_PASSWORD" "e=$email")" "$T_SETUP_YES" "$T_SETUP_YES" "$T_SETUP_NO") || return 0
     if [ "$pwd_q" = "$T_SETUP_YES" ]; then
@@ -2866,6 +2938,7 @@ dispatch_mode() {
     --set) set_cmd "${2:-}" "${3:-}" ;;
     --play) play_cmd "${2:-}" ;;
     --meal-word) meal_word_cmd "${2:-}" ;;
+    --started) state_save "$CACHE_DIR/started" 1 ;;
     *) return 0 ;;                       # no mode: SwiftBar's normal refresh
   esac
   exit $?                                # the mode is done: its status is the status of the script
@@ -4098,8 +4171,19 @@ find_pdf_browser() {
 # --- Report ---
 # Report: the page, section after section (generate_report, report_prepare, report_html and the report_sec_* functions).
 
-# report_prepare ARG: the period, the files, the numbers from the log (one awk) and the file name, into the variables of generate_report.
+# report_prepare ARG: the period, the files, the numbers from the log (one awk) and the file name, into the variables of generate_report: one function for each step.
+# Status: 0 = ready, 1 = a mistake (said on stderr), 2 = the dialog for a custom range was cancelled.
 report_prepare() {
+  report_choose_period "${1:-}" || return $?
+  report_find_files || return 1
+  report_read_notes
+  report_run_awk
+  report_parse_records
+  report_destination || return 1
+}
+
+# report_choose_period ARG: the period of the report (ARG, or the dates asked for in a dialog) into days, custom and the P_* variables.
+report_choose_period() {
   if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
     local first; first=$(date -r "$NOW" +%Y-%m-01)
     set -- "$(note_dialog "$T_REP_ASK_PROMPT" "$T_REP_ASK_TITLE" "$first..$(date -r "$NOW" +%Y-%m-%d)" | tr -d '[:space:]')" || return 2
@@ -4113,6 +4197,11 @@ report_prepare() {
     report_period 14
   fi
   days=$P_DAYS; [ -n "$P_A" ] && custom=1
+  return 0
+}
+
+# report_find_files: the log files of the period and of the one before it, and the times that bound them.
+report_find_files() {
   if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; return 1; fi
   t0=$(date -r "$P_S" '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1
   t1=$(date -r "$P_PS" '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1     # start of the previous period
@@ -4127,6 +4216,11 @@ report_prepare() {
   else
     while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
   fi
+  return 0
+}
+
+# report_read_notes: the notes of the period (oldest first, at most the last 100) and the sensor starts, and the texts the charts need.
+report_read_notes() {
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
   # The texts that go into the charts through awk are escaped first: a translation file is untrusted, and so is any text that ends up in an
   # SVG title (the weekday names are joined with "|", which load_lang_text removes from every text, so it cannot occur inside a name).
@@ -4142,18 +4236,33 @@ report_prepare() {
   [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
   sensor_labels=""
   while IFS= read -r se; do [ -n "$se" ] && sensor_labels="$sensor_labels$(date -r "$se" +%Y-%m-%d 2>/dev/null)"$'\n'; done <<<"$sensors"
+  return 0
+}
+
+# report_run_awk: the numbers of the period, from the log, with one awk (out holds its records).
+report_run_awk() {
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" CGM_SENSOR_LABELS="$sensor_labels" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
           -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
+  return 0
+}
+
+# report_parse_records: the summary and the rates records of out.
+report_parse_records() {
   # --- parse the summary and the rates records
   have=0 rise="" risew="" fall="" fallw=""
   sline=$(grep -m1 '^S|' <<<"$out"); [ -n "$sline" ] && have=1
   IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov _ nar gri <<<"$sline"
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
+  return 0
+}
+
+# report_destination: where the page goes, and the limits and the time for its text.
+report_destination() {
   ensure_dir "$BASE/report" || return 1
   clean_report_tmp
   dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" u=$UNIT_TXT

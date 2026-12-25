@@ -7,6 +7,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-25
+
+### Added
+- **Getting started** (a short list at the top of the menu for the first days): logging is on, a first note is written, a first report was made; a step that is not done is an item that does it (*Turn on logging*, *Add your first note*, *Look at a report*); it disappears by itself when all three are done, or with *Hide this list* (`--started`).
+- **Clear list** in *Notes → More… → Count as a meal*: the list of words starts afresh, and only notes written after that give words again (the notes themselves stay); the submenu stays, saying that there are no words yet.
+- **A test of a bad connection over several refreshes** (`tests/t_network.sh`): the last reading stays in the title, no sign-in for a network problem, odd replies (a captive portal page, an empty body, cut-off JSON) change nothing, a long outage gives one no-data alert and the end of it clears it; the fake `curl` has two new modes, `timeout` and `flaky`.
+- **A test that every entry of the menu is named in `docs/menu.md`**, so the sample cannot fall behind the menu.
+
+### Changed
+- The rows that open a submenu in the statistics, the A1C and the sensor are written with the same helpers as the rest of the menu (no hand-written dashes left); the report (`report_prepare`) and the setup (`setup_cmd`) are a function for each step. The output is the same.
+
 ## [1.35.0] - 2026-12-25
 
 ### Added
@@ -537,7 +548,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.35.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.0...HEAD
+[1.36.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.32.0...v1.33.0

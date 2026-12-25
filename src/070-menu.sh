@@ -76,10 +76,11 @@ meal_word_ok() {
 }
 
 # print_note_mealwords: in Notes -> More…, "Count as a meal": the first words of your recent notes that are not meal, activity or insulin words yet, each an item that
-# adds the word to MEAL_WORDS (at most five). A note such as "Coffee with milk" is then a meal in the reports from now on. No candidate, no submenu.
+# adds the word to MEAL_WORDS (at most five), and "Clear list" (--meal-word --clear) remembers how many lines notes.csv has (cache/mealwords.cleared): only the
+# notes added after that give words again; the notes themselves stay. A note such as "Coffee with milk" is then a meal in the reports from now on. The submenu is always there; with no candidate it says so.
 print_note_mealwords() {
-  local f="$LOG_DIR/notes.csv" w cnt=0 items="" seen=" "
-  [ -s "$f" ] || return 0
+  local f="$LOG_DIR/notes.csv" w cnt=0 items="" seen=" " cleared=0
+  state_load "$CACHE_DIR/mealwords.cleared" cleared
   while IFS= read -r w; do
     meal_word_ok "$w" || continue
     [[ $seen == *" $w "* ]] && continue
@@ -89,10 +90,12 @@ print_note_mealwords() {
     seen="$seen$w "
     items="$items$(menu_run 3 "$w" 1 --meal-word "$w")"$'\n'
     (( ++cnt >= 5 )) && break
-  done < <(tail -n 60 "$f" 2>/dev/null | sed '1!G;h;$!d' | awk -F, 'NR > 0 && $1 ~ /^[0-9]+$/ { t = $4; sub(/^[ \t]+/, "", t); split(t, k, /[ \t]+/); w = tolower(k[1]); sub(/[.,;:!?]+$/, "", w); if (w != "") print w }')
-  [ -n "$items" ] || return 0
+  done < <(tail -n +$(( 10#$cleared + 1 )) "$f" 2>/dev/null | tail -n 60 | sed '1!G;h;$!d' | awk -F, 'NR > 0 && $1 ~ /^[0-9]+$/ { t = $4; sub(/^[ \t]+/, "", t); split(t, k, /[ \t]+/); w = tolower(k[1]); sub(/[.,;:!?]+$/, "", w); if (w != "") print w }')
   menu_parent 2 "$T_TOOL_MEALWORDS"
-  printf '%s' "$items"
+  if [ -n "$items" ]; then
+    printf '%s' "$items"
+    menu_run 3 "$T_TOOL_MEALWORDS_CLEAR" 1 --meal-word --clear
+  else menu_parent 3 "$T_TOOL_MEALWORDS_NONE"; fi
 }
 
 print_note_undo() {
@@ -210,11 +213,12 @@ health_count() {
   return 0
 }
 
-# print_footer: the lower part of the menu: the configuration warnings, then Notes, Alerts, Reports and Tools, each one a submenu (items one level down).
+# print_footer: the lower part of the menu: the configuration warnings, the getting started list, then Notes, Alerts, Reports and Tools, each one a submenu (items one level down).
 # It is also shown on error screens (where the tools are needed most).
 print_footer() {
   echo "---"
   print_config_warnings
+  print_start_menu
   print_notes_menu
   print_alerts_menu
   print_reports_menu
@@ -230,6 +234,31 @@ print_config_warnings() {
     t=$(cfg_warn_text "$i")
     menu_parent 1 "${t//|/}"
   done
+}
+
+# print_start_menu: "Getting started", a short list for the first days, on the normal screen only: logging is on, a first note is written, a first report was
+# made. Each step that is not done is an item that does it. The list goes away by itself when all three are done, or when "Hide this list" (--started) is clicked;
+# cache/started remembers that.
+print_start_menu() {
+  local done_n=0 total=3 f="$LOG_DIR/notes.csv" lines=0 hidden=0
+  [ -n "${INFO_ROWS:-}" ] && menu_script_ok || return 0
+  state_load "$CACHE_DIR/started" hidden
+  (( hidden )) && return 0
+  local log_ok=0 note_ok=0 rep_ok=0
+  [ -n "$LOG_DIR" ] && log_ok=1
+  if [ -s "$f" ]; then lines=$(wc -l < "$f"); (( lines > 1 )) && note_ok=1; fi
+  compgen -G "$BASE/report/report-*.html" >/dev/null && rep_ok=1
+  done_n=$(( log_ok + note_ok + rep_ok ))
+  if (( done_n == total )); then state_save "$CACHE_DIR/started" 1; return 0; fi
+  menu_parent 0 "$(tr_ "$T_START_TITLE" "n=$done_n" "t=$total")"
+  if (( log_ok )); then menu_parent 1 "✓ $T_START_LOG_DONE"; else menu_run 1 "□ $T_START_LOG" 1 --toggle LOG_ENABLED; fi
+  if (( note_ok )); then menu_parent 1 "✓ $T_START_NOTE_DONE"
+  elif (( log_ok )); then menu_run 1 "□ $T_START_NOTE" 1 --note
+  else menu_parent 1 "□ $T_START_NOTE"; fi
+  if (( rep_ok )); then menu_parent 1 "✓ $T_START_REPORT_DONE"
+  elif (( log_ok )); then menu_run 1 "□ $T_START_REPORT" 0 --report 7
+  else menu_parent 1 "□ $T_START_REPORT"; fi
+  menu_run 1 "$T_START_HIDE" 1 --started
 }
 
 # print_notes_menu: add a note to the log (the plugin script itself is started with --note; without text it asks for it) and the one-click presets.
@@ -359,22 +388,22 @@ print_stats() {
   if [ "${1:-}" = today ]; then title=$T_TODAY_TITLE
   elif (( s_hrs < 23 )); then title=$(tr_ "$T_STATS_TITLE_PART" "h=$s_hrs"); fi
   echo "$title  $s_spark | $NOOP"
-  echo "--$(tr_ "$T_STATS_COUNT" "n=$s_n") | $NOOP"
-  echo "--$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT") | $NOOP"
-  echo "--$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT") | $NOOP"
-  echo "--$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in") | $NOOP"
-  echo "--$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above") | $NOOP"
+  menu_parent 1 "$(tr_ "$T_STATS_COUNT" "n=$s_n")"
+  menu_parent 1 "$(tr_ "$T_STATS_MINMAX" "a=$a" "b=$b" "u=$UNIT_TXT")"
+  menu_parent 1 "$(tr_ "$T_STATS_AVG" "a=$c" "u=$UNIT_TXT")"
+  menu_parent 1 "$(tr_ "$T_STATS_TIR" "lo=$lo" "hi=$hi" "u=$UNIT_TXT" "r=$s_in")"
+  menu_parent 1 "$(tr_ "$T_STATS_OUT" "b=$s_below" "a=$s_above")"
   if (( TIR_TARGET > 0 )); then
     local gf=$(( s_in * 10 / TIR_TARGET )) gb="" gi gs
     (( gf > 10 )) && gf=10
     for (( gi = 0; gi < 10; gi++ )); do (( gi < gf )) && gb="$gb▰" || gb="$gb▱"; done
     if (( s_in >= TIR_TARGET )); then gs=$(tr_ "$T_STATS_GOAL_MET" "r=$s_in"); else gs=$(tr_ "$T_STATS_GOAL_TODO" "d=$(( TIR_TARGET - s_in ))" "r=$s_in"); fi
-    echo "--$(tr_ "$T_STATS_GOAL" "g=$TIR_TARGET" "bar=$gb" "st=$gs") | $NOOP"
+    menu_parent 1 "$(tr_ "$T_STATS_GOAL" "g=$TIR_TARGET" "bar=$gb" "st=$gs")"
   fi
-  echo "--$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv") | $NOOP"
+  menu_parent 1 "$(tr_ "$T_STATS_VAR" "s=$sd" "u=$UNIT_TXT" "c=$s_cv")"
   if (( s_epn > 0 )); then     # low episodes: count, total minutes and the lowest value
     fmt_into lowest "$s_eplow"
-    echo "--$(tr_ "$T_STATS_LOWS" "lo=$lo" "n=$s_epn" "m=$s_epmin" "v=$lowest" "u=$UNIT_TXT") | $NOOP"
+    menu_parent 1 "$(tr_ "$T_STATS_LOWS" "lo=$lo" "n=$s_epn" "m=$s_epmin" "v=$lowest" "u=$UNIT_TXT")"
   fi
 }
 
@@ -404,7 +433,7 @@ print_gmi() {
   else echo "$T_GMI_NONE | $NOOP"; fi
   printf '%s' "$rows"
   # The last row opens the ADA page about A1C in the browser (what it is and how to interpret it).
-  echo "--$T_GMI_NOTE | href=https://diabetes.org/about-diabetes/a1c"
+  menu_line 1 "$T_GMI_NOTE" "href=https://diabetes.org/about-diabetes/a1c"
 }
 
 # print_sensor: one dropdown line with the sensor's age and remaining time. Orange when less than a day
@@ -433,9 +462,9 @@ print_sensor() {
   else echo "$line"; fi
   if (( sub )); then
     fmt_into sa "$ss_avg"; fmt_into sl "$GLUCOSE_LOW"; fmt_into sh "$GLUCOSE_HIGH"
-    echo "--$(tr_ "$T_SENSOR_STATS_SINCE" "d=$(date -r "$s_a" '+%Y-%m-%d %H:%M')" "n=$ss_n") | $NOOP"
-    echo "--$(tr_ "$T_SENSOR_STATS_AVG" "a=$sa" "u=$UNIT_TXT" "c=$ss_cv") | $NOOP"
-    echo "--$(tr_ "$T_SENSOR_STATS_TIR" "lo=$sl" "hi=$sh" "u=$UNIT_TXT" "r=$ss_in" "b=$ss_below" "a=$ss_above") | $NOOP"
+    menu_parent 1 "$(tr_ "$T_SENSOR_STATS_SINCE" "d=$(date -r "$s_a" '+%Y-%m-%d %H:%M')" "n=$ss_n")"
+    menu_parent 1 "$(tr_ "$T_SENSOR_STATS_AVG" "a=$sa" "u=$UNIT_TXT" "c=$ss_cv")"
+    menu_parent 1 "$(tr_ "$T_SENSOR_STATS_TIR" "lo=$sl" "hi=$sh" "u=$UNIT_TXT" "r=$ss_in" "b=$ss_below" "a=$ss_above")"
   fi
 }
 

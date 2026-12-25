@@ -517,3 +517,15 @@ T_REP_CMP_NONE="No comparison with the previous period: the log has no readings 
 T_AN_HINT_WEEKDAY="The hardest day of the week appears when at least five weekdays have three days of readings each, so a period of about three weeks or more."
 
 T_TOOL_MEALWORDS="Count as a meal"
+T_TOOL_MEALWORDS_CLEAR="Clear list"
+
+# Getting started
+T_START_TITLE="Getting started: {n} of {t}"
+T_START_LOG_DONE="Logging is on"
+T_START_LOG="Turn on logging (notes and reports need it)"
+T_START_NOTE_DONE="You have written a note"
+T_START_NOTE="Add your first note (a meal, insulin, exercise)"
+T_START_REPORT_DONE="You have made a report"
+T_START_REPORT="Look at a report of the last 7 days"
+T_START_HIDE="Hide this list"
+T_TOOL_MEALWORDS_NONE="No words yet: they come from your notes"

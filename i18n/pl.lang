@@ -517,3 +517,15 @@ T_REP_CMP_NONE="Brak porównania z poprzednim okresem: w logu nie ma z niego odc
 T_AN_HINT_WEEKDAY="Najtrudniejszy dzień tygodnia pojawia się, gdy co najmniej pięć dni tygodnia ma po trzy dni z odczytami, czyli przy okresie około trzech tygodni lub dłuższym."
 
 T_TOOL_MEALWORDS="Licz jako posiłek"
+T_TOOL_MEALWORDS_CLEAR="Wyczyść listę"
+
+# Getting started
+T_START_TITLE="Pierwsze kroki: {n} z {t}"
+T_START_LOG_DONE="Zapis do logu jest włączony"
+T_START_LOG="Włącz zapis do logu (notatki i raporty go potrzebują)"
+T_START_NOTE_DONE="Masz już notatkę"
+T_START_NOTE="Dodaj pierwszą notatkę (posiłek, insulina, ruch)"
+T_START_REPORT_DONE="Masz już raport"
+T_START_REPORT="Zobacz raport z ostatnich 7 dni"
+T_START_HIDE="Ukryj tę listę"
+T_TOOL_MEALWORDS_NONE="Brak słów: pojawią się z Twoich notatek"

@@ -41,6 +41,7 @@ sb_new() {
   if ! grep -q '^NOW=${NOW_FIX:-' "$SB/plugin.sh" || ! grep -q '^:$' "$SB/plugin.sh"; then echo "sandbox: the plugin patch did not apply" >&2; exit 2; fi
   chmod +x "$SB/plugin.sh"
   echo "tok.en-1 u" > "$C/token"
+  echo 1 > "$C/started"          # the getting-started list is hidden (the tests that look at it remove this file)
 }
 sb_end() { [ -n "${SB:-}" ] && rm -rf "$SB"; SB=""; }
 

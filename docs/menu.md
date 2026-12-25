@@ -18,15 +18,20 @@ A1C: 6.9% (14 d)                                <- submenu, estimated HbA1c (the
 ⚠️ Configuration warnings (2)                   <- only when the config has problems
   Config: unknown setting BOGUS (ignored)
   Config: invalid value of GLUCOSE_LOW ('abc'), using default 70
+Getting started: 1 of 3                         <- until all three are done (or you click Hide this list): Logging is on, Add your first note, Look at a report of the last 7 days
+  ✓ Logging is on                               <- the steps that are not done are items that do them: Turn on logging (notes and reports need it), Add your first note (a meal, insulin, exercise),
+  □ Add your first note                            Look at a report of the last 7 days; done ones read You have written a note and You have made a report
+  Hide this list
 Notes                                           <- only while logging is on
   Add a note…                                   <- asks for a short text (meal, insulin, ...) and saves it to notes.csv
   🍎 Meal                                       <- one click saves "Meal"; also 💉 Insulin, 💪 Exercise (NOTE_PRESETS)
   Recent                                        <- a submenu: your last notes, one click each (NOTE_RECENT), and Clear recent notes; only once there is a note
   More…                                         <- a submenu: Add an earlier note… (asks how many minutes ago, then the text: a meal written
                                                    down afterwards), Undo last note: pizza (removes the note added last; only while there is one) and Count as a meal
-                                                   (the first words of your recent notes that are not meal words yet: one click adds the word to MEAL_WORDS)
+                                                   (the first words of your recent notes that are not meal words yet: one click adds the word to MEAL_WORDS; Clear list
+                                                   starts the list afresh: only notes written after that give words; the submenu stays and says No words yet: they come from your notes)
 Alerts
-  Snooze alerts for 30 min                      <- also: 2 hours, until 07:00; "Resume alerts" while snoozed
+  Snooze alerts for 30 min                      <- also: Snooze alerts for 2 hours, Snooze alerts until 07:00; "Resume alerts" while snoozed
   Training                                      <- a submenu: 60 min, 2 hours; the low alert is at TRAINING_LOW (100 mg/dL) meanwhile; "End training mode" while it lasts
   ■ Low glucose                                 <- the alerts, each with its check box: ■ on, □ off (ALERT_LOW_ON, ALERT_HIGH_ON; off by default for the high one)
   □ High glucose
@@ -34,12 +39,12 @@ Alerts
   ■ No data                                     <- no reading for 20 minutes (ALERT_NODATA_ON)
   ■ Value not changing                          <- a sensor that keeps showing the same value (ALERT_STUCK_ON)
   □ Fall after a meal                           <- a fast fall after a meal note (ALERT_POSTMEAL_ON, off by default)
-  Alert sounds                                  <- a submenu: for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts a system sound or none; choosing one plays it, and *Listen* plays any of them without choosing
+  Alert sounds                                  <- a submenu: for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts (Low, High, Urgent low, Other alerts) a system sound or No sound; choosing one plays it, and *Listen (without choosing)* plays any of them without choosing
 Reports                                         <- only while logging is on
   Last 7 days                                   <- HTML report from the log, opens in the browser
   Last 14 days
   More…                                         <- a submenu of the submenu: One page for your visit (PDF), Save as PDF, This month, Last month,
-                                                   Custom range… (a dialog asks for the dates), Open saved reports
+                                                   Custom range… (a dialog asks for the dates), Sensor change report (the first 3 days of this sensor next to the one before it; once there are two sensors), Open saved reports
   □ Weekly and monthly report                   <- the reports of the week and of the month, saved by themselves to report/archive: ■ on, □ off (REPORT_AUTO)
   □ Report after a sensor change                <- the report of the first 3 days of a new sensor, made by itself (SENSOR_REPORT_ON, off by default)
 Tools
@@ -67,9 +72,9 @@ Tools
     Setup…                                      <- dialogs for the e-mail, region, unit, language and the high alert (and, if you say so, the goal, the quiet hours and the limits); the first run starts here
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
-  Export CSV: last 30 days                      <- also: all data; reveals the file in Finder
+  Export CSV: last 30 days                      <- also: Export CSV: all data; reveals the file in Finder
   Diagnostics: all fine                         <- a report of the installation and the connection, opened in a text editor; the label says how many things need a look (⚠️ Diagnostics: 2 to check, in orange): configuration warnings, no connection or an old reading, a rejected sign-in, a log folder that cannot be written to
-  About / documentation (v1.35.0)
+  About / documentation (v1.36.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

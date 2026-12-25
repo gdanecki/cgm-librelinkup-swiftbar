@@ -146,7 +146,7 @@ test_notes_menu_nests_the_rarer_entries_in_more() {
   out=$(plug LOG_ENABLED=1)
   assert_contains "$out" "----Undo last note: Tea | shell=" "with a note, Undo is in More… too"
   assert_eq "$(printf '%s\n' "$out" | grep -c '^--Undo last note')" "0" "not in the main part of Notes"
-  assert_eq "$(printf '%s\n' "$out" | awk '/^Notes \| /{n=1} n&&/^--More… /{m=1; next} m&&/^----/{c++; next} m{exit} END{print c+0}')" "4" "More… holds those two and the list of words to count as meals (its header and its one word)"
+  assert_eq "$(printf '%s\n' "$out" | awk '/^Notes \| /{n=1} n&&/^--More… /{m=1; next} m&&/^----/{c++; next} m{exit} END{print c+0}')" "5" "More… holds those two and the list of words to count as meals (its header, its one word and Clear list)"
   assert_eq "$(printf '%s\n' "$out" | grep -n -- '^--More… ' | head -1 | cut -d: -f1)" "$(printf '%s\n' "$out" | grep -n -- '^----Add an earlier note' | head -1 | cut -d: -f1 | awk '{ print $1 - 1 }')" "the earlier note comes right after More…"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "----Dodaj wcześniejszą notatkę…" "Polish"
 }
@@ -279,7 +279,7 @@ test_toggle_flips_the_chart_in_the_config() {
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_STUCK_ON; assert_contains "$(cat "$SB/conf")" "ALERT_STUCK_ON=1" "and on again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=1" "the fall-after-a-meal alert (off by default) is switched on the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=0" "and off again"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle MENUBAR_CHART|ALERT_LOW_ON|ALERT_HIGH_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|REPORT_AUTO|SENSOR_REPORT_ON|DAILY_SUMMARY_ON|SHORTCUT_ON" "other settings are not toggled"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle LOG_ENABLED|MENUBAR_CHART|ALERT_LOW_ON|ALERT_HIGH_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|REPORT_AUTO|SENSOR_REPORT_ON|DAILY_SUMMARY_ON|SHORTCUT_ON" "other settings are not toggled"
   plug LLU_CONFIG="$SB/conf" -- --toggle SENSOR_REPORT_ON; assert_contains "$(cat "$SB/conf")" "SENSOR_REPORT_ON=1" "the report after a sensor change (off by default) is switched on the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle SENSOR_REPORT_ON; assert_contains "$(cat "$SB/conf")" "SENSOR_REPORT_ON=0" "and off again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_PREDICT_ON; assert_contains "$(cat "$SB/conf")" "ALERT_PREDICT_ON=0" "the predictive alert (on by default) is switched off the same way"
@@ -324,6 +324,36 @@ test_health_beside_diagnostics() {
   assert_contains "$(plug FK_NO_RENDER=1)" "--⚠️ Diagnostics: 1 to check" "so does a rejected sign-in that waits to be retried"
   rm -f "$C/loginfail"
   assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl GLUCOSE_LOW=abc)" "--⚠️ Diagnostyka: do sprawdzenia: 1 |" "in Polish"
+}
+
+test_getting_started_list() {
+  rm -f "$C/started"
+  local out
+  out=$(plug FK_NO_RENDER=1)
+  assert_contains "$out" "Getting started: 0 of 3 | shell=/usr/bin/true terminal=false" "a new installation (no log yet): the list, nothing done"
+  assert_contains "$out" "--□ Turn on logging (notes and reports need it) | shell=$SB/plugin.sh param1=--toggle param2=LOG_ENABLED terminal=false refresh=true" "its first item switches logging on"
+  assert_contains "$out" "--□ Add your first note (a meal, insulin, exercise) | shell=/usr/bin/true" "the others wait for it (greyed out)..."
+  assert_not_contains "$out" "param1=--report param2=7 terminal=false refresh" "...and do nothing yet"
+  assert_contains "$out" "--Hide this list | shell=$SB/plugin.sh param1=--started terminal=false refresh=true" "the list can be hidden"
+  out=$(plug FK_NO_RENDER=1 LOG_ENABLED=1)
+  assert_contains "$out" "Getting started: 1 of 3" "with logging on: one of three"
+  assert_contains "$out" "--✓ Logging is on" "...ticked"
+  assert_contains "$out" "--□ Add your first note (a meal, insulin, exercise) | shell=$SB/plugin.sh param1=--note terminal=false refresh=true" "the note step now adds a note"
+  assert_contains "$out" "--□ Look at a report of the last 7 days | shell=$SB/plugin.sh param1=--report param2=7 terminal=false" "and the report step makes a report"
+  mkdir -p "$BASE/log"; printf 'epoch,date,time,note\n1,2026-01-01,08:00,Tea\n' > "$BASE/log/notes.csv"
+  out=$(plug FK_NO_RENDER=1 LOG_ENABLED=1)
+  assert_contains "$out" "Getting started: 2 of 3" "a note: two of three"
+  assert_contains "$out" "--✓ You have written a note" "...ticked"
+  mkdir -p "$BASE/report"; : > "$BASE/report/report-7d.html"
+  out=$(plug FK_NO_RENDER=1 LOG_ENABLED=1)
+  assert_not_contains "$out" "Getting started" "a report too: all three, the list is gone"
+  assert_eq "$(cat "$C/started")" "1" "and stays gone (cache/started)"
+  rm -f "$C/started" "$BASE/report/report-7d.html"
+  assert_contains "$(plug FK_NO_RENDER=1 LOG_ENABLED=1 LANG_CODE=pl)" "Pierwsze kroki: 2 z 3" "Polish"
+  plug -- --started; assert_eq "$(cat "$C/started")" "1" "--started hides the list"
+  assert_not_contains "$(plug FK_NO_RENDER=1 LOG_ENABLED=1)" "Getting started" "for good"
+  rm -f "$C/started" "$C/last"
+  assert_not_contains "$(plug FK_MODE=network LOG_ENABLED=1 FK_NO_RENDER=1)" "Getting started" "no list on a screen without a reading"
 }
 
 test_alerts_menu_has_the_switches() {
@@ -377,6 +407,26 @@ test_meal_words_from_the_notes() {
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --meal-word 'x"y z' 2>&1)" "not a word for meals" "and quotes and spaces"
   assert_eq "$(grep -c '^MEAL_WORDS=' "$SB/conf")" "1" "one MEAL_WORDS line in the file"
   assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
+}
+
+test_the_list_of_words_can_be_cleared() {
+  mkdir -p "$BASE/log"
+  printf 'epoch,date,time,note\n1,2026-01-01,08:00,Kawka wypita\n2,2026-01-01,09:00,Ciasto domowe\n' > "$BASE/log/notes.csv"
+  local out; out=$(plug FK_NO_RENDER=1 LOG_ENABLED=1)
+  assert_contains "$out" "------Clear list | shell=$SB/plugin.sh param1=--meal-word param2=--clear terminal=false refresh=true" "the list ends with Clear list"
+  assert_contains "$out" "------kawka |" "the words are there..."
+  plug LOG_ENABLED=1 -- --meal-word --clear; assert_eq "$?" "0" "Clear list works"
+  assert_eq "$(cat "$C/mealwords.cleared")" "3" "it remembers how long the notes file is"
+  out=$(plug FK_NO_RENDER=1 LOG_ENABLED=1)
+  assert_contains "$out" "----Count as a meal | shell=/usr/bin/true terminal=false" "...the submenu stays..."
+  assert_contains "$out" "------No words yet: they come from your notes | shell=/usr/bin/true terminal=false" "...and says that there are no words yet"
+  assert_not_contains "$out" "param1=--meal-word param2=--clear" "...with nothing left to clear"
+  assert_eq "$(wc -l < "$BASE/log/notes.csv" | tr -d ' ')" "3" "the notes themselves are untouched"
+  printf '4,2026-01-02,08:00,Zupa pomidorowa\n' >> "$BASE/log/notes.csv"
+  out=$(plug FK_NO_RENDER=1 LOG_ENABLED=1)
+  assert_contains "$out" "------zupa |" "a note written after that gives a word again..."
+  assert_not_contains "$out" "------kawka |" "...and the old ones do not come back"
+  assert_contains "$(plug FK_NO_RENDER=1 LOG_ENABLED=1 LANG_CODE=pl)" "------Wyczyść listę" "Polish"
 }
 
 test_listen_to_the_sounds() {

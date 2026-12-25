@@ -1,8 +1,19 @@
 # --- Report ---
 # Report: the page, section after section (generate_report, report_prepare, report_html and the report_sec_* functions).
 
-# report_prepare ARG: the period, the files, the numbers from the log (one awk) and the file name, into the variables of generate_report.
+# report_prepare ARG: the period, the files, the numbers from the log (one awk) and the file name, into the variables of generate_report: one function for each step.
+# Status: 0 = ready, 1 = a mistake (said on stderr), 2 = the dialog for a custom range was cancelled.
 report_prepare() {
+  report_choose_period "${1:-}" || return $?
+  report_find_files || return 1
+  report_read_notes
+  report_run_awk
+  report_parse_records
+  report_destination || return 1
+}
+
+# report_choose_period ARG: the period of the report (ARG, or the dates asked for in a dialog) into days, custom and the P_* variables.
+report_choose_period() {
   if [ "${1:-}" = ask ]; then          # Reports -> Custom range: a dialog asks for the dates
     local first; first=$(date -r "$NOW" +%Y-%m-01)
     set -- "$(note_dialog "$T_REP_ASK_PROMPT" "$T_REP_ASK_TITLE" "$first..$(date -r "$NOW" +%Y-%m-%d)" | tr -d '[:space:]')" || return 2
@@ -16,6 +27,11 @@ report_prepare() {
     report_period 14
   fi
   days=$P_DAYS; [ -n "$P_A" ] && custom=1
+  return 0
+}
+
+# report_find_files: the log files of the period and of the one before it, and the times that bound them.
+report_find_files() {
   if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then echo "$T_REP_NOLOG" >&2; return 1; fi
   t0=$(date -r "$P_S" '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1
   t1=$(date -r "$P_PS" '+%Y-%m-%d %H:%M' 2>/dev/null) || return 1     # start of the previous period
@@ -30,6 +46,11 @@ report_prepare() {
   else
     while IFS= read -r f; do files+=("$f"); done < <(find "$LOG_DIR" -maxdepth 1 -name '*.log' -mtime -$(( 2 * days + 2 )) 2>/dev/null)
   fi
+  return 0
+}
+
+# report_read_notes: the notes of the period (oldest first, at most the last 100) and the sensor starts, and the texts the charts need.
+report_read_notes() {
   mm=0; [ "$GLUCOSE_UNIT" = mmol ] && mm=1
   # The texts that go into the charts through awk are escaped first: a translation file is untrusted, and so is any text that ends up in an
   # SVG title (the weekday names are joined with "|", which load_lang_text removes from every text, so it cannot occur inside a name).
@@ -45,18 +66,33 @@ report_prepare() {
   [ -r "$LOG_DIR/events.csv" ] && sensors=$(awk -F, '$4 == "sensor_start" && length($1) >= 9 && $1 ~ /^[0-9]+$/ { print $1 }' "$LOG_DIR/events.csv" 2>/dev/null | sort -n | uniq)
   sensor_labels=""
   while IFS= read -r se; do [ -n "$se" ] && sensor_labels="$sensor_labels$(date -r "$se" +%Y-%m-%d 2>/dev/null)"$'\n'; done <<<"$sensors"
+  return 0
+}
+
+# report_run_awk: the numbers of the period, from the log, with one awk (out holds its records).
+report_run_awk() {
   if (( ${#files[@]} )); then
     out=$(cat "${files[@]}" 2>/dev/null | sort -t, -k1,1 -k2,2 -k5,5n | CGM_NOTES="$nepochs" CGM_SENSORS="$sensors" CGM_SENSOR_LABELS="$sensor_labels" LC_ALL=C awk -F, -v thr="$t0" -v lo="$GLUCOSE_LOW" -v hi="$GLUCOSE_HIGH" \
           -v mmol="$mm" -v unit="$UNIT_TXT" -v tbelow="$e_below" -v tin="$e_in" -v tabove="$e_above" -v tipmedian="$e_tipm" -v tipreadings="$e_tipr" -v wdnames="$e_wd" -v nstart="$NIGHT_START" -v nend="$NIGHT_END" -v narlo="$NARROW_LOW" -v narhi="$NARROW_HIGH" -v days="$days" -v hrs="$P_HRS" -v phrs="$P_PHRS" -v thr2="$t1" -v thre="$P_S" -v thre2="$P_PS" -v thend="$P_E" -v thrend="$tend" \
           "$SMOOTH_AWK"$'\n'"$REPORT_AWK" 2>/dev/null)
   else out=""; fi
 
+  return 0
+}
+
+# report_parse_records: the summary and the rates records of out.
+report_parse_records() {
   # --- parse the summary and the rates records
   have=0 rise="" risew="" fall="" fallw=""
   sline=$(grep -m1 '^S|' <<<"$out"); [ -n "$sline" ] && have=1
   IFS='|' read -r k n mean sd cv mn mx pvl plw pir phg pvh gmi cov _ nar gri <<<"$sline"
   rline=$(grep -m1 '^R|' <<<"$out"); IFS='|' read -r k rise risew fall fallw <<<"$rline"
 
+  return 0
+}
+
+# report_destination: where the page goes, and the limits and the time for its text.
+report_destination() {
   ensure_dir "$BASE/report" || return 1
   clean_report_tmp
   dest="${CGM_REPORT_OUT:-$BASE/report/report-${P_TAG}.html}" u=$UNIT_TXT
