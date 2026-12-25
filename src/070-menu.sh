@@ -152,8 +152,13 @@ print_sound_menu() {
   for sn in $ALERT_SOUNDS; do
     [ "$sn" = none ] || menu_run 3 "$sn" 0 --play "$sn"
   done
-  for k in ALERT_SOUND_LOW:$T_SOUND_LOW ALERT_SOUND_HIGH:$T_SOUND_HIGH ALERT_SOUND_URGENT:$T_SOUND_URGENT ALERT_SOUND:$T_SOUND_OTHER; do
-    name=${k#*:}; k=${k%%:*}
+  for k in ALERT_SOUND_LOW ALERT_SOUND_HIGH ALERT_SOUND_URGENT ALERT_SOUND; do
+    case $k in
+      ALERT_SOUND_LOW) name=$T_SOUND_LOW ;;
+      ALERT_SOUND_HIGH) name=$T_SOUND_HIGH ;;
+      ALERT_SOUND_URGENT) name=$T_SOUND_URGENT ;;
+      *) name=$T_SOUND_OTHER ;;
+    esac
     menu_parent 2 "$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}")"
     for sn in $ALERT_SOUNDS; do
       mark=□; [ "$sn" = "${!k}" ] && mark=■

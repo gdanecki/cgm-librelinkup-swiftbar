@@ -74,7 +74,7 @@ Tools
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Export CSV: last 30 days                      <- also: Export CSV: all data; reveals the file in Finder
   Diagnostics: all fine                         <- a report of the installation and the connection, opened in a text editor; the label says how many things need a look (⚠️ Diagnostics: 2 to check, in orange): configuration warnings, no connection or an old reading, a rejected sign-in, a log folder that cannot be written to
-  About / documentation (v1.36.0)
+  About / documentation (v1.36.1)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

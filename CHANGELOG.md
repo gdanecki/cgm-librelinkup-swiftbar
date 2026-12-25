@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.36.1] - 2026-12-25 - "Christopher Pike"
+
+### Changed
+- **The codename is "Christopher Pike"** (it is in the footer of the reports).
+
+### Fixed
+- In *Alerts → Alert sounds* the lists *Urgent low* and *Other alerts* were split at the space into stray entries (*Urgent*, *low:*, *Other*, *alerts:*); each is one list again.
+
 ## [1.36.0] - 2026-12-25
 
 ### Added
@@ -548,7 +556,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.1...HEAD
+[1.36.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.0...v1.36.1
 [1.36.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.33.0...v1.34.0

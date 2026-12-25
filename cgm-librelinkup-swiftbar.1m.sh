@@ -2,8 +2,8 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.36.0</xbar.version>
-# <xbar.codename>Robert April</xbar.codename>
+# <xbar.version>v1.36.1</xbar.version>
+# <xbar.codename>Christopher Pike</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
 # <xbar.desc>CGM Level in the menu bar</xbar.desc>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.36.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.36.1"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -2168,8 +2168,13 @@ print_sound_menu() {
   for sn in $ALERT_SOUNDS; do
     [ "$sn" = none ] || menu_run 3 "$sn" 0 --play "$sn"
   done
-  for k in ALERT_SOUND_LOW:$T_SOUND_LOW ALERT_SOUND_HIGH:$T_SOUND_HIGH ALERT_SOUND_URGENT:$T_SOUND_URGENT ALERT_SOUND:$T_SOUND_OTHER; do
-    name=${k#*:}; k=${k%%:*}
+  for k in ALERT_SOUND_LOW ALERT_SOUND_HIGH ALERT_SOUND_URGENT ALERT_SOUND; do
+    case $k in
+      ALERT_SOUND_LOW) name=$T_SOUND_LOW ;;
+      ALERT_SOUND_HIGH) name=$T_SOUND_HIGH ;;
+      ALERT_SOUND_URGENT) name=$T_SOUND_URGENT ;;
+      *) name=$T_SOUND_OTHER ;;
+    esac
     menu_parent 2 "$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}")"
     for sn in $ALERT_SOUNDS; do
       mark=□; [ "$sn" = "${!k}" ] && mark=■

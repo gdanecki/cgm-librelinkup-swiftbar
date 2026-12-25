@@ -307,6 +307,7 @@ test_settings_lists() {
   assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "------■ 3.9 mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=3.9" "in mmol/L the values are mmol/L"
   assert_contains "$set" "--Alert sounds | shell=/usr/bin/true terminal=false" "the sounds are a submenu of Alerts..."
   assert_contains "$set" "----Low: Basso |" "...with a list for each kind of alert..."
+  assert_eq "$(printf '%s\n' "$set" | awk '/^--Alert sounds \|/{a=1; next} a&&/^--[^-]/{exit} a&&/^----[^-]/{print}' | sed 's/ | .*//' | tr '\n' ';')" "----Listen (without choosing);----Low: Basso;----High: Basso;----Urgent low: Basso;----Other alerts: Basso;" "...exactly four, each named as a whole (\"Urgent low\" and \"Other alerts\" have a space in them)"
   assert_contains "$set" "------■ Basso | shell=$SB/plugin.sh param1=--set param2=ALERT_SOUND_LOW param3=Basso" "...the sound in use checked"
   assert_contains "$set" "------□ No sound | shell=$SB/plugin.sh param1=--set param2=ALERT_SOUND_URGENT param3=none" "...and silence among them"
   assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl)" "--Dźwięki alarmów" "in Polish"
