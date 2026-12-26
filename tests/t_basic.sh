@@ -136,7 +136,7 @@ test_change_since_previous_reading() {
 
 test_footer_tools() {
   local out; out=$(plug)
-  assert_contains "$out" "----Open configuration | shell=/bin/sh" "open configuration (in Tools -> Settings, four dashes)"
+  assert_contains "$out" "--Open configuration | shell=/bin/sh" "open configuration (in Settings, two dashes)"
   assert_not_contains "$out" "Refresh now" "no refresh entry: SwiftBar has its own"
   assert_contains "$out" "--About / documentation (v" "version in the footer"
   assert_contains "$out" "--Forget session and sign in again | shell=/bin/rm" "forget session (a token is cached)"

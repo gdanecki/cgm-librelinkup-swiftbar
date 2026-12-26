@@ -28,25 +28,36 @@ Notes                                           <- only while logging is on
   Recent                                        <- a submenu: your last notes, one click each (NOTE_RECENT), and Clear recent notes; only once there is a note
   More…                                         <- a submenu: Add an earlier note… (asks how many minutes ago, then the text: a meal written
                                                    down afterwards), Undo last note: pizza (removes the note added last; only while there is one) and Count as a meal
-                                                   (the first words of your recent notes that are not meal words yet: one click adds the word to MEAL_WORDS; Clear list
+                                                   (the first words of your recent notes that are not meal words yet: one click adds the word to MEAL_WORDS_EXTRA; Clear list
                                                    starts the list afresh: only notes written after that give words; the submenu stays and says No words yet: they come from your notes)
 Alerts
   Snooze alerts for 30 min                      <- also: Snooze alerts for 2 hours, Snooze alerts until 07:00; "Resume alerts" while snoozed
-  Training                                      <- a submenu: 60 min, 2 hours; the low alert is at TRAINING_LOW (100 mg/dL) meanwhile; "End training mode" while it lasts
+  Training                                      <- a submenu: 1 hour, 2 hours; the low alert is at TRAINING_LOW (100 mg/dL) meanwhile; "End training mode" while it lasts
   ■ Low glucose                                 <- the alerts, each with its check box: ■ on, □ off (ALERT_LOW_ON, ALERT_HIGH_ON; off by default for the high one)
   □ High glucose
   ■ Predicted low or high                       <- the warning that the glucose is on course for a threshold within 20 minutes (ALERT_PREDICT_ON)
   ■ No data                                     <- no reading for 20 minutes (ALERT_NODATA_ON)
   ■ Value not changing                          <- a sensor that keeps showing the same value (ALERT_STUCK_ON)
   □ Fall after a meal                           <- a fast fall after a meal note (ALERT_POSTMEAL_ON, off by default)
-  Alert sounds                                  <- a submenu: for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts (Low, High, Urgent low, Other alerts) a system sound or No sound; choosing one plays it, and *Listen (without choosing)* plays any of them without choosing
 Reports                                         <- only while logging is on
   Last 7 days                                   <- HTML report from the log, opens in the browser
   Last 14 days
   More…                                         <- a submenu of the submenu: One page for your visit (PDF), Save as PDF, This month, Last month,
                                                    Custom range… (a dialog asks for the dates), Sensor change report (the first 3 days of this sensor next to the one before it; once there are two sensors), Open saved reports
+  Export CSV: last 30 days                      <- also: Export CSV: all data; reveals the file in Finder
   □ Weekly and monthly report                   <- the reports of the week and of the month, saved by themselves to report/archive: ■ on, □ off (REPORT_AUTO)
   □ Report after a sensor change                <- the report of the first 3 days of a new sensor, made by itself (SENSOR_REPORT_ON, off by default)
+Settings                                        <- the general settings
+  ■ Chart in the menu bar                       <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART); only with MENUBAR_STYLE=image
+  □ Daily summary                               <- in the evening one notification: time in range, lowest, highest, lows (DAILY_SUMMARY_ON, off by default)
+  □ Send readings to Shortcuts                  <- every new reading to latest.json and to a macOS Shortcut (SHORTCUT_ON, off by default; Apple Health)
+  Unit: mg/dL                                   <- a list: mg/dL or mmol/L (the limits in the config file are converted)
+  Low limit: 70 mg/dL                           <- a list of usual values; the current one is marked ■ (GLUCOSE_LOW)
+  High limit: 180 mg/dL                         <- the same for GLUCOSE_HIGH
+  Language: English                             <- Automatic (from macOS) and every installed translation by its own name, the one in use checked; shown when there are two or more (LANG_CODE)
+  Alert sounds                                  <- a submenu: for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts (Low, High, Urgent low, Other alerts) a system sound or No sound; choosing one plays it, and *Listen (without choosing)* plays any of them without choosing
+  Open configuration                            <- opens the config file in a text editor (creates it if missing)
+  Setup…                                        <- dialogs for the e-mail, region, unit, language and the high alert (and, if you say so, the goal, the quiet hours and the limits); the first run starts here
 Tools
   Info                                          <- a submenu with the facts about the reading (only with a reading)
     Measured: 15-12-2026 13:07:05 (just now)
@@ -61,20 +72,10 @@ Tools
       Below: 6%   Above: 20%
       Variability: SD 36 mg/dL, CV 28%
       Below 70: 3x, 95 min, lowest 58 mg/dL
-  Settings                                      <- the general settings
-    ■ Chart in the menu bar                     <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART); only with MENUBAR_STYLE=image
-    □ Daily summary                             <- in the evening one notification: time in range, lowest, highest, lows (DAILY_SUMMARY_ON, off by default)
-    □ Send readings to Shortcuts                <- every new reading to latest.json and to a macOS Shortcut (SHORTCUT_ON, off by default; Apple Health)
-    Unit: mg/dL                                 <- a list: mg/dL or mmol/L (the limits in the config file are converted)
-    Low limit: 70 mg/dL                         <- a list of usual values; the current one is marked ■ (GLUCOSE_LOW)
-    High limit: 180 mg/dL                       <- the same for GLUCOSE_HIGH
-    Open configuration                          <- opens the config file in a text editor (creates it if missing)
-    Setup…                                      <- dialogs for the e-mail, region, unit, language and the high alert (and, if you say so, the goal, the quiet hours and the limits); the first run starts here
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
-  Export CSV: last 30 days                      <- also: Export CSV: all data; reveals the file in Finder
   Diagnostics: all fine                         <- a report of the installation and the connection, opened in a text editor; the label says how many things need a look (⚠️ Diagnostics: 2 to check, in orange): configuration warnings, no connection or an old reading, a rejected sign-in, a log folder that cannot be written to
-  About / documentation (v1.36.1)
+  About / documentation (v1.37.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see
@@ -200,7 +201,7 @@ back with `MENUBAR_STYLE=text`.
 - With logging on, a **little chart of the last 24 hours** comes before the value: 24 bars, one per hour (the mean of its readings), their height the
   glucose (40-300 mg/dL) and their colour the range it is in (dark red below 54, red below `GLUCOSE_LOW`, green in range, orange above `GLUCOSE_HIGH`, dark orange
   above 250; a grey dot where there was no reading) inside a delicate rounded frame (a thin grey outline that shows on a light and on a dark menu bar). A picture with colours cannot follow the light or dark menu bar, so the value is drawn in the colour of its
-  state too (green in range, orange, red, grey when stale). `MENUBAR_CHART=0` (or *Tools → Settings → Chart in the menu bar*, a check box that writes it into the config file for you and refreshes the bar) brings back the value alone as below; without a log, or with fewer than six hours
+  state too (green in range, orange, red, grey when stale). `MENUBAR_CHART=0` (or *Settings → Chart in the menu bar*, a check box that writes it into the config file for you and refreshes the bar) brings back the value alone as below; without a log, or with fewer than six hours
   of readings, there is no chart either.
 - Without the chart, normal and stale/offline states are **template images** (macOS tints them for light and dark menu bars; stale/offline
   is drawn lighter). Low and high readings are **coloured** red and orange (coloured images do not adapt to the menu bar).

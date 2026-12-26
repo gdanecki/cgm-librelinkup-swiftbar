@@ -386,7 +386,7 @@ report_sec_notes() {
     done <<<"$nrows"
     echo "</table>"
     # --- what the glucose did after the meals (notes holding a MEAL_WORDS word), when there are at least three of them
-    mw=${MEAL_WORDS-$T_MEAL_WORDS}
+    mw=$(meal_words)
     mline=$(printf '%s' "$meals" | awk -F'|' 'NF >= 3 { n++; a += $1; h += $2; if ($3 != "") { t += $3; nt++ } if ($4 != "") { v += $4; n2++ } }
       END { if (n >= 3) printf "%d|%.0f|%.0f|%.0f|%.0f|%d|%.0f\n", n, a / n, h / n, (h - a) / n, (nt ? t / nt : 0), n2, (n2 ? v / n2 : 0) }' 2>/dev/null)
     if [ -n "$mline" ]; then

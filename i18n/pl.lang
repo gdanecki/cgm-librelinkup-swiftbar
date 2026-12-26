@@ -1,4 +1,5 @@
 # Polskie teksty. Znaczniki: {n} liczba, {h} godziny, {m} minuty.
+T_LANG_NAME="Polski"
 T_NO_DATA="Brak danych / błąd logowania / brak połączenia"
 T_BAD_READING="Nieprawidłowy odczyt z API"
 T_MEASURED="Pomiar"
@@ -430,7 +431,7 @@ T_DR_SB_NODIR="nie udało się odczytać folderu wtyczek z ustawień SwiftBara"
 T_DR_RESULT="Wynik: problemów: {f}, ostrzeżeń: {w}"
 
 # tryb treningu
-T_TOOL_TRAINING_60="60 min"
+T_TOOL_TRAINING_60="1 godzina"
 T_TOOL_TRAINING_120="2 godziny"
 T_TOOL_TRAINING_OFF="Zakończ tryb treningu"
 T_TRAINING_ACTIVE="Tryb treningu do {t}: alarm niskiej glikemii poniżej {x} {u}"
@@ -459,7 +460,7 @@ T_SC_TOOEARLY="Obecny sensor ma mniej niż 6 godzin: za wcześnie na porównanie
 T_SC_NODATA="W logu nie ma odczytów obecnego sensora."
 T_SC_AUTO="Raport z pierwszych dni sensora uruchomionego {d} jest gotowy (Raporty -> Otwórz zapisane raporty)."
 T_TOOL_SENSORREPORT="Raport po zmianie sensora"
-T_TOOL_SENSORREPORT_AUTO="Raport po zmianie sensora"
+T_TOOL_SENSORREPORT_AUTO="Raport po zmianie sensora (automatyczny)"
 
 # setup: the goal, the quiet hours and the limits
 T_SETUP_MORE="Ustawić też cel czasu w zakresie, godziny ciszy i limity (trening, noc)?"
@@ -470,13 +471,13 @@ T_SETUP_NIGHTLOW="Limit alarmu niskiej glikemii w nocy, w {u} (puste = jak w dzi
 T_SETUP_NIGHTHIGH="Limit alarmu wysokiej glikemii w nocy, w {u} (puste = jak w dzień):"
 T_SETUP_BADNUM="Jedna z odpowiedzi jest niepoprawna: cel to liczba od 0 do 100, limity to liczby (kropka dla ułamków), godziny ciszy to GG:MM-GG:MM. Nic nie zapisano."
 
-# Tools -> Settings: more switches
+# Settings: more switches
 T_TOOL_PREDICT="Przewidywany spadek lub wzrost"
 T_TOOL_NODATA="Brak danych"
 T_TOOL_REPORTAUTO="Raport tygodniowy i miesięczny"
 T_TOOL_SHORTCUT="Wysyłaj odczyty do Skrótów"
 
-# Tools -> Settings: lists, sounds, daily summary
+# Settings: lists, sounds, daily summary
 T_TOOL_UNIT="Jednostka"
 T_TOOL_LOWLIMIT="Dolny próg"
 T_TOOL_HIGHLIMIT="Górny próg"
@@ -491,7 +492,7 @@ T_DAILY_TITLE="Podsumowanie dnia"
 T_DAILY_MSG="W zakresie {t}%, najniższy {a}, najwyższy {b} {u}, niskie: {n}"
 
 # --doctor: Shortcuts
-T_DR_SC_OFF="Skróty: wyłączone (SHORTCUT_ON=0, Tools -> Settings -> Wysyłaj odczyty do Skrótów)"
+T_DR_SC_OFF="Skróty: wyłączone (SHORTCUT_ON=0, Settings -> Wysyłaj odczyty do Skrótów)"
 T_DR_SC_FILE="Skróty: latest.json zapisany {a}"
 T_DR_SC_NOFILE="Skróty: latest.json jeszcze nie powstał (powstanie przy następnym świeżym odczycie)"
 T_DR_SC_NONAME="Skróty: brak SHORTCUT_NAME, zapisywany jest tylko latest.json"
@@ -509,8 +510,8 @@ T_HEALTH_N="do sprawdzenia: {n}"
 T_REP_MEALS_HINT="Brak sekcji o posiłkach i wykresu glukozy po posiłkach: potrzebne są co najmniej 3 notatki ze słowem posiłku ({w}), wokół których są odczyty; w tym okresie jest ich {n}."
 
 # Alerts menu
-T_TOOL_ALERT_LOW="Niska glukoza"
-T_TOOL_ALERT_HIGH="Wysoka glukoza"
+T_TOOL_ALERT_LOW="Niska glikemia"
+T_TOOL_ALERT_HIGH="Wysoka glikemia"
 
 # why a part of the report is missing
 T_REP_CMP_NONE="Brak porównania z poprzednim okresem: w logu nie ma z niego odczytów."
@@ -529,3 +530,7 @@ T_START_REPORT_DONE="Masz już raport"
 T_START_REPORT="Zobacz raport z ostatnich 7 dni"
 T_START_HIDE="Ukryj tę listę"
 T_TOOL_MEALWORDS_NONE="Brak słów: pojawią się z Twoich notatek"
+
+# Language in Settings
+T_TOOL_LANGUAGE="Język"
+T_TOOL_LANGAUTO="Automatyczny (z macOS)"

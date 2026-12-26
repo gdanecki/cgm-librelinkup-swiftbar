@@ -65,6 +65,20 @@ test_no_personal_data_in_the_repository() {
   assert_eq "$hits" "" "the maintainer's address is not in any file"
 }
 
+test_polish_is_translated() {
+  local k same="" dup=""
+  # a Polish text equal to the English one is a copy that was never translated, except these (names, numbers, words that are the same in both)
+  local ok=" T_OFFLINE T_ALERT_MSG T_SPAN_M T_TOOL_NOTE_PRESET T_DR_H_SYSTEM T_DR_H_SWIFTBAR T_LANG_NAME "
+  while IFS= read -r k; do
+    [[ $ok == *" $k "* ]] && continue
+    [ "$(grep -m1 "^$k=" "$ROOT/i18n/en.lang")" = "$(grep -m1 "^$k=" "$ROOT/i18n/pl.lang")" ] && same="$same $k"
+  done < <(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/pl.lang")
+  assert_eq "$same" "" "no Polish text is a copy of the English one"
+  # two entries of the menu with one name are two things that cannot be told apart: the English names differ, so the Polish ones must too
+  dup=$(grep -E '^T_(TOOL_[A-Z0-9_]+|NOTES|ALERTS|REPORTS|TOOLS|INFO|START_[A-Z_]+|SOUND_[A-Z]+)=' "$ROOT/i18n/pl.lang" | cut -d= -f2- | sort | uniq -d | tr '\n' ' ')
+  assert_eq "$dup" "" "no two entries of the Polish menu have the same name"
+}
+
 test_every_menu_entry_is_in_the_menu_doc() {
   local k v missing=""
   while IFS='=' read -r k v; do

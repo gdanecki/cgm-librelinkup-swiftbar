@@ -174,11 +174,11 @@ convert_thresholds() {
   done
 }
 
-# `script --meal-word WORD` (Notes -> More… -> Count as a meal): adds the word to MEAL_WORDS in the config file (the list in force now, then the word); only a word that
+# `script --meal-word WORD` (Notes -> More… -> Count as a meal): adds the word to MEAL_WORDS_EXTRA in the config file (the words added this way; they come after the list of the language, which is not copied into the file, so a change of language keeps its own meal words); only a word that
 # meal_word_ok allows, and not one that is a meal word already. The value may hold letters of any language, so the file is written with a wider pattern than the
 # usual one (still nothing a config line or a menu line could mistake for something else).
 meal_word_cmd() {
-  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re n=0
+  local w=${1:-} list=${MEAL_WORDS_EXTRA:-} re n=0
   if [ "$w" = --clear ]; then       # the list of the menu starts afresh: remember how many lines the notes file has now; nothing is deleted
     [ -s "$LOG_DIR/notes.csv" ] && n=$(wc -l < "$LOG_DIR/notes.csv")
     state_save "$CACHE_DIR/mealwords.cleared" "${n//[[:space:]]/}" || return 1
@@ -188,18 +188,18 @@ meal_word_cmd() {
   is_meal_note "$w" && return 0
   [ -n "$list" ] && list="$list;"
   re='^[^[:cntrl:]"'"'"'\\`$|<>&#=]*$'
-  config_set MEAL_WORDS "$list$w" "$re" || { echo "cannot write $CONF" >&2; return 1; }
+  config_set MEAL_WORDS_EXTRA "$list$w" "$re" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
-# `script --play SOUND` (Alerts -> Alert sounds -> Listen): plays a sound once, changes nothing.
+# `script --play SOUND` (Settings -> Alert sounds -> Listen): plays a sound once, changes nothing.
 play_cmd() {
   [[ ${1:-} =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $1 "* ]] || { echo "not a sound: ${1:-}" >&2; return 1; }
   play_sound "$1" 1
 }
 
-# `script --set KEY VALUE` (Tools -> Settings -> Unit, Low limit, High limit; Alerts -> Alert sounds): writes one setting that is chosen from a list in the menu. Only these
+# `script --set KEY VALUE` (Settings -> Unit, Low limit, High limit, Language, Alert sounds): writes one setting that is chosen from a list in the menu. Only these
 # keys and only valid values: GLUCOSE_UNIT (mgdl or mmol; the other limits in the file are converted), GLUCOSE_LOW and GLUCOSE_HIGH (in the unit in use, the low below
-# the high), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
+# the high), LANG_CODE (an installed translation, or auto), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
 set_cmd() {
   local key=${1:-} val=${2:-} t
   case $key in
@@ -211,17 +211,20 @@ set_cmd() {
       (( t > 0 )) || { echo "not a valid limit: $val" >&2; return 1; }
       if [ "$key" = GLUCOSE_LOW ]; then (( t < GLUCOSE_HIGH )) || { echo "the low limit must be below the high one" >&2; return 1; }
       else (( t > GLUCOSE_LOW )) || { echo "the high limit must be above the low one" >&2; return 1; }; fi ;;
+    LANG_CODE)
+      if [ "$val" = auto ]; then val=""
+      else [[ $val =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$val.lang" ]] || { echo "no such language installed: $val" >&2; return 1; }; fi ;;
     ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT)
       [[ $val =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $val "* ]] || { echo "not a sound: $val" >&2; return 1; }
       config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
       play_sound "$val" 1 </dev/null >/dev/null 2>&1 &
       return 0 ;;
-    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
+    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|LANG_CODE|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
   esac
   config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
-# setup_cmd: the setup dialogs (Tools -> Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
+# setup_cmd: the setup dialogs (Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
 # The steps share the variables of this function; each ends with 0 (go on), 1 (a mistake, said on stderr) or 2 (the user cancelled a dialog).
 setup_cmd() {
   local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q more

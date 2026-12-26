@@ -68,7 +68,7 @@ print_note_recent() {
 
 # print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
 # could start a SwiftBar parameter ("|"), since a note is free text.
-# meal_word_ok WORD: a word that may be added to MEAL_WORDS from the menu: 3 to 20 characters, no space, no ";" and nothing that means something in a config file
+# meal_word_ok WORD: a word that may be added to MEAL_WORDS_EXTRA from the menu: 3 to 20 characters, no space, no ";" and nothing that means something in a config file
 # or a menu line; letters of any language.
 meal_word_ok() {
   local re='^[^[:cntrl:][:space:];|="'"'"'\\`$<>&#]{3,20}$'
@@ -76,7 +76,7 @@ meal_word_ok() {
 }
 
 # print_note_mealwords: in Notes -> More…, "Count as a meal": the first words of your recent notes that are not meal, activity or insulin words yet, each an item that
-# adds the word to MEAL_WORDS (at most five), and "Clear list" (--meal-word --clear) remembers how many lines notes.csv has (cache/mealwords.cleared): only the
+# adds the word to MEAL_WORDS_EXTRA (at most five), and "Clear list" (--meal-word --clear) remembers how many lines notes.csv has (cache/mealwords.cleared): only the
 # notes added after that give words again; the notes themselves stay. A note such as "Coffee with milk" is then a meal in the reports from now on. The submenu is always there; with no candidate it says so.
 print_note_mealwords() {
   local f="$LOG_DIR/notes.csv" w cnt=0 items="" seen=" " cleared=0
@@ -122,35 +122,54 @@ cfg_warn_text() {
   esac
 }
 
-# print_settings_lists: the entries of Tools -> Settings that are chosen from a list: the unit, the low and the high limit, each a submenu whose current
+# print_settings_lists: the entries of Settings that are chosen from a list: the unit, the low and the high limit, each a submenu whose current
 # value has a check mark (U+25A0, the others U+25A1). They run `--set KEY VALUE`. The limits offered are in the unit in use.
 print_settings_lists() {
-  local cur lows highs v k name sn mark
-  menu_parent 2 "$T_TOOL_UNIT: $UNIT_TXT"
+  local lv=${1:-1} cur lows highs v k name sn mark
+  menu_parent "$lv" "$T_TOOL_UNIT: $UNIT_TXT"
   for v in mgdl mmol; do
     mark=□; [ "$GLUCOSE_UNIT" = "$v" ] && mark=■
-    menu_run 3 "$mark $([ "$v" = mmol ] && echo mmol/L || echo mg/dL)" 1 --set GLUCOSE_UNIT "$v"
+    menu_run $(( lv + 1 )) "$mark $([ "$v" = mmol ] && echo mmol/L || echo mg/dL)" 1 --set GLUCOSE_UNIT "$v"
   done
   if [ "$GLUCOSE_UNIT" = mmol ]; then lows="3.3 3.6 3.9 4.2 4.4 5.0"; highs="7.8 8.3 8.9 10.0 11.1 12.2 13.9"
   else lows="60 65 70 75 80 90"; highs="140 150 160 180 200 220 250"; fi
   for k in GLUCOSE_LOW GLUCOSE_HIGH; do
     if [ "$k" = GLUCOSE_LOW ]; then name=$T_TOOL_LOWLIMIT; v=$lows; else name=$T_TOOL_HIGHLIMIT; v=$highs; fi
     fmt_into cur "${!k}"
-    menu_parent 2 "$name: $cur $UNIT_TXT"
+    menu_parent "$lv" "$name: $cur $UNIT_TXT"
     for sn in $v; do
       mark=□; [ "$sn" = "$cur" ] && mark=■
-      menu_run 3 "$mark $sn $UNIT_TXT" 1 --set "$k" "$sn"
+      menu_run $(( lv + 1 )) "$mark $sn $UNIT_TXT" 1 --set "$k" "$sn"
     done
   done
 }
 
-# print_sound_menu: the sound of each kind of alert, chosen from a list (the current one is checked), and a list to listen to them without choosing.
+# print_language_menu: Language, a submenu of Settings: Automatic (the language of macOS) and every installed translation by its own name, the one that is set
+# checked. Only when there is a choice (two or more translations). It runs `--set LANG_CODE code` (auto for the automatic one).
+print_language_menu() {
+  local lv=${1:-1} c n mark lang_codes=() lang_names=()
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    n=$(lang_name "$I18N_DIR/$c.lang") || n=$c
+    lang_codes+=("$c"); lang_names+=("$n")
+  done < <(installed_languages)
+  (( ${#lang_codes[@]} >= 2 )) || return 0
+  menu_parent "$lv" "$T_TOOL_LANGUAGE: ${T_LANG_NAME:-$LANG_CODE}"      # (the name of the language in use is in its own file, already loaded)
+  mark=□; [ -z "$LANG_SETTING" ] && mark=■
+  menu_run $(( lv + 1 )) "$mark $T_TOOL_LANGAUTO" 1 --set LANG_CODE auto
+  for c in "${!lang_codes[@]}"; do
+    mark=□; [ "${lang_codes[c]}" = "$LANG_SETTING" ] && mark=■
+    menu_run $(( lv + 1 )) "$mark ${lang_names[c]}" 1 --set LANG_CODE "${lang_codes[c]}"
+  done
+}
+
+# print_sound_menu LEVEL: Alert sounds (a submenu of Settings, so LEVEL 1): the sound of each kind of alert, chosen from a list (the current one is checked), and a list to listen to them without choosing.
 print_sound_menu() {
-  local k name sn mark
-  menu_parent 1 "$T_TOOL_SOUNDS"
-  menu_parent 2 "$T_SOUND_LISTEN"
+  local k name sn mark lv=${1:-1}      # the level of the submenu itself (1: in Settings, which is in the main menu)
+  menu_parent "$lv" "$T_TOOL_SOUNDS"
+  menu_parent $(( lv + 1 )) "$T_SOUND_LISTEN"
   for sn in $ALERT_SOUNDS; do
-    [ "$sn" = none ] || menu_run 3 "$sn" 0 --play "$sn"
+    [ "$sn" = none ] || menu_run $(( lv + 2 )) "$sn" 0 --play "$sn"
   done
   for k in ALERT_SOUND_LOW ALERT_SOUND_HIGH ALERT_SOUND_URGENT ALERT_SOUND; do
     case $k in
@@ -159,10 +178,10 @@ print_sound_menu() {
       ALERT_SOUND_URGENT) name=$T_SOUND_URGENT ;;
       *) name=$T_SOUND_OTHER ;;
     esac
-    menu_parent 2 "$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}")"
+    menu_parent $(( lv + 1 )) "$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}")"
     for sn in $ALERT_SOUNDS; do
       mark=□; [ "$sn" = "${!k}" ] && mark=■
-      menu_run 3 "$mark $([ "$sn" = none ] && echo "$T_SOUND_NONE" || echo "$sn")" 1 --set "$k" "$sn"
+      menu_run $(( lv + 2 )) "$mark $([ "$sn" = none ] && echo "$T_SOUND_NONE" || echo "$sn")" 1 --set "$k" "$sn"
     done
   done
 }
@@ -218,7 +237,7 @@ health_count() {
   return 0
 }
 
-# print_footer: the lower part of the menu: the configuration warnings, the getting started list, then Notes, Alerts, Reports and Tools, each one a submenu (items one level down).
+# print_footer: the lower part of the menu: the configuration warnings, the getting started list, then Notes, Alerts, Reports, Settings and Tools, each one a submenu (items one level down).
 # It is also shown on error screens (where the tools are needed most).
 print_footer() {
   echo "---"
@@ -227,6 +246,7 @@ print_footer() {
   print_notes_menu
   print_alerts_menu
   print_reports_menu
+  print_settings_menu
   print_tools_menu
 }
 
@@ -301,17 +321,16 @@ print_alerts_menu() {
     menu_run 2 "$T_TOOL_TRAINING_60" 1 --training 60
     menu_run 2 "$T_TOOL_TRAINING_120" 1 --training 120
   fi
-  # what is alerted about, each with its check box, and the sounds
+  # what is alerted about, each with its check box (the sounds of the alerts are in Settings)
   menu_toggle 1 ALERT_LOW_ON "$T_TOOL_ALERT_LOW"
   menu_toggle 1 ALERT_HIGH_ON "$T_TOOL_ALERT_HIGH"
   menu_toggle 1 ALERT_PREDICT_ON "$T_TOOL_PREDICT"
   menu_toggle 1 ALERT_NODATA_ON "$T_TOOL_NODATA"
   menu_toggle 1 ALERT_STUCK_ON "$T_TOOL_STUCK"
   menu_toggle 1 ALERT_POSTMEAL_ON "$T_TOOL_POSTMEAL"
-  print_sound_menu
 }
 
-# print_reports_menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.
+# print_reports_menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report. Then the CSV export of the log and the reports that are made by themselves.
 print_reports_menu() {
   [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && menu_script_ok || return 0
   menu_parent 0 "$T_REPORTS"
@@ -326,12 +345,15 @@ print_reports_menu() {
   menu_run 2 "$T_TOOL_REPORT_RANGE" 0 --report ask
   if sensor_starts_known; then menu_run 2 "$T_TOOL_SENSORREPORT" 0 --sensor-report; fi
   if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then menu_line 2 "$T_TOOL_REPORT_ARCHIVE" "shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
+  # CSV export of the log; the plugin script itself is started with --export.
+  menu_run 1 "$T_TOOL_EXPORT_30" 0 --export 30
+  menu_run 1 "$T_TOOL_EXPORT_ALL" 0 --export all
   # the reports that are made by themselves, each with its check box
   menu_toggle 1 REPORT_AUTO "$T_TOOL_REPORTAUTO"
   menu_toggle 1 SENSOR_REPORT_ON "$T_TOOL_SENSORREPORT_AUTO"
 }
 
-# print_tools_menu: Info (the facts about the reading), Settings, and the tools: the log folder, the export, the diagnostics, signing in again, About.
+# print_tools_menu: Info (the facts about the reading) and the tools: the log folder, the diagnostics, signing in again, About.
 print_tools_menu() {
   menu_parent 0 "$T_TOOLS"
   # Info, the first submenu of Tools: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
@@ -339,14 +361,8 @@ print_tools_menu() {
     menu_parent 1 "$T_INFO"
     printf '%s' "$INFO_ROWS"
   fi
-  print_settings_menu
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     menu_line 1 "$T_TOOL_LOGS" "shell=/usr/bin/open param1=$LOG_DIR terminal=false"
-  fi
-  # CSV export of the log; the plugin script itself is started with --export.
-  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && menu_script_ok; then
-    menu_run 1 "$T_TOOL_EXPORT_30" 0 --export 30
-    menu_run 1 "$T_TOOL_EXPORT_ALL" 0 --export all
   fi
   # Diagnostics: a report of the installation and the connection, opened in a text editor; the label says whether anything needs a look.
   if menu_script_ok; then
@@ -361,7 +377,7 @@ print_tools_menu() {
   menu_line 1 "$T_TOOL_ABOUT (v$VERSION)" "href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 
-# print_settings_menu: Settings, the second submenu of Tools: the general settings. The switches that take effect at once have a check box (the chart in front
+# print_settings_menu: Settings, a menu of its own in the main menu: the general settings. The switches that take effect at once have a check box (the chart in front
 # of the value in the menu bar, which only the image style has, the daily summary and the Shortcuts), then the lists (unit, limits), the config file in an
 # editor (it is first created with an empty LLU_EMAIL if it is missing) and the setup dialogs. The alerts have their own menu, and so do the reports.
 print_settings_menu() {
@@ -369,17 +385,19 @@ print_settings_menu() {
   menu_script_ok && script_ok=1
   safe_path "$CONF" && safe_path "$BASE" && conf_ok=1
   (( script_ok || conf_ok )) || return 0
-  menu_parent 1 "$T_TOOL_SETTINGS"
+  menu_parent 0 "$T_TOOL_SETTINGS"
   if (( script_ok )); then
-    [ "$MENUBAR_STYLE" = image ] && menu_toggle 2 MENUBAR_CHART "$T_TOOL_CHART"
-    menu_toggle 2 DAILY_SUMMARY_ON "$T_TOOL_DAILY"
-    menu_toggle 2 SHORTCUT_ON "$T_TOOL_SHORTCUT"
-    print_settings_lists
+    [ "$MENUBAR_STYLE" = image ] && menu_toggle 1 MENUBAR_CHART "$T_TOOL_CHART"
+    menu_toggle 1 DAILY_SUMMARY_ON "$T_TOOL_DAILY"
+    menu_toggle 1 SHORTCUT_ON "$T_TOOL_SHORTCUT"
+    print_settings_lists 1
+    print_language_menu 1
+    print_sound_menu 1
   fi
   if (( conf_ok )); then
-    menu_line 2 "$T_TOOL_CONFIG" "shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+    menu_line 1 "$T_TOOL_CONFIG" "shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
   fi
-  (( script_ok )) && menu_run 2 "$T_TOOL_SETUP" 1 --setup
+  (( script_ok )) && menu_run 1 "$T_TOOL_SETUP" 1 --setup
 }
 
 # print_stats [today]: the "Last 24 h" submenu (with "today": the "Today" one, from midnight) with the chart in its header. When the log covers less than 23 of the

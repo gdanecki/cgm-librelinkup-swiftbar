@@ -114,7 +114,10 @@ test_reports_menu_holds_the_two_reports() {
     assert_match "$(printf '%s\n' "$out" | sed -n "$((ln + i))p")" "^--Last $d days \| shell=$SB/plugin.sh param1=--report param2=$d terminal=false\$" "report of $d days is entry $i"
   done
   assert_eq "$(printf '%s\n' "$out" | sed -n "$(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1),\$p" | grep -c 'param1=--report')" "0" "none is left in Tools"
-  assert_contains "$out" "--Export CSV: last 30 days" "the export stays in Tools"
+  assert_contains "$out" "--Export CSV: last 30 days | shell=$SB/plugin.sh param1=--export param2=30 terminal=false" "the export is in Reports (the entries after More…)"
+  assert_contains "$out" "--Export CSV: all data | shell=$SB/plugin.sh param1=--export param2=all terminal=false" "both of them"
+  assert_eq "$(printf '%s\n' "$out" | sed -n "$(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1),\$p" | grep -c 'param1=--export')" "0" "none is left in Tools"
+  assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "--Eksport CSV: wszystkie dane |" "Polish"
   assert_eq "$(( $(printf '%s\n' "$out" | grep -n '^Alerts | ' | cut -d: -f1) < ln && ln < $(printf '%s\n' "$out" | grep -n '^Tools | ' | cut -d: -f1) ))" "1" "between Alerts and Tools"
   assert_contains "$(plug LOG_ENABLED=1 LANG_CODE=pl)" "Raporty | shell=" "Polish"
 }
@@ -234,18 +237,19 @@ test_image_mode_with_a_chart_of_the_last_12_hours() {
   assert_match "$(first_line "$(plug LOG_ENABLED=1 MENUBAR_STYLE=image NOW_FIX=$now)")" '^\| templateImage=' "with fewer than 6 hours of readings there is no chart"
 }
 
-test_settings_submenu_with_a_check_box_for_the_chart() {
+test_settings_menu_with_a_check_box_for_the_chart() {
   local out ln_tools ln_set
   out=$(plug MENUBAR_STYLE=image FK_NO_RENDER=1)
   ln_tools=$(printf '%s\n' "$out" | grep -n '^Tools | ' | head -1 | cut -d: -f1)
-  ln_set=$(printf '%s\n' "$out" | grep -n '^--Settings | ' | head -1 | cut -d: -f1)
-  assert_match "$ln_set" '^[0-9]+$' "Tools has a Settings submenu in the image style"
-  assert_eq "$(( ln_set > ln_tools ))" "1" "inside Tools"
-  assert_contains "$out" "--Settings | shell=/usr/bin/true terminal=false" "its parent is not greyed out"
-  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln_set + 1))p")" "----■ Chart in the menu bar | shell=" "the first entry is the chart, with a filled square (U+25A0) while it is on, four dashes"
+  ln_set=$(printf '%s\n' "$out" | grep -n '^Settings | ' | head -1 | cut -d: -f1)
+  assert_match "$ln_set" '^[0-9]+$' "Settings is a menu of its own in the main menu, in the image style..."
+  assert_eq "$(( ln_set < ln_tools ))" "1" "...before Tools"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^--Settings | ')" "0" "and not a submenu of Tools any more"
+  assert_contains "$out" "Settings | shell=/usr/bin/true terminal=false" "its parent is not greyed out"
+  assert_contains "$(printf '%s\n' "$out" | sed -n "$((ln_set + 1))p")" "--■ Chart in the menu bar | shell=" "the first entry is the chart, with a filled square (U+25A0) while it is on, two dashes"
   assert_contains "$out" "param1=--toggle param2=MENUBAR_CHART terminal=false refresh=true" "a click toggles it and refreshes at once"
-  assert_contains "$(plug MENUBAR_STYLE=image MENUBAR_CHART=0 FK_NO_RENDER=1)" "----□ Chart in the menu bar | shell=" "an empty square (U+25A1) while it is off"
-  assert_contains "$(plug MENUBAR_STYLE=text)" "--Settings | shell=" "the text style has the Settings menu too..."
+  assert_contains "$(plug MENUBAR_STYLE=image MENUBAR_CHART=0 FK_NO_RENDER=1)" "--□ Chart in the menu bar | shell=" "an empty square (U+25A1) while it is off"
+  assert_contains "$(plug MENUBAR_STYLE=text)" "Settings | shell=" "the text style has the Settings menu too..."
   assert_not_contains "$(plug MENUBAR_STYLE=text)" "Chart in the menu bar" "...but no chart to switch"
   assert_contains "$out" "--■ Value not changing | shell=" "Alerts has the stuck sensor alert, ticked while it is on"
   assert_contains "$out" "param1=--toggle param2=ALERT_STUCK_ON terminal=false refresh=true" "a click toggles it"
@@ -255,14 +259,14 @@ test_settings_submenu_with_a_check_box_for_the_chart() {
   assert_contains "$(plug LANG_CODE=pl)" "--□ Spadek po posiłku" "Polish"
   assert_contains "$(plug ALERT_STUCK_ON=0)" "--□ Value not changing" "an empty square while it is off"
   assert_contains "$(plug LANG_CODE=pl)" "--■ Wartość się nie zmienia | shell=" "Polish"
-  assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "--Ustawienia | shell=" "Polish"
-  assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "----■ Wykres na pasku menu | shell=" "Polish"
-  assert_eq "$(printf '%s\n' "$out" | awk '/^Tools \| /{t=1} t&&/^--Info \| /{i=NR} t&&/^--Settings \| /{s=NR} END{print (i>0 && s>i)}')" "1" "Settings comes after Info"
-  assert_eq "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{n++; next} s&&/^------/{next} s{exit} END{print n+0}')" "8" "Settings holds the chart, the daily summary, the Shortcuts, the three lists, Open configuration and Setup…"
-  assert_contains "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{print}' | sed -n 7p)" "----Open configuration | shell=/bin/sh" "the seventh entry opens the config file..."
-  assert_contains "$(printf '%s\n' "$out" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{print}' | sed -n 8p)" "----Setup… | shell=" "...and the eighth is the setup"
-  assert_eq "$(printf '%s\n' "$out" | grep -c '^--Open configuration\|^--Setup')" "0" "neither is left in the main part of Tools"
-  assert_eq "$(printf '%s\n' "$(plug MENUBAR_STYLE=text)" | awk '/^--Settings \| /{s=1; next} s&&/^----[^-]/{n++; next} s&&/^------/{next} s{exit} END{print n+0}')" "7" "with the text style there is no chart to switch: seven entries"
+  assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "Ustawienia | shell=" "Polish"
+  assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "--■ Wykres na pasku menu | shell=" "Polish"
+  local kids='/^Settings \| /{s=1; next} s&&/^[^-]/{exit} s&&/^--[^-]/{print}'
+  assert_eq "$(printf '%s\n' "$out" | awk "$kids" | wc -l | tr -d ' ')" "10" "Settings holds the chart, the daily summary, the Shortcuts, the three lists, the language, the sounds, Open configuration and Setup…"
+  assert_contains "$(printf '%s\n' "$out" | awk "$kids" | sed -n 9p)" "--Open configuration | shell=/bin/sh" "the ninth entry opens the config file..."
+  assert_contains "$(printf '%s\n' "$out" | awk "$kids" | sed -n 10p)" "--Setup… | shell=" "...and the tenth is the setup"
+  assert_eq "$(printf '%s\n' "$out" | grep -c '^----Open configuration\|^----Setup')" "0" "neither is left in Tools"
+  assert_eq "$(printf '%s\n' "$(plug MENUBAR_STYLE=text)" | awk "$kids" | wc -l | tr -d ' ')" "9" "with the text style there is no chart to switch: nine entries"
 }
 
 test_toggle_flips_the_chart_in_the_config() {
@@ -274,7 +278,7 @@ test_toggle_flips_the_chart_in_the_config() {
   plug LLU_CONFIG="$SB/conf" -- --toggle MENUBAR_CHART >/dev/null
   assert_eq "$(grep -c '^MENUBAR_CHART=' "$SB/conf")" "1" "toggled again: still one line..."
   assert_contains "$(cat "$SB/conf")" "MENUBAR_CHART=1" "...and on again"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1)" "----■ Chart in the menu bar" "the menu follows the file"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1)" "--■ Chart in the menu bar" "the menu follows the file"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_STUCK_ON; assert_contains "$(cat "$SB/conf")" "ALERT_STUCK_ON=0" "the stuck alert (on by default) is switched off the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_STUCK_ON; assert_contains "$(cat "$SB/conf")" "ALERT_STUCK_ON=1" "and on again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=1" "the fall-after-a-meal alert (off by default) is switched on the same way"
@@ -298,14 +302,14 @@ test_settings_lists() {
   local out set
   out=$(plug FK_NO_RENDER=1)
   set=$out
-  assert_contains "$set" "----Unit: mg/dL | shell=/usr/bin/true terminal=false" "the unit is a submenu with its value..."
-  assert_contains "$set" "------■ mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mgdl terminal=false refresh=true" "...the one in use is checked"
-  assert_contains "$set" "------□ mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mmol" "...and the other offered"
-  assert_contains "$set" "----Low limit: 70 mg/dL |" "the low limit with its value..."
-  assert_contains "$set" "------■ 70 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=70" "...the value in force checked"
-  assert_contains "$set" "------□ 160 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_HIGH param3=160" "usual values for the high limit"
-  assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "------■ 3.9 mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=3.9" "in mmol/L the values are mmol/L"
-  assert_contains "$set" "--Alert sounds | shell=/usr/bin/true terminal=false" "the sounds are a submenu of Alerts..."
+  assert_contains "$set" "--Unit: mg/dL | shell=/usr/bin/true terminal=false" "the unit is a submenu with its value..."
+  assert_contains "$set" "----■ mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mgdl terminal=false refresh=true" "...the one in use is checked"
+  assert_contains "$set" "----□ mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mmol" "...and the other offered"
+  assert_contains "$set" "--Low limit: 70 mg/dL |" "the low limit with its value..."
+  assert_contains "$set" "----■ 70 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=70" "...the value in force checked"
+  assert_contains "$set" "----□ 160 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_HIGH param3=160" "usual values for the high limit"
+  assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "----■ 3.9 mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=3.9" "in mmol/L the values are mmol/L"
+  assert_contains "$set" "--Alert sounds | shell=/usr/bin/true terminal=false" "the sounds are a submenu of Settings..."
   assert_contains "$set" "----Low: Basso |" "...with a list for each kind of alert..."
   assert_eq "$(printf '%s\n' "$set" | awk '/^--Alert sounds \|/{a=1; next} a&&/^--[^-]/{exit} a&&/^----[^-]/{print}' | sed 's/ | .*//' | tr '\n' ';')" "----Listen (without choosing);----Low: Basso;----High: Basso;----Urgent low: Basso;----Other alerts: Basso;" "...exactly four, each named as a whole (\"Urgent low\" and \"Other alerts\" have a space in them)"
   assert_contains "$set" "------■ Basso | shell=$SB/plugin.sh param1=--set param2=ALERT_SOUND_LOW param3=Basso" "...the sound in use checked"
@@ -367,9 +371,9 @@ test_alerts_menu_has_the_switches() {
   assert_contains "$(printf '%s\n' "$al" | sed -n 8p)" "--■ No data |" "...no data..."
   assert_contains "$(printf '%s\n' "$al" | sed -n 9p)" "--■ Value not changing |" "...the value that does not change..."
   assert_contains "$(printf '%s\n' "$al" | sed -n 10p)" "--□ Fall after a meal |" "...the fall after a meal..."
-  assert_contains "$(printf '%s\n' "$al" | sed -n 11p)" "--Alert sounds | shell=/usr/bin/true" "...and the sounds"
+  assert_eq "$(printf '%s\n' "$al" | wc -l | tr -d ' ')" "10" "...and nothing else (the sounds are in Settings)"
   assert_contains "$(plug FK_NO_RENDER=1 ALERT_HIGH_ON=1 ALERT_LOW_ON=0)" "--■ High glucose" "the switches follow the settings"
-  assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl)" "--■ Niska glukoza |" "Polish"
+  assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl)" "--■ Niska glikemia |" "Polish"
   printf 'LLU_EMAIL=x@y.z\n' > "$SB/conf"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_HIGH_ON; assert_contains "$(cat "$SB/conf")" "ALERT_HIGH_ON=1" "the high alert is switched on from the menu"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_LOW_ON; assert_contains "$(cat "$SB/conf")" "ALERT_LOW_ON=0" "the low one off"
@@ -397,16 +401,20 @@ test_meal_words_from_the_notes() {
   assert_contains "$(plug FK_NO_RENDER=1 LOG_ENABLED=1 LANG_CODE=pl)" "Licz jako posiłek" "in Polish"
   printf 'LLU_EMAIL=x@y.z\n' > "$SB/conf"
   plug LLU_CONFIG="$SB/conf" -- --meal-word kawka; assert_eq "$?" "0" "a click adds the word"
-  assert_contains "$(cat "$SB/conf")" "MEAL_WORDS=meal;lunch;dinner;breakfast;supper;snack;kawka" "to the list in force (the default one) in the config file"
+  assert_contains "$(cat "$SB/conf")" "MEAL_WORDS_EXTRA=kawka" "to MEAL_WORDS_EXTRA in the config file (the list of the language is not copied there)"
+  assert_not_contains "$(cat "$SB/conf")" "MEAL_WORDS=" "so it does not take the place of that list"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1 LOG_ENABLED=1)" "🍎 Kawka wypita" "and the note has the apple from now on"
   assert_not_contains "$(plug LLU_CONFIG="$SB/conf" FK_NO_RENDER=1 LOG_ENABLED=1)" "param1=--meal-word param2=kawka" "and is not offered again"
-  plug LLU_CONFIG="$SB/conf" LANG_CODE=pl -- --meal-word kolacja2 >/dev/null
+  plug LLU_CONFIG="$SB/conf" LANG_CODE=pl -- --meal-word ciastko >/dev/null
   plug LLU_CONFIG="$SB/conf" -- --meal-word "śledź"; assert_eq "$?" "0" "a word with Polish letters is written too"
-  assert_contains "$(cat "$SB/conf")" "kawka;kolacja2;śledź" "as it is"
+  assert_contains "$(cat "$SB/conf")" "MEAL_WORDS_EXTRA=kawka;ciastko;śledź" "as it is"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --meal-word 'a;b' 2>&1)" "not a word for meals" "a word with a semicolon is refused"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --meal-word 'ab' 2>&1)" "not a word for meals" "so is a short one"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --meal-word 'x"y z' 2>&1)" "not a word for meals" "and quotes and spaces"
-  assert_eq "$(grep -c '^MEAL_WORDS=' "$SB/conf")" "1" "one MEAL_WORDS line in the file"
+  assert_eq "$(grep -c '^MEAL_WORDS_EXTRA=' "$SB/conf")" "1" "one MEAL_WORDS_EXTRA line in the file"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" LANG_CODE=pl FK_NO_RENDER=1 LOG_ENABLED=1)" "🍎 Posiłek" "and the meal words of another language still count (the preset Posiłek has its apple in Polish)"
+  plug LLU_CONFIG="$SB/conf" LOG_ENABLED=1 -- --note "Kawka z mlekiem" >/dev/null
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" LANG_CODE=pl FK_NO_RENDER=1 LOG_ENABLED=1)" "🍎 Kawka z mlekiem" "...and the word that was added too"
   assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
 }
 
@@ -442,6 +450,39 @@ test_listen_to_the_sounds() {
   assert_no_file "$SB/conf" "and writes nothing"
   assert_contains "$(plug -- --play '../x' 2>&1)" "not a sound" "a path is refused"
   assert_contains "$(plug LANG_CODE=pl FK_NO_RENDER=1)" "----Posłuchaj (bez wyboru)" "in Polish"
+}
+
+test_language_list() {
+  local out
+  out=$(plug FK_NO_RENDER=1)
+  assert_contains "$out" "--Language: English | shell=/usr/bin/true terminal=false" "Settings has Language, with the language in use..."
+  assert_contains "$out" "----□ Automatic (from macOS) | shell=$SB/plugin.sh param1=--set param2=LANG_CODE param3=auto terminal=false refresh=true" "...Automatic..."
+  assert_contains "$out" "----■ English | shell=$SB/plugin.sh param1=--set param2=LANG_CODE param3=en" "...every installed translation by its own name, the one that is set checked..."
+  assert_contains "$out" "----□ Polski | shell=$SB/plugin.sh param1=--set param2=LANG_CODE param3=pl" "...and the others not"
+  out=$(plug FK_NO_RENDER=1 LANG_CODE=pl)
+  assert_contains "$out" "--Język: Polski |" "in Polish"
+  assert_contains "$out" "----■ Polski |" "Polski is the one that is set"
+  assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE= )" "----■ Automatic (from macOS) |" "with no LANG_CODE the automatic entry is checked"
+  printf 'T_LANG_NAME="Deutsch"\n' > "$BASE/i18n/de.lang"; printf '# no name\n' > "$BASE/i18n/fr.lang"; printf 'T_LANG_NAME="x"\n' > "$BASE/i18n/xx1.lang"; printf 'T_LANG_NAME="x"\n' > "$BASE/i18n/Bad.lang"
+  out=$(plug FK_NO_RENDER=1)
+  assert_contains "$out" "----□ Deutsch | shell=$SB/plugin.sh param1=--set param2=LANG_CODE param3=de" "a translation that is installed is listed by the name in its file..."
+  assert_contains "$out" "----□ fr |" "...or by its code when the file has no name"
+  assert_not_contains "$out" "param3=Bad" "a file whose name is not a language code is not listed"
+  assert_not_contains "$out" "param3=xx1" "(digits are no code either)"
+  rm -f "$BASE/i18n/de.lang" "$BASE/i18n/fr.lang" "$BASE/i18n/xx1.lang" "$BASE/i18n/Bad.lang" "$BASE/i18n/pl.lang"
+  assert_not_contains "$(plug FK_NO_RENDER=1)" "Language:" "with only one translation there is no choice and no Language entry"
+}
+
+test_language_is_set_from_the_menu() {
+  printf '# my settings\nLLU_EMAIL=x@y.z\n' > "$SB/conf"
+  plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE pl; assert_eq "$?" "0" "an installed translation is chosen"
+  assert_contains "$(cat "$SB/conf")" "LANG_CODE=pl" "and written"
+  plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE auto
+  assert_eq "$(grep -c '^LANG_CODE=$' "$SB/conf")" "1" "Automatic empties it"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE de 2>&1)" "no such language installed: de" "a translation that is not there is refused"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE '../en' 2>&1)" "no such language installed" "so is a path"
+  assert_eq "$(grep -c '^LANG_CODE=' "$SB/conf")" "1" "still one line in the file"
+  assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
 }
 
 test_set_command() {

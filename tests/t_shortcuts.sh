@@ -48,9 +48,9 @@ test_not_for_an_old_reading() {
 test_the_switch_in_the_menu() {
   local out
   out=$(plug FK_NO_RENDER=1 LLU_CONFIG="$SB/conf")
-  assert_contains "$out" "----□ Send readings to Shortcuts | shell=$SB/plugin.sh param1=--toggle param2=SHORTCUT_ON terminal=false refresh=true" "an unchecked entry in Tools -> Settings"
+  assert_contains "$out" "--□ Send readings to Shortcuts | shell=$SB/plugin.sh param1=--toggle param2=SHORTCUT_ON terminal=false refresh=true" "an unchecked entry in Settings"
   out=$(plug SHORTCUT_ON=1)
-  assert_contains "$out" "----■ Send readings to Shortcuts" "checked when on"
+  assert_contains "$out" "--■ Send readings to Shortcuts" "checked when on"
   plug LLU_CONFIG="$SB/conf" -- --toggle SHORTCUT_ON; assert_contains "$(cat "$SB/conf")" "SHORTCUT_ON=1" "the toggle switches it on"
   plug LLU_CONFIG="$SB/conf" -- --toggle SHORTCUT_ON; assert_contains "$(cat "$SB/conf")" "SHORTCUT_ON=0" "and off"
   out=$(plug LANG_CODE=pl)

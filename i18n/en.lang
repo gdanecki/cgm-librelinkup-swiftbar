@@ -1,4 +1,5 @@
 # English strings. Placeholders: {n} number, {h} hours, {m} minutes.
+T_LANG_NAME="English"
 T_NO_DATA="No data / login error / no connection"
 T_BAD_READING="Invalid reading from the API"
 T_MEASURED="Measured"
@@ -366,7 +367,7 @@ T_DR_CFG_OK="no configuration warnings"
 T_DR_CFG_W="config: {t}"
 T_DR_CONF_OK="config file: {f}"
 T_DR_CONF_NO="no config file ({f}): defaults apply"
-T_DR_EMAIL_NO="LLU_EMAIL is not set (Tools -> Settings -> Setup asks for it)"
+T_DR_EMAIL_NO="LLU_EMAIL is not set (Settings -> Setup asks for it)"
 T_DR_EMAIL_OK="LLU_EMAIL is set ({m})"
 T_DR_REGION="region {r} (API {a}), unit {u}, range {lo}-{hi} mg/dL, logging {l}"
 T_DR_ON="on"
@@ -430,7 +431,7 @@ T_DR_SB_NODIR="the SwiftBar plugin folder could not be read from its preferences
 T_DR_RESULT="Result: {f} problems, {w} warnings"
 
 # training mode
-T_TOOL_TRAINING_60="60 min"
+T_TOOL_TRAINING_60="1 hour"
 T_TOOL_TRAINING_120="2 hours"
 T_TOOL_TRAINING_OFF="End training mode"
 T_TRAINING_ACTIVE="Training mode until {t}: low alert below {x} {u}"
@@ -470,13 +471,13 @@ T_SETUP_NIGHTLOW="Low alert limit at night, in {u} (empty = the same as by day):
 T_SETUP_NIGHTHIGH="High alert limit at night, in {u} (empty = the same as by day):"
 T_SETUP_BADNUM="One of the answers is not valid: the goal is a number from 0 to 100, the limits are numbers (a dot for decimals), the quiet hours are HH:MM-HH:MM. Nothing was saved."
 
-# Tools -> Settings: more switches
+# Settings: more switches
 T_TOOL_PREDICT="Predicted low or high"
 T_TOOL_NODATA="No data"
 T_TOOL_REPORTAUTO="Weekly and monthly report"
 T_TOOL_SHORTCUT="Send readings to Shortcuts"
 
-# Tools -> Settings: lists, sounds, daily summary
+# Settings: lists, sounds, daily summary
 T_TOOL_UNIT="Unit"
 T_TOOL_LOWLIMIT="Low limit"
 T_TOOL_HIGHLIMIT="High limit"
@@ -491,7 +492,7 @@ T_DAILY_TITLE="Daily summary"
 T_DAILY_MSG="In range {t}%, lowest {a}, highest {b} {u}, lows: {n}"
 
 # --doctor: Shortcuts
-T_DR_SC_OFF="Shortcuts: off (SHORTCUT_ON=0, Tools -> Settings -> Send readings to Shortcuts)"
+T_DR_SC_OFF="Shortcuts: off (SHORTCUT_ON=0, Settings -> Send readings to Shortcuts)"
 T_DR_SC_FILE="Shortcuts: latest.json written {a}"
 T_DR_SC_NOFILE="Shortcuts: latest.json is not written yet (it is with the next fresh reading)"
 T_DR_SC_NONAME="Shortcuts: no SHORTCUT_NAME, only latest.json is written"
@@ -529,3 +530,7 @@ T_START_REPORT_DONE="You have made a report"
 T_START_REPORT="Look at a report of the last 7 days"
 T_START_HIDE="Hide this list"
 T_TOOL_MEALWORDS_NONE="No words yet: they come from your notes"
+
+# Language in Settings
+T_TOOL_LANGUAGE="Language"
+T_TOOL_LANGAUTO="Automatic (from macOS)"

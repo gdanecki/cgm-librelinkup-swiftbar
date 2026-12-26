@@ -79,7 +79,7 @@ cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # asks for the e-mail and the password
 ```
 
-Then start SwiftBar (pick a plugin folder on first launch) and choose *Refresh All*; *Tools → Settings → Setup…* walks you through the e-mail, region and unit in a few dialogs. `install.sh` copies the plugin
+Then start SwiftBar (pick a plugin folder on first launch) and choose *Refresh All*; *Settings → Setup…* walks you through the e-mail, region and unit in a few dialogs. `install.sh` copies the plugin
 into SwiftBar's plugin folder, puts the translations and a config file in `~/.cgm-librelinkup-swiftbar/`, and offers to
 store the password in the Keychain. Useful options: `--symlink` (link instead of copy, handy for development),
 `--email`, `--plugin-dir`, `--no-password`, `--yes`; `./install.sh --uninstall` removes it again

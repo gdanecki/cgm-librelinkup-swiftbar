@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-26
+
+### Fixed
+- **"Count as a meal" no longer replaces the meal words of your language**: it used to write the whole list (in the language of that moment) to `MEAL_WORDS`, so after a change of language the meal presets lost their apple. The added words go to the new `MEAL_WORDS_EXTRA` and come after the list of the language; `MEAL_WORDS` is only for a list of your own. If `MEAL_WORDS` in your config file was written by the menu, replace it with `MEAL_WORDS_EXTRA=` and the word you added.
+
+### Changed
+- **The training mode offers "1 hour"** instead of "60 min" (and "1 godzina" in Polish).
+- **Export CSV** (last 30 days, all data) moved from Tools to *Reports*, after *More…*.
+- **Settings is a menu of its own in the main menu**, between Reports and Tools (it was *Tools → Settings*): the same entries one level up (the chart in the menu bar, the daily summary, the Shortcuts, the unit and the limits, the language, the alert sounds, the configuration file, the setup); Tools keeps Info, the log folder, the export, the diagnostics, signing in again and About.
+- **The sounds of the alerts moved** from *Alerts → Alert sounds* to *Settings → Alert sounds* (the same four lists and *Listen (without choosing)*); *Alerts* keeps the snooze, the training mode and the check boxes of the alerts.
+- Polish: the toggle *Raport po zmianie sensora (automatyczny)* is told apart from the manual report of the same name, and the alerts say *Niska / Wysoka glikemia* like the rest of the menu; a test checks that no Polish text is a copy of the English one and that no two entries of the Polish menu have the same name.
+
+### Added
+- **Language** in *Settings*: Automatic (from macOS) and every installed translation by its own name (the new `T_LANG_NAME` line of a `.lang` file), the one in use checked; a click writes `LANG_CODE` (`--set LANG_CODE code|auto`, only a translation that is installed).
+
 ## [1.36.1] - 2026-12-25 - "Christopher Pike"
 
 ### Changed
@@ -556,7 +571,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.1...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.37.0...HEAD
+[1.37.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.1...v1.37.0
 [1.36.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.0...v1.36.1
 [1.36.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.34.0...v1.35.0

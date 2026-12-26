@@ -49,7 +49,7 @@ test_shortcuts_are_checked() {
 test_what_is_missing_is_a_failure() {
   local out
   out=$(doc LLU_EMAIL=); assert_eq "$(rc)" "1" "no e-mail: exit status 1"
-  assert_contains "$out" "FAIL  LLU_EMAIL is not set (Tools -> Settings -> Setup asks for it)" "says so, and where to set it"
+  assert_contains "$out" "FAIL  LLU_EMAIL is not set (Settings -> Setup asks for it)" "says so, and where to set it"
   out=$(doc FK_NO_PASSWORD=1); assert_eq "$(rc)" "1" "no password: exit status 1"
   assert_contains "$out" "FAIL  no password in the Keychain" "says so, with the command to add it"
   out=$(doc FK_MODE=network); assert_eq "$(rc)" "1" "no server: exit status 1"
@@ -180,7 +180,8 @@ test_training_mode_in_the_diagnostics() {
   assert_contains "$out" "INFO  training mode until " "while it lasts the report says until when"
   assert_contains "$out" "(low alert below 100 mg/dL)" "and where the alert is"
   assert_contains "$(doc LLU_CONFIG="$SB/conf" LANG_CODE=pl)" "INFO  tryb treningu do " "in Polish"
-  assert_not_contains "$(doc LLU_CONFIG="$SB/conf" ALERT_LOW_NIGHT=90)" "in force now" "the training mode is not taken for the night limits being in force"
+  local nh ns; nh=$(date +%H); ns=$(( (10#$nh + 6) % 24 ))      # a night that is not now, whatever the time of the test run
+  assert_not_contains "$(doc LLU_CONFIG="$SB/conf" ALERT_LOW_NIGHT=90 NIGHT_START=$ns NIGHT_END=$(( (ns + 2) % 24 )))" "in force now" "the training mode is not taken for the night limits being in force"
 }
 
 run_tests

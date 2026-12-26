@@ -19,7 +19,7 @@ Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinku
 
 The folder and everything the plugin writes into it is private (mode `700` / `600`).
 
-**The quickest way:** *Tools → Settings → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
+**The quickest way:** *Settings → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
 unit, the language and whether to alert about high glucose (and, if you say so, for the goal for the time in range, the quiet hours and the limits of the training mode and of the night), writes them to the config file (the other lines and comments of the file stay as they are) and, when the
 Keychain has no password yet, opens Terminal at the secure prompt of `security`: the password is never typed into a dialog. `--setup` does the same from a terminal.
 
@@ -37,10 +37,10 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `LLU_EMAIL` | *(empty)* | LibreLinkUp account e-mail. **Required**: until set, the menu shows a hint. |
 | `LLU_PATIENT` | *(empty = the first person)* | which person to show when the account follows several: a number or part of the name, see [Several people](menu.md#several-people-on-one-account) |
 | `LLU_REGION` | `eu` | server region, see [Server region](#server-region) |
-| `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units); *Tools → Settings → Unit* changes it and rewrites the limits in the file in the new unit |
-| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app; *Tools → Settings → Low limit / High limit* offers usual values |
+| `GLUCOSE_UNIT` | `mgdl` | display unit: `mgdl` or `mmol`, see [Units](#units); *Settings → Unit* changes it and rewrites the limits in the file in the new unit |
+| `GLUCOSE_LOW` / `GLUCOSE_HIGH` | the app's target range, else `70` / `180` (`3.9` / `10.0` in mmol) | thresholds for colours and alerts, in the selected unit; when set here they win over the app; *Settings → Low limit / High limit* offers usual values |
 | `ACCOUNT_TARGETS` | `1` | follow the target range set in the Libre app (`targetLow` / `targetHigh`), see [Alerts](#alerts) |
-| `MENUBAR_CHART` | `1` | in the `image` style, a little chart of the last 24 hours in front of the value (needs logging); `0` = the value only. *Tools → Settings → Chart in the menu bar* switches it (■ / □) |
+| `MENUBAR_CHART` | `1` | in the `image` style, a little chart of the last 24 hours in front of the value (needs logging); `0` = the value only. *Settings → Chart in the menu bar* switches it (■ / □) |
 | `MENUBAR_STYLE` | `text` | menu bar as `text` or as a drawn `image`, see [Menu bar as an image](menu.md#menu-bar-as-an-image) |
 | `STATS_ENABLED` | `1` | the *Last 24 h* submenu |
 | `GMI_ENABLED` | `1` | the *A1C* (GMI) submenu |
@@ -50,9 +50,9 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_RATE_ON` / `ALERT_RATE` | `1` / `3` mg/dL per minute (`0.2` mmol/L) | rapid-change alerts: a fall (with `ALERT_LOW_ON`) or a rise (with `ALERT_HIGH_ON`) of this many per minute or more, see [Alerts](#alerts) |
 | `ALERT_POSTMEAL_ON` | `0` | the alert about a fast fall after a meal note; *Alerts → Fall after a meal* switches it (■ / □), see [Alerts](#alerts) |
 | `ALERT_POSTMEAL_FALL` | `40` mg/dL | how far below the highest reading of the last 30 minutes the glucose must be for that alert, in your unit |
-| `ALERT_SOUND_LOW` / `ALERT_SOUND_HIGH` / `ALERT_SOUND_URGENT` / `ALERT_SOUND` | `Basso` | the sound of a low alert (also the predicted low, the fall after a meal, the fast fall), of a high alert (also the predicted high, the long high, the fast rise), of a reading below 54 mg/dL (played three times) and of the other alerts; a system sound (`Basso`, `Blow`, `Bottle`, `Frog`, `Funk`, `Glass`, `Hero`, `Morse`, `Ping`, `Pop`, `Purr`, `Sosumi`, `Submarine`, `Tink`) or `none`; *Alerts → Alert sounds* chooses them and plays a sample |
-| `DAILY_SUMMARY_ON` / `DAILY_SUMMARY_HOUR` | `0` / `21` | in the evening, from this hour on, one notification about the day from the log: the time in range, the lowest and the highest reading and the number of lows (a day with fewer than 60 readings gets none; needs logging); *Tools → Settings → Daily summary* switches it (■ / □) |
-| `SHORTCUT_ON` | `0` | every fresh reading is written to `latest.json` in the working directory and, with `SHORTCUT_NAME`, handed to that macOS Shortcut; *Tools → Settings → Send readings to Shortcuts* switches it (■ / □), see [Shortcuts and Apple Health](#shortcuts-and-apple-health) |
+| `ALERT_SOUND_LOW` / `ALERT_SOUND_HIGH` / `ALERT_SOUND_URGENT` / `ALERT_SOUND` | `Basso` | the sound of a low alert (also the predicted low, the fall after a meal, the fast fall), of a high alert (also the predicted high, the long high, the fast rise), of a reading below 54 mg/dL (played three times) and of the other alerts; a system sound (`Basso`, `Blow`, `Bottle`, `Frog`, `Funk`, `Glass`, `Hero`, `Morse`, `Ping`, `Pop`, `Purr`, `Sosumi`, `Submarine`, `Tink`) or `none`; *Settings → Alert sounds* chooses them and plays a sample |
+| `DAILY_SUMMARY_ON` / `DAILY_SUMMARY_HOUR` | `0` / `21` | in the evening, from this hour on, one notification about the day from the log: the time in range, the lowest and the highest reading and the number of lows (a day with fewer than 60 readings gets none; needs logging); *Settings → Daily summary* switches it (■ / □) |
+| `SHORTCUT_ON` | `0` | every fresh reading is written to `latest.json` in the working directory and, with `SHORTCUT_NAME`, handed to that macOS Shortcut; *Settings → Send readings to Shortcuts* switches it (■ / □), see [Shortcuts and Apple Health](#shortcuts-and-apple-health) |
 | `SHORTCUT_NAME` | empty | the name of the Shortcut to run with every new reading (empty = only the file is written; at most 80 characters, not starting with `-`) |
 | `SENSOR_REPORT_ON` | `0` | after the first 72 hours of a new sensor, save the sensor change report to `report/archive` and say so in a notification; *Reports → Report after a sensor change* switches it (■ / □), see [Reports](reports.md#sensor-change-report) |
 | `ALERT_STUCK_ON` | `1` | the alert about a sensor that does not change: the very same value in one new reading after another (it may be stuck or not measuring); *Alerts → Value not changing* switches it (■ / □), see [Alerts](#alerts) |
@@ -67,7 +67,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `PDF_BROWSER` | empty | full path of a Chromium-based browser for *Reports → More… → Save as PDF* (empty = Chrome, Edge, Brave or Chromium from `/Applications`) |
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
-| `TRAINING_LOW` | `100` mg/dL | the low alert limit during the training mode (*Alerts → Training → 60 min / 2 hours*, or `--training MINUTES|off`), in your unit; `0` = the mode changes nothing; must be below `GLUCOSE_HIGH` |
+| `TRAINING_LOW` | `100` mg/dL | the low alert limit during the training mode (*Alerts → Training → 1 hour / 2 hours*, or `--training MINUTES|off`), in your unit; `0` = the mode changes nothing; must be below `GLUCOSE_HIGH` |
 | `ALERT_LOW_NIGHT` / `ALERT_HIGH_NIGHT` | `0` / `0` | other low and high limits for the alerts and for the colour of the value during the night (`NIGHT_START`-`NIGHT_END`), in your unit; `0` = the same as by day. Reports and statistics keep the day limits. A night low limit must be below `GLUCOSE_HIGH`, a night high limit above `GLUCOSE_LOW` |
 | `QUIET_HOURS` | empty | quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts); ranges `HH:MM-HH:MM` separated by `;`, up to four, a range may span midnight (`23:00-06:30`); while they last the menu says until when |
 | `QUIET_HOURS_WEEKEND` | empty | quiet hours for Saturdays and Sundays instead of `QUIET_HOURS` (empty = the same); the day of the current time decides |
@@ -77,10 +77,11 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; *Reports → Weekly and monthly report* switches it (■ / □); see [Saved reports](reports.md#saved-reports) |
 | `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Saved reports](reports.md#saved-reports) |
 | `MEAL_WORDS` | `meal;lunch;dinner;breakfast;supper;snack` (translated) | notes containing one of these words (`;`-separated, case ignored) count as meals in the report's *After meals* section |
+| `MEAL_WORDS_EXTRA` | empty | words (`;`-separated) that count as meals **in addition to** `MEAL_WORDS` (or to the list of your language); *Notes → More… → Count as a meal* adds them, so a change of language does not lose them |
 | `LOG_ENABLED`, `LOG_DIR` | `1`, *(default dir)* | CSV logging |
 | `LOG_BACKFILL_MIN` | `20` | fill log gaps longer than N minutes from the server history (0 = off) |
 | `LLU_CLIENT_VERSION` | `4.16.0` | LibreLinkUp app version sent to the API; raised automatically when the server demands a newer one |
-| `LANG_CODE` | *(auto)* | language |
+| `LANG_CODE` | *(auto)* | language: empty = automatic (the first language of macOS), or the code of an installed translation; *Settings → Language* lists the installed translations by their own names (the `T_LANG_NAME` line of each `.lang` file) with a check mark, and *Automatic* |
 
 Invalid values (non-numbers, numbers longer than 5 digits, unknown region or language) are replaced by the defaults.
 **Mistakes in the config are shown in the dropdown**, in a `⚠️ Configuration warnings (N)` submenu, so a typo is not silent:
@@ -138,7 +139,7 @@ there as a plugin. Alternatively, symlink the script from a clone instead of cop
 If the language has no file, English is used; missing keys fall back to English.
 Language files are only *parsed* (lines `T_KEY="text"`), never executed, so a third-party translation cannot run code
 (a `|` in a text is dropped, since SwiftBar would treat it as a menu parameter).
-To add a language, copy `i18n/en.lang` to `i18n/<code>.lang` and translate the values
+To add a language, copy `i18n/en.lang` to `i18n/<code>.lang`, set `T_LANG_NAME` to the name of the language in that language (it is what *Settings → Language* shows) and translate the values
 (`{n}`, `{h}`, `{m}` are placeholders for numbers).
 
 **English is built into the script**, so the menu is complete even when the `i18n/` folder cannot be found (a script copied
@@ -191,7 +192,7 @@ only after the value moves this far back from the threshold), `ALERT_REPEAT_MIN`
 Quiet hours (`QUIET_HOURS`, for example `12:00-13:00;23:00-06:30`) work like a snooze that comes by itself every day: all alerts are held back, except a reading
 below 54 mg/dL; the menu shows *Quiet hours until HH:MM* while one is on. A wrong value is reported in the configuration warnings and ignored.
 
-**Training mode** (*Alerts → Training → 60 min / 2 hours*; `--training MINUTES|off` from a terminal, 1-720): for that long the low alert (and the colour of the value) is at
+**Training mode** (*Alerts → Training → 1 hour / 2 hours*; `--training MINUTES|off` from a terminal, 1-720): for that long the low alert (and the colour of the value) is at
 `TRAINING_LOW` (100 mg/dL by default) instead of `GLUCOSE_LOW`, so a fall during exercise is announced earlier; the predictive and rapid-fall alerts use it too. The dropdown says *Training
 mode until HH:MM* while it lasts, and *End training mode* ends it. Afterwards everything is as before; it works with the snooze and the quiet hours, which still hold the alerts back.
 
@@ -249,7 +250,7 @@ System Events / show notifications, so allow it.
 
 ## Shortcuts and Apple Health
 
-With `SHORTCUT_ON=1` (*Tools → Settings → Send readings to Shortcuts*) every new reading is written to `latest.json` in the working directory, for any program that wants to read it:
+With `SHORTCUT_ON=1` (*Settings → Send readings to Shortcuts*) every new reading is written to `latest.json` in the working directory, for any program that wants to read it:
 
 ```json
 {"mg_dl":112,"value":"6.2","unit":"mmol/L","trend":"stable","arrow":"→","time":"2026-12-24T09:41:00+0100","epoch":1798101660}

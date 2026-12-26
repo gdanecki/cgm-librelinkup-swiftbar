@@ -72,7 +72,8 @@ test_custom_log_directory() {
 }
 
 test_gap_filling_on_the_first_run() {
-  plug LOG_ENABLED=1 NOW_FIX=$T0 >/dev/null
+  local noon; noon=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date -r $T0 +%Y-%m-%d) 12:00:00" +%s)     # at noon the 135 minutes of history stay in one day, whenever the test is run
+  plug LOG_ENABLED=1 NOW_FIX=$noon >/dev/null
   assert_eq "$(rows)" "10" "nine points from the server history plus the current reading"
   assert_eq "$(graph_calls)" "1" "the history was requested once"
   assert_eq "$(headers)" "1" "one header"
@@ -80,7 +81,7 @@ test_gap_filling_on_the_first_run() {
   assert_eq "$times" "$(printf '%s\n' "$times" | sort)" "rows are in time order"
   assert_match "$(allrows | head -1)" ',[0-9]+,,[0-9]{10}$' "points from the history have an empty trend and an epoch"
   assert_match "$(allrows | tail -1)" ',120,3,[0-9]{10}$' "the current reading comes last, with its trend"
-  assert_eq "$(allrows | head -1 | cut -d, -f1,2)" "$(date -r $((T0 - 135 * 60 + 5)) '+%Y-%m-%d,%H:%M')" "the first point is 135 minutes back, in local time"
+  assert_eq "$(allrows | head -1 | cut -d, -f1,2)" "$(date -r $((noon - 135 * 60 + 5)) '+%Y-%m-%d,%H:%M')" "the first point is 135 minutes back, in local time"
 }
 
 test_gap_filling_after_a_pause() {

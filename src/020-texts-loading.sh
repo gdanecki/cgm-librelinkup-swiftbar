@@ -23,6 +23,7 @@ find_i18n_dir() {
 choose_language() {
   local LANG_USER LANG_CACHE out lang_re want_lang
   LANG_USER=$LANG_CODE   # value given by the user (for a warning when there is no language file)
+  LANG_SETTING=$LANG_CODE   # ... and for the menu: empty = automatic (LANG_CODE is the language that is used from here on)
   if [ -z "$LANG_CODE" ]; then
     # First preferred macOS language, e.g. "pl-PL" => "pl". The result is cached and recomputed
     # only after the global macOS preferences change (file newer than the cache), because `defaults` is slow.
@@ -43,6 +44,32 @@ choose_language() {
   # No i18n folder at all (a copied script, a broken install): English is built in, but someone who wants another
   # language should be told why they do not get it.
   [ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
+}
+
+# lang_name FILE: the name of the language in its own language (the T_LANG_NAME line of a translation file, read without running anything); fails when
+# the file has none. Used for the list of languages in Settings -> Language.
+lang_name() {
+  local l
+  while IFS= read -r l || [ -n "$l" ]; do
+    if [[ $l == T_LANG_NAME=* ]]; then
+      l=${l#T_LANG_NAME=}; l=${l%$'\r'}
+      case $l in \"*\"|\'*\') l=${l:1:${#l}-2} ;; esac
+      l=${l//|/}; printf '%s' "${l//[[:cntrl:]]/}"
+      return 0
+    fi
+  done < "$1"
+  return 1
+}
+
+# installed_languages: the codes of the translation files that are installed (two or three letters), one per line, in the order of the file names.
+installed_languages() {
+  local f c
+  [ -n "$I18N_DIR" ] || return 0
+  for f in "$I18N_DIR"/*.lang; do
+    c=${f##*/}; c=${c%.lang}
+    [[ $c =~ ^[a-z]{2,3}$ ]] && echo "$c"
+  done
+  return 0
 }
 
 # load_lang_text TEXT: reads T_KEY="value" lines. The text is PARSED, never executed (no source/eval),

@@ -176,8 +176,8 @@ test_setup_opens_terminal_for_the_password_only_when_there_is_none() {
 
 test_setup_in_the_menu() {
   local out; out=$(plug)
-  assert_contains "$out" "----Setup… | shell=$SB/plugin.sh param1=--setup terminal=false refresh=true" "Tools -> Settings -> Setup"
-  assert_contains "$(plug LANG_CODE=pl)" "----Konfiguracja… | shell=" "Polish"
+  assert_contains "$out" "--Setup… | shell=$SB/plugin.sh param1=--setup terminal=false refresh=true" "Settings -> Setup"
+  assert_contains "$(plug LANG_CODE=pl)" "--Konfiguracja… | shell=" "Polish"
   out=$(plug LLU_EMAIL=)
   assert_contains "$out" "Set LLU_EMAIL in" "no e-mail: the hint..."
   assert_contains "$out" "Setup… | shell=$SB/plugin.sh param1=--setup terminal=false refresh=true" "...and a line to start the setup right there"

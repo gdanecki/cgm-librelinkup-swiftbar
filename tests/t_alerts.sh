@@ -56,7 +56,7 @@ test_no_data_alert() {
   plug FK_AGE_MIN=25 ALERT_NODATA_MIN=0 >/dev/null
   assert_eq "$(total)" "0" "ALERT_NODATA_MIN=0 switches it off"
   plug FK_AGE_MIN=25 ALERT_NODATA_ON=0 >/dev/null
-  assert_eq "$(total)" "0" "so does ALERT_NODATA_ON=0 (the switch in Tools -> Settings)"
+  assert_eq "$(total)" "0" "so does ALERT_NODATA_ON=0 (the switch in Settings)"
   plug FK_AGE_MIN=25 ALERT_NODATA_ON=1 ALERT_NODATA_MIN=0 >/dev/null
   assert_eq "$(count 'No glucose data')" "1" "the switch turned on while the minutes are 0 brings back the default of 20"
 }
@@ -430,13 +430,13 @@ test_training_mode_command_and_menu() {
   assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "Training mode until $(date -r $(( T0 + 3600 )) +%H:%M): low alert below 100 mg/dL | color=orange" "the menu says until when"
   assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "--Training | shell=/usr/bin/true terminal=false" "the Alerts menu has a Training submenu, not greyed out..."
   assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "----End training mode | shell=" "...which offers to end it (four dashes)"
-  assert_not_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "----60 min" "instead of the two durations"
+  assert_not_contains "$(plug NOW_FIX=$T0 FK_VAL=120)" "----1 hour" "instead of the two durations"
   assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120 GLUCOSE_UNIT=mmol)" "low alert below 5.6 mmol/L" "in mmol/L"
   assert_contains "$(plug NOW_FIX=$T0 FK_VAL=120 LANG_CODE=pl)" "Tryb treningu do $(date -r $(( T0 + 3600 )) +%H:%M): alarm niskiej glikemii poniżej 100 mg/dL" "in Polish"
   plug NOW_FIX=$T0 -- --training off; assert_no_file "$C/training" "--training off removes it"
   local out; out=$(plug NOW_FIX=$T0 FK_VAL=120)
   assert_contains "$out" "--Training | shell=/usr/bin/true terminal=false" "without it the Alerts menu has the Training submenu..."
-  assert_contains "$out" "----60 min | shell=" "...which offers 60 minutes, one level deeper..."
+  assert_contains "$out" "----1 hour | shell=" "...which offers one hour, one level deeper..."
   assert_contains "$out" "param1=--training param2=60 terminal=false refresh=true" "(and refreshes at once)"
   assert_contains "$out" "----2 hours | shell=" "...and 2 hours"
   assert_eq "$(printf '%s\n' "$out" | awk '/^--Training \| /{t=1; next} t&&/^----/{n++; next} t{exit} END{print n+0}')" "2" "just those two"

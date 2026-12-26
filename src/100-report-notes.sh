@@ -98,11 +98,18 @@ profile_marks() {
   return 0
 }
 
+# meal_words: the words that make a note a meal: MEAL_WORDS (the list of the language unless it is set) and the words added from the menu (MEAL_WORDS_EXTRA).
+meal_words() {
+  local base=${MEAL_WORDS-$T_MEAL_WORDS}
+  if [ -z "$base" ]; then printf '%s' "${MEAL_WORDS_EXTRA:-}"
+  else printf '%s' "$base${MEAL_WORDS_EXTRA:+;$MEAL_WORDS_EXTRA}"; fi
+}
+
 # is_meal_note TEXT: succeeds when the note contains one of the MEAL_WORDS (";"-separated, default from the translation),
 # ignoring case (letters outside ASCII only where the system locale knows their case, so list both spellings if in doubt).
 is_meal_note() {
   local -a words=(); local w r=1 IFS=';'
-  read -ra words <<<"${MEAL_WORDS-$T_MEAL_WORDS}"
+  read -ra words <<<"$(meal_words)"
   shopt -s nocasematch
   for w in "${words[@]}"; do
     w=${w#"${w%%[![:space:]]*}"}; w=${w%"${w##*[![:space:]]}"}

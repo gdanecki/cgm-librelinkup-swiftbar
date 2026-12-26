@@ -117,7 +117,7 @@ the patterns through with your diabetes care team.
 
 ## Export
 
-*Tools → Export CSV: last 30 days / all data* (or `--export [DAYS|all]`) writes the log as one tidy CSV to
+*Reports → Export CSV: last 30 days / all data* (or `--export [DAYS|all]`) writes the log as one tidy CSV to
 `~/.cgm-librelinkup-swiftbar/export/glucose-30d.csv` / `glucose-all.csv` (mode `600`) and reveals it in Finder. Rows are sorted,
 duplicates are dropped, values are always in mg/dL (`glucose_mg_dl`), with the trend code and the UTC `epoch`, and an extra
 `glucose_mmol_l` column (after the epoch) when mmol/L is your display unit. Handy for a spreadsheet or for sharing with your doctor.

@@ -49,7 +49,7 @@ ALERT_POSTMEAL_ON=0
 # Off by default; Reports switches it (Reports -> More... -> Sensor change report makes it by hand at any time).
 SENSOR_REPORT_ON=0
 # The sounds of the alerts: a system sound (Basso Blow Bottle Frog Funk Glass Hero Morse Ping Pop Purr Sosumi Submarine Tink) or none.
-# Alerts -> Alert sounds chooses them. The urgent one (below 54 mg/dL) is played three times.
+# Settings -> Alert sounds chooses them. The urgent one (below 54 mg/dL) is played three times.
 # ALERT_SOUND_LOW=Basso
 # ALERT_SOUND_HIGH=Basso
 # ALERT_SOUND_URGENT=Basso
@@ -58,7 +58,7 @@ SENSOR_REPORT_ON=0
 DAILY_SUMMARY_ON=0
 # DAILY_SUMMARY_HOUR=21
 # Write every fresh reading to latest.json (in the working directory) and, with SHORTCUT_NAME, run that macOS Shortcut with the file as its input (for Apple Health,
-# a light, a spoken value ...). Off by default; Tools -> Settings switches it.
+# a light, a spoken value ...). Off by default; Settings switches it.
 SHORTCUT_ON=0
 # SHORTCUT_NAME=Glucose
 # The predictive alert and the no-data alert have switches too (Alerts); ALERT_PREDICT_MIN=0 and ALERT_NODATA_MIN=0 still mean off.
@@ -118,6 +118,8 @@ REPORT_AUTO=0
 # Notes containing one of these words (separated by ';', case ignored) count as meals in the report's "After meals" section.
 # Unset = meal;lunch;dinner;breakfast;supper;snack (translated)
 # MEAL_WORDS=meal;lunch;dinner;breakfast;supper;snack
+# Words that count as meals in addition to those (Notes -> More... -> Count as a meal adds them here, so the list of your language is not replaced):
+# MEAL_WORDS_EXTRA=coffee;toast
 
 # One-click notes in Tools, separated by ';' (up to 6, 30 characters each). Unset = Meal;Insulin;Exercise (translated), empty = none
 # NOTE_PRESETS=Meal;Insulin;Exercise

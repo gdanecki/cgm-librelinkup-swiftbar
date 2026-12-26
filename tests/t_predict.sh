@@ -31,7 +31,7 @@ test_predictive_alert_on_a_steady_fall() {
 
 test_predictive_alert_switch() {
   sim 14 '130 - 2*i' 1 ALERT_PREDICT_ON=0
-  assert_eq "$(count 'Glucose falling')" "0" "ALERT_PREDICT_ON=0 (the switch in Tools -> Settings): no warning"
+  assert_eq "$(count 'Glucose falling')" "0" "ALERT_PREDICT_ON=0 (the switch in Settings): no warning"
   reset
   sim 14 '130 - 2*i' 1 ALERT_PREDICT_MIN=0
   assert_eq "$(count 'Glucose falling')" "0" "ALERT_PREDICT_MIN=0 still means off"

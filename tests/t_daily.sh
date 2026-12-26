@@ -41,7 +41,7 @@ test_mmol_and_polish() {
 }
 
 test_the_switch_in_the_menu() {
-  assert_contains "$(plug FK_NO_RENDER=1)" "----□ Daily summary | shell=$SB/plugin.sh param1=--toggle param2=DAILY_SUMMARY_ON" "an unchecked entry in Tools -> Settings"
+  assert_contains "$(plug FK_NO_RENDER=1)" "--□ Daily summary | shell=$SB/plugin.sh param1=--toggle param2=DAILY_SUMMARY_ON" "an unchecked entry in Settings"
   plug LLU_CONFIG="$SB/conf" -- --toggle DAILY_SUMMARY_ON; assert_contains "$(cat "$SB/conf")" "DAILY_SUMMARY_ON=1" "the toggle switches it on"
   assert_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 DAILY_SUMMARY_ON=1 DAILY_SUMMARY_HOUR=25)" "invalid value of DAILY_SUMMARY_HOUR" "an hour that does not exist is reported"
 }

@@ -2,7 +2,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 # <xbar.title>Continuous Glucose Monitoring</xbar.title>
-# <xbar.version>v1.36.1</xbar.version>
+# <xbar.version>v1.37.0</xbar.version>
 # <xbar.codename>Christopher Pike</xbar.codename>
 # <xbar.author>Grzegorz Danecki</xbar.author>
 # <xbar.author.github>gdanecki</xbar.author.github>
@@ -23,7 +23,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # The script runs every minute, so it avoids needless processes (fork/exec): wherever possible it uses
 # bash built-ins instead of dirname/sed/tail/cat/rm etc.
-VERSION="1.36.1"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
+VERSION="1.37.0"          # keep in sync with xbar.version above and the top section of CHANGELOG.md
 SELF="${BASH_SOURCE[0]}"  # path SwiftBar used to start us (needed for the report menu action)
 umask 077                 # every file we create is private (token, cache, log)
 NOW=$(date +%s)
@@ -141,6 +141,7 @@ num  LOG_BACKFILL_MIN 20
 any  NOTE_PRESETS
 num  NOTE_RECENT 3
 any  MEAL_WORDS
+any  MEAL_WORDS_EXTRA
 any  ACTIVITY_WORDS
 any  INSULIN_WORDS
 flag REPORT_AUTO 0
@@ -399,6 +400,7 @@ find_i18n_dir() {
 choose_language() {
   local LANG_USER LANG_CACHE out lang_re want_lang
   LANG_USER=$LANG_CODE   # value given by the user (for a warning when there is no language file)
+  LANG_SETTING=$LANG_CODE   # ... and for the menu: empty = automatic (LANG_CODE is the language that is used from here on)
   if [ -z "$LANG_CODE" ]; then
     # First preferred macOS language, e.g. "pl-PL" => "pl". The result is cached and recomputed
     # only after the global macOS preferences change (file newer than the cache), because `defaults` is slow.
@@ -419,6 +421,32 @@ choose_language() {
   # No i18n folder at all (a copied script, a broken install): English is built in, but someone who wants another
   # language should be told why they do not get it.
   [ -z "$I18N_DIR" ] && [ "$want_lang" != en ] && [[ $want_lang =~ ^[a-z]{2,3}$ ]] && cfg_warn i18n "$want_lang"
+}
+
+# lang_name FILE: the name of the language in its own language (the T_LANG_NAME line of a translation file, read without running anything); fails when
+# the file has none. Used for the list of languages in Settings -> Language.
+lang_name() {
+  local l
+  while IFS= read -r l || [ -n "$l" ]; do
+    if [[ $l == T_LANG_NAME=* ]]; then
+      l=${l#T_LANG_NAME=}; l=${l%$'\r'}
+      case $l in \"*\"|\'*\') l=${l:1:${#l}-2} ;; esac
+      l=${l//|/}; printf '%s' "${l//[[:cntrl:]]/}"
+      return 0
+    fi
+  done < "$1"
+  return 1
+}
+
+# installed_languages: the codes of the translation files that are installed (two or three letters), one per line, in the order of the file names.
+installed_languages() {
+  local f c
+  [ -n "$I18N_DIR" ] || return 0
+  for f in "$I18N_DIR"/*.lang; do
+    c=${f##*/}; c=${c%.lang}
+    [[ $c =~ ^[a-z]{2,3}$ ]] && echo "$c"
+  done
+  return 0
 }
 
 # load_lang_text TEXT: reads T_KEY="value" lines. The text is PARSED, never executed (no source/eval),
@@ -460,6 +488,7 @@ tr_() {
 # BEGIN EMBEDDED en.lang
 read -r -d '' EN_LANG <<'__EN_LANG__'
 # English strings. Placeholders: {n} number, {h} hours, {m} minutes.
+T_LANG_NAME="English"
 T_NO_DATA="No data / login error / no connection"
 T_BAD_READING="Invalid reading from the API"
 T_MEASURED="Measured"
@@ -827,7 +856,7 @@ T_DR_CFG_OK="no configuration warnings"
 T_DR_CFG_W="config: {t}"
 T_DR_CONF_OK="config file: {f}"
 T_DR_CONF_NO="no config file ({f}): defaults apply"
-T_DR_EMAIL_NO="LLU_EMAIL is not set (Tools -> Settings -> Setup asks for it)"
+T_DR_EMAIL_NO="LLU_EMAIL is not set (Settings -> Setup asks for it)"
 T_DR_EMAIL_OK="LLU_EMAIL is set ({m})"
 T_DR_REGION="region {r} (API {a}), unit {u}, range {lo}-{hi} mg/dL, logging {l}"
 T_DR_ON="on"
@@ -891,7 +920,7 @@ T_DR_SB_NODIR="the SwiftBar plugin folder could not be read from its preferences
 T_DR_RESULT="Result: {f} problems, {w} warnings"
 
 # training mode
-T_TOOL_TRAINING_60="60 min"
+T_TOOL_TRAINING_60="1 hour"
 T_TOOL_TRAINING_120="2 hours"
 T_TOOL_TRAINING_OFF="End training mode"
 T_TRAINING_ACTIVE="Training mode until {t}: low alert below {x} {u}"
@@ -931,13 +960,13 @@ T_SETUP_NIGHTLOW="Low alert limit at night, in {u} (empty = the same as by day):
 T_SETUP_NIGHTHIGH="High alert limit at night, in {u} (empty = the same as by day):"
 T_SETUP_BADNUM="One of the answers is not valid: the goal is a number from 0 to 100, the limits are numbers (a dot for decimals), the quiet hours are HH:MM-HH:MM. Nothing was saved."
 
-# Tools -> Settings: more switches
+# Settings: more switches
 T_TOOL_PREDICT="Predicted low or high"
 T_TOOL_NODATA="No data"
 T_TOOL_REPORTAUTO="Weekly and monthly report"
 T_TOOL_SHORTCUT="Send readings to Shortcuts"
 
-# Tools -> Settings: lists, sounds, daily summary
+# Settings: lists, sounds, daily summary
 T_TOOL_UNIT="Unit"
 T_TOOL_LOWLIMIT="Low limit"
 T_TOOL_HIGHLIMIT="High limit"
@@ -952,7 +981,7 @@ T_DAILY_TITLE="Daily summary"
 T_DAILY_MSG="In range {t}%, lowest {a}, highest {b} {u}, lows: {n}"
 
 # --doctor: Shortcuts
-T_DR_SC_OFF="Shortcuts: off (SHORTCUT_ON=0, Tools -> Settings -> Send readings to Shortcuts)"
+T_DR_SC_OFF="Shortcuts: off (SHORTCUT_ON=0, Settings -> Send readings to Shortcuts)"
 T_DR_SC_FILE="Shortcuts: latest.json written {a}"
 T_DR_SC_NOFILE="Shortcuts: latest.json is not written yet (it is with the next fresh reading)"
 T_DR_SC_NONAME="Shortcuts: no SHORTCUT_NAME, only latest.json is written"
@@ -990,6 +1019,10 @@ T_START_REPORT_DONE="You have made a report"
 T_START_REPORT="Look at a report of the last 7 days"
 T_START_HIDE="Hide this list"
 T_TOOL_MEALWORDS_NONE="No words yet: they come from your notes"
+
+# Language in Settings
+T_TOOL_LANGUAGE="Language"
+T_TOOL_LANGAUTO="Automatic (from macOS)"
 __EN_LANG__
 # END EMBEDDED en.lang
 # --- Data ---
@@ -2084,7 +2117,7 @@ print_note_recent() {
 
 # print_note_undo: "Undo last note: <text>" while notes.csv has a note. The text is shortened and stripped of anything that
 # could start a SwiftBar parameter ("|"), since a note is free text.
-# meal_word_ok WORD: a word that may be added to MEAL_WORDS from the menu: 3 to 20 characters, no space, no ";" and nothing that means something in a config file
+# meal_word_ok WORD: a word that may be added to MEAL_WORDS_EXTRA from the menu: 3 to 20 characters, no space, no ";" and nothing that means something in a config file
 # or a menu line; letters of any language.
 meal_word_ok() {
   local re='^[^[:cntrl:][:space:];|="'"'"'\\`$<>&#]{3,20}$'
@@ -2092,7 +2125,7 @@ meal_word_ok() {
 }
 
 # print_note_mealwords: in Notes -> More…, "Count as a meal": the first words of your recent notes that are not meal, activity or insulin words yet, each an item that
-# adds the word to MEAL_WORDS (at most five), and "Clear list" (--meal-word --clear) remembers how many lines notes.csv has (cache/mealwords.cleared): only the
+# adds the word to MEAL_WORDS_EXTRA (at most five), and "Clear list" (--meal-word --clear) remembers how many lines notes.csv has (cache/mealwords.cleared): only the
 # notes added after that give words again; the notes themselves stay. A note such as "Coffee with milk" is then a meal in the reports from now on. The submenu is always there; with no candidate it says so.
 print_note_mealwords() {
   local f="$LOG_DIR/notes.csv" w cnt=0 items="" seen=" " cleared=0
@@ -2138,35 +2171,54 @@ cfg_warn_text() {
   esac
 }
 
-# print_settings_lists: the entries of Tools -> Settings that are chosen from a list: the unit, the low and the high limit, each a submenu whose current
+# print_settings_lists: the entries of Settings that are chosen from a list: the unit, the low and the high limit, each a submenu whose current
 # value has a check mark (U+25A0, the others U+25A1). They run `--set KEY VALUE`. The limits offered are in the unit in use.
 print_settings_lists() {
-  local cur lows highs v k name sn mark
-  menu_parent 2 "$T_TOOL_UNIT: $UNIT_TXT"
+  local lv=${1:-1} cur lows highs v k name sn mark
+  menu_parent "$lv" "$T_TOOL_UNIT: $UNIT_TXT"
   for v in mgdl mmol; do
     mark=□; [ "$GLUCOSE_UNIT" = "$v" ] && mark=■
-    menu_run 3 "$mark $([ "$v" = mmol ] && echo mmol/L || echo mg/dL)" 1 --set GLUCOSE_UNIT "$v"
+    menu_run $(( lv + 1 )) "$mark $([ "$v" = mmol ] && echo mmol/L || echo mg/dL)" 1 --set GLUCOSE_UNIT "$v"
   done
   if [ "$GLUCOSE_UNIT" = mmol ]; then lows="3.3 3.6 3.9 4.2 4.4 5.0"; highs="7.8 8.3 8.9 10.0 11.1 12.2 13.9"
   else lows="60 65 70 75 80 90"; highs="140 150 160 180 200 220 250"; fi
   for k in GLUCOSE_LOW GLUCOSE_HIGH; do
     if [ "$k" = GLUCOSE_LOW ]; then name=$T_TOOL_LOWLIMIT; v=$lows; else name=$T_TOOL_HIGHLIMIT; v=$highs; fi
     fmt_into cur "${!k}"
-    menu_parent 2 "$name: $cur $UNIT_TXT"
+    menu_parent "$lv" "$name: $cur $UNIT_TXT"
     for sn in $v; do
       mark=□; [ "$sn" = "$cur" ] && mark=■
-      menu_run 3 "$mark $sn $UNIT_TXT" 1 --set "$k" "$sn"
+      menu_run $(( lv + 1 )) "$mark $sn $UNIT_TXT" 1 --set "$k" "$sn"
     done
   done
 }
 
-# print_sound_menu: the sound of each kind of alert, chosen from a list (the current one is checked), and a list to listen to them without choosing.
+# print_language_menu: Language, a submenu of Settings: Automatic (the language of macOS) and every installed translation by its own name, the one that is set
+# checked. Only when there is a choice (two or more translations). It runs `--set LANG_CODE code` (auto for the automatic one).
+print_language_menu() {
+  local lv=${1:-1} c n mark lang_codes=() lang_names=()
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    n=$(lang_name "$I18N_DIR/$c.lang") || n=$c
+    lang_codes+=("$c"); lang_names+=("$n")
+  done < <(installed_languages)
+  (( ${#lang_codes[@]} >= 2 )) || return 0
+  menu_parent "$lv" "$T_TOOL_LANGUAGE: ${T_LANG_NAME:-$LANG_CODE}"      # (the name of the language in use is in its own file, already loaded)
+  mark=□; [ -z "$LANG_SETTING" ] && mark=■
+  menu_run $(( lv + 1 )) "$mark $T_TOOL_LANGAUTO" 1 --set LANG_CODE auto
+  for c in "${!lang_codes[@]}"; do
+    mark=□; [ "${lang_codes[c]}" = "$LANG_SETTING" ] && mark=■
+    menu_run $(( lv + 1 )) "$mark ${lang_names[c]}" 1 --set LANG_CODE "${lang_codes[c]}"
+  done
+}
+
+# print_sound_menu LEVEL: Alert sounds (a submenu of Settings, so LEVEL 1): the sound of each kind of alert, chosen from a list (the current one is checked), and a list to listen to them without choosing.
 print_sound_menu() {
-  local k name sn mark
-  menu_parent 1 "$T_TOOL_SOUNDS"
-  menu_parent 2 "$T_SOUND_LISTEN"
+  local k name sn mark lv=${1:-1}      # the level of the submenu itself (1: in Settings, which is in the main menu)
+  menu_parent "$lv" "$T_TOOL_SOUNDS"
+  menu_parent $(( lv + 1 )) "$T_SOUND_LISTEN"
   for sn in $ALERT_SOUNDS; do
-    [ "$sn" = none ] || menu_run 3 "$sn" 0 --play "$sn"
+    [ "$sn" = none ] || menu_run $(( lv + 2 )) "$sn" 0 --play "$sn"
   done
   for k in ALERT_SOUND_LOW ALERT_SOUND_HIGH ALERT_SOUND_URGENT ALERT_SOUND; do
     case $k in
@@ -2175,10 +2227,10 @@ print_sound_menu() {
       ALERT_SOUND_URGENT) name=$T_SOUND_URGENT ;;
       *) name=$T_SOUND_OTHER ;;
     esac
-    menu_parent 2 "$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}")"
+    menu_parent $(( lv + 1 )) "$name: $([ "${!k}" = none ] && echo "$T_SOUND_NONE" || echo "${!k}")"
     for sn in $ALERT_SOUNDS; do
       mark=□; [ "$sn" = "${!k}" ] && mark=■
-      menu_run 3 "$mark $([ "$sn" = none ] && echo "$T_SOUND_NONE" || echo "$sn")" 1 --set "$k" "$sn"
+      menu_run $(( lv + 2 )) "$mark $([ "$sn" = none ] && echo "$T_SOUND_NONE" || echo "$sn")" 1 --set "$k" "$sn"
     done
   done
 }
@@ -2234,7 +2286,7 @@ health_count() {
   return 0
 }
 
-# print_footer: the lower part of the menu: the configuration warnings, the getting started list, then Notes, Alerts, Reports and Tools, each one a submenu (items one level down).
+# print_footer: the lower part of the menu: the configuration warnings, the getting started list, then Notes, Alerts, Reports, Settings and Tools, each one a submenu (items one level down).
 # It is also shown on error screens (where the tools are needed most).
 print_footer() {
   echo "---"
@@ -2243,6 +2295,7 @@ print_footer() {
   print_notes_menu
   print_alerts_menu
   print_reports_menu
+  print_settings_menu
   print_tools_menu
 }
 
@@ -2317,17 +2370,16 @@ print_alerts_menu() {
     menu_run 2 "$T_TOOL_TRAINING_60" 1 --training 60
     menu_run 2 "$T_TOOL_TRAINING_120" 1 --training 120
   fi
-  # what is alerted about, each with its check box, and the sounds
+  # what is alerted about, each with its check box (the sounds of the alerts are in Settings)
   menu_toggle 1 ALERT_LOW_ON "$T_TOOL_ALERT_LOW"
   menu_toggle 1 ALERT_HIGH_ON "$T_TOOL_ALERT_HIGH"
   menu_toggle 1 ALERT_PREDICT_ON "$T_TOOL_PREDICT"
   menu_toggle 1 ALERT_NODATA_ON "$T_TOOL_NODATA"
   menu_toggle 1 ALERT_STUCK_ON "$T_TOOL_STUCK"
   menu_toggle 1 ALERT_POSTMEAL_ON "$T_TOOL_POSTMEAL"
-  print_sound_menu
 }
 
-# print_reports_menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report.
+# print_reports_menu: HTML reports (7 and 14 days, the rest in "More…") from the log; the plugin script itself is started with --report. Then the CSV export of the log and the reports that are made by themselves.
 print_reports_menu() {
   [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && menu_script_ok || return 0
   menu_parent 0 "$T_REPORTS"
@@ -2342,12 +2394,15 @@ print_reports_menu() {
   menu_run 2 "$T_TOOL_REPORT_RANGE" 0 --report ask
   if sensor_starts_known; then menu_run 2 "$T_TOOL_SENSORREPORT" 0 --sensor-report; fi
   if [ -d "$BASE/report/archive" ] && safe_path "$BASE/report/archive"; then menu_line 2 "$T_TOOL_REPORT_ARCHIVE" "shell=/usr/bin/open param1=$BASE/report/archive terminal=false"; fi
+  # CSV export of the log; the plugin script itself is started with --export.
+  menu_run 1 "$T_TOOL_EXPORT_30" 0 --export 30
+  menu_run 1 "$T_TOOL_EXPORT_ALL" 0 --export all
   # the reports that are made by themselves, each with its check box
   menu_toggle 1 REPORT_AUTO "$T_TOOL_REPORTAUTO"
   menu_toggle 1 SENSOR_REPORT_ON "$T_TOOL_SENSORREPORT_AUTO"
 }
 
-# print_tools_menu: Info (the facts about the reading), Settings, and the tools: the log folder, the export, the diagnostics, signing in again, About.
+# print_tools_menu: Info (the facts about the reading) and the tools: the log folder, the diagnostics, signing in again, About.
 print_tools_menu() {
   menu_parent 0 "$T_TOOLS"
   # Info, the first submenu of Tools: the time of the measurement, the change and the sensor (only on the normal screen; error screens have no reading).
@@ -2355,14 +2410,8 @@ print_tools_menu() {
     menu_parent 1 "$T_INFO"
     printf '%s' "$INFO_ROWS"
   fi
-  print_settings_menu
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     menu_line 1 "$T_TOOL_LOGS" "shell=/usr/bin/open param1=$LOG_DIR terminal=false"
-  fi
-  # CSV export of the log; the plugin script itself is started with --export.
-  if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && menu_script_ok; then
-    menu_run 1 "$T_TOOL_EXPORT_30" 0 --export 30
-    menu_run 1 "$T_TOOL_EXPORT_ALL" 0 --export all
   fi
   # Diagnostics: a report of the installation and the connection, opened in a text editor; the label says whether anything needs a look.
   if menu_script_ok; then
@@ -2377,7 +2426,7 @@ print_tools_menu() {
   menu_line 1 "$T_TOOL_ABOUT (v$VERSION)" "href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 
-# print_settings_menu: Settings, the second submenu of Tools: the general settings. The switches that take effect at once have a check box (the chart in front
+# print_settings_menu: Settings, a menu of its own in the main menu: the general settings. The switches that take effect at once have a check box (the chart in front
 # of the value in the menu bar, which only the image style has, the daily summary and the Shortcuts), then the lists (unit, limits), the config file in an
 # editor (it is first created with an empty LLU_EMAIL if it is missing) and the setup dialogs. The alerts have their own menu, and so do the reports.
 print_settings_menu() {
@@ -2385,17 +2434,19 @@ print_settings_menu() {
   menu_script_ok && script_ok=1
   safe_path "$CONF" && safe_path "$BASE" && conf_ok=1
   (( script_ok || conf_ok )) || return 0
-  menu_parent 1 "$T_TOOL_SETTINGS"
+  menu_parent 0 "$T_TOOL_SETTINGS"
   if (( script_ok )); then
-    [ "$MENUBAR_STYLE" = image ] && menu_toggle 2 MENUBAR_CHART "$T_TOOL_CHART"
-    menu_toggle 2 DAILY_SUMMARY_ON "$T_TOOL_DAILY"
-    menu_toggle 2 SHORTCUT_ON "$T_TOOL_SHORTCUT"
-    print_settings_lists
+    [ "$MENUBAR_STYLE" = image ] && menu_toggle 1 MENUBAR_CHART "$T_TOOL_CHART"
+    menu_toggle 1 DAILY_SUMMARY_ON "$T_TOOL_DAILY"
+    menu_toggle 1 SHORTCUT_ON "$T_TOOL_SHORTCUT"
+    print_settings_lists 1
+    print_language_menu 1
+    print_sound_menu 1
   fi
   if (( conf_ok )); then
-    menu_line 2 "$T_TOOL_CONFIG" "shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
+    menu_line 1 "$T_TOOL_CONFIG" "shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"
   fi
-  (( script_ok )) && menu_run 2 "$T_TOOL_SETUP" 1 --setup
+  (( script_ok )) && menu_run 1 "$T_TOOL_SETUP" 1 --setup
 }
 
 # print_stats [today]: the "Last 24 h" submenu (with "today": the "Today" one, from midnight) with the chart in its header. When the log covers less than 23 of the
@@ -2791,11 +2842,11 @@ convert_thresholds() {
   done
 }
 
-# `script --meal-word WORD` (Notes -> More… -> Count as a meal): adds the word to MEAL_WORDS in the config file (the list in force now, then the word); only a word that
+# `script --meal-word WORD` (Notes -> More… -> Count as a meal): adds the word to MEAL_WORDS_EXTRA in the config file (the words added this way; they come after the list of the language, which is not copied into the file, so a change of language keeps its own meal words); only a word that
 # meal_word_ok allows, and not one that is a meal word already. The value may hold letters of any language, so the file is written with a wider pattern than the
 # usual one (still nothing a config line or a menu line could mistake for something else).
 meal_word_cmd() {
-  local w=${1:-} list=${MEAL_WORDS-$T_MEAL_WORDS} re n=0
+  local w=${1:-} list=${MEAL_WORDS_EXTRA:-} re n=0
   if [ "$w" = --clear ]; then       # the list of the menu starts afresh: remember how many lines the notes file has now; nothing is deleted
     [ -s "$LOG_DIR/notes.csv" ] && n=$(wc -l < "$LOG_DIR/notes.csv")
     state_save "$CACHE_DIR/mealwords.cleared" "${n//[[:space:]]/}" || return 1
@@ -2805,18 +2856,18 @@ meal_word_cmd() {
   is_meal_note "$w" && return 0
   [ -n "$list" ] && list="$list;"
   re='^[^[:cntrl:]"'"'"'\\`$|<>&#=]*$'
-  config_set MEAL_WORDS "$list$w" "$re" || { echo "cannot write $CONF" >&2; return 1; }
+  config_set MEAL_WORDS_EXTRA "$list$w" "$re" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
-# `script --play SOUND` (Alerts -> Alert sounds -> Listen): plays a sound once, changes nothing.
+# `script --play SOUND` (Settings -> Alert sounds -> Listen): plays a sound once, changes nothing.
 play_cmd() {
   [[ ${1:-} =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $1 "* ]] || { echo "not a sound: ${1:-}" >&2; return 1; }
   play_sound "$1" 1
 }
 
-# `script --set KEY VALUE` (Tools -> Settings -> Unit, Low limit, High limit; Alerts -> Alert sounds): writes one setting that is chosen from a list in the menu. Only these
+# `script --set KEY VALUE` (Settings -> Unit, Low limit, High limit, Language, Alert sounds): writes one setting that is chosen from a list in the menu. Only these
 # keys and only valid values: GLUCOSE_UNIT (mgdl or mmol; the other limits in the file are converted), GLUCOSE_LOW and GLUCOSE_HIGH (in the unit in use, the low below
-# the high), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
+# the high), LANG_CODE (an installed translation, or auto), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
 set_cmd() {
   local key=${1:-} val=${2:-} t
   case $key in
@@ -2828,17 +2879,20 @@ set_cmd() {
       (( t > 0 )) || { echo "not a valid limit: $val" >&2; return 1; }
       if [ "$key" = GLUCOSE_LOW ]; then (( t < GLUCOSE_HIGH )) || { echo "the low limit must be below the high one" >&2; return 1; }
       else (( t > GLUCOSE_LOW )) || { echo "the high limit must be above the low one" >&2; return 1; }; fi ;;
+    LANG_CODE)
+      if [ "$val" = auto ]; then val=""
+      else [[ $val =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$val.lang" ]] || { echo "no such language installed: $val" >&2; return 1; }; fi ;;
     ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT)
       [[ $val =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $val "* ]] || { echo "not a sound: $val" >&2; return 1; }
       config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
       play_sound "$val" 1 </dev/null >/dev/null 2>&1 &
       return 0 ;;
-    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
+    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|LANG_CODE|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
   esac
   config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
-# setup_cmd: the setup dialogs (Tools -> Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
+# setup_cmd: the setup dialogs (Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
 # The steps share the variables of this function; each ends with 0 (go on), 1 (a mistake, said on stderr) or 2 (the user cancelled a dialog).
 setup_cmd() {
   local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q more
@@ -3817,11 +3871,18 @@ profile_marks() {
   return 0
 }
 
+# meal_words: the words that make a note a meal: MEAL_WORDS (the list of the language unless it is set) and the words added from the menu (MEAL_WORDS_EXTRA).
+meal_words() {
+  local base=${MEAL_WORDS-$T_MEAL_WORDS}
+  if [ -z "$base" ]; then printf '%s' "${MEAL_WORDS_EXTRA:-}"
+  else printf '%s' "$base${MEAL_WORDS_EXTRA:+;$MEAL_WORDS_EXTRA}"; fi
+}
+
 # is_meal_note TEXT: succeeds when the note contains one of the MEAL_WORDS (";"-separated, default from the translation),
 # ignoring case (letters outside ASCII only where the system locale knows their case, so list both spellings if in doubt).
 is_meal_note() {
   local -a words=(); local w r=1 IFS=';'
-  read -ra words <<<"${MEAL_WORDS-$T_MEAL_WORDS}"
+  read -ra words <<<"$(meal_words)"
   shopt -s nocasematch
   for w in "${words[@]}"; do
     w=${w#"${w%%[![:space:]]*}"}; w=${w%"${w##*[![:space:]]}"}
@@ -4561,7 +4622,7 @@ report_sec_notes() {
     done <<<"$nrows"
     echo "</table>"
     # --- what the glucose did after the meals (notes holding a MEAL_WORDS word), when there are at least three of them
-    mw=${MEAL_WORDS-$T_MEAL_WORDS}
+    mw=$(meal_words)
     mline=$(printf '%s' "$meals" | awk -F'|' 'NF >= 3 { n++; a += $1; h += $2; if ($3 != "") { t += $3; nt++ } if ($4 != "") { v += $4; n2++ } }
       END { if (n >= 3) printf "%d|%.0f|%.0f|%.0f|%.0f|%d|%.0f\n", n, a / n, h / n, (h - a) / n, (nt ? t / nt : 0), n2, (n2 ? v / n2 : 0) }' 2>/dev/null)
     if [ -n "$mline" ]; then
