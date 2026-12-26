@@ -14,7 +14,7 @@ test_fresh_install() {
   assert_eq "$(stat -f %Lp "$BASE")" "700" "private working directory"
   assert_eq "$(stat -f %Lp "$BASE/config")" "600" "private config"
   assert_eq "$(grep '^LLU_EMAIL=' "$BASE/config")" "LLU_EMAIL=me@example.com" "e-mail written into the config"
-  assert_eq "$(ls "$BASE/i18n" | tr '\n' ' ')" "en.lang pl.lang " "translations installed outside the plugin folder"
+  assert_eq "$(ls "$BASE/i18n" | tr '\n' ' ')" "de.lang en.lang es.lang pl.lang " "translations installed outside the plugin folder"
   assert_eq "$(ls "$(P)" | tr '\n' ' ')" "cgm-librelinkup-swiftbar.1m.sh " "only the plugin is in the plugin folder"
   assert_no_file "$SB/security.log" "the Keychain is not touched with --no-password"
 }

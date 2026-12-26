@@ -56,6 +56,11 @@ graph() {
 }
 old_version() { [ "$ver" != 4.99.0 ] && [ "$(printf '%s\n4.99.0' "$ver" | sort -V | head -1)" = "$ver" ]; }
 
+# the update check asks GitHub for the newest release (a plain body, no status line): FK_LATEST is its version, none = no answer
+if [ "$host" = api.github.com ]; then
+  [ -n "${FK_LATEST:-}" ] && printf '{"tag_name":"v%s","name":"x"}' "$FK_LATEST"
+  exit 0
+fi
 if [ "${FK_MODE:-}" = flaky ]; then
   n=$(( $(cat "$SB/flaky.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$SB/flaky.n"
   if (( n % 2 )); then out "" 000; exit 6; fi

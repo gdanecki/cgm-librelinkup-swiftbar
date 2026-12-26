@@ -187,7 +187,7 @@ test_last_24h_goal_line() {
   assert_contains "$out" "--Goal 70%: ▰▰▰▰▰▰▰▰▰▰ reached" "the default goal of 70% is reached, the bar is full"
   out=$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=95)
   assert_contains "$out" "--Goal 95%: ▰▰▰▰▰▰▰▰▰▱ 5 points to go" "a higher goal: the bar is partly filled and the missing points are shown"
-  assert_not_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=0)" "Goal" "0 hides the goal"
+  assert_not_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 TIR_TARGET=0)" "▰" "0 hides the goal (its bar is not drawn)"
   assert_contains "$(plug LOG_ENABLED=1 LOG_BACKFILL_MIN=0 STATS_ENABLED=1 FK_VAL=140 NOW_FIX=$NOW0 LANG_CODE=pl)" "--Cel 70%:" "Polish"
 }
 

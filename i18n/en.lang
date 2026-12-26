@@ -285,12 +285,8 @@ T_SETUP_TITLE="LibreLinkUp setup"
 T_SETUP_EMAIL="The e-mail address of your LibreLinkUp (follower) account:"
 T_SETUP_BADMAIL="That does not look like an e-mail address (letters, digits and . _ % + - only before the @)."
 T_SETUP_REGION="Server region (eu: most of Europe; the app tells you when the account lives elsewhere):"
-T_SETUP_UNIT="Unit for the glucose:"
-T_SETUP_LANG="Language of the menu:"
-T_SETUP_HIGH="Alert when the glucose is high (above the upper limit)?"
 T_SETUP_YES="Yes"
 T_SETUP_NO="No"
-T_SETUP_AUTO="automatic"
 T_SETUP_PASSWORD="There is no password for {e} in the Keychain yet. Open Terminal to type it there now? (It is asked for by the system, never put in a dialog.)"
 
 # time-in-range goal, patterns, PDF, recent notes
@@ -463,13 +459,6 @@ T_TOOL_SENSORREPORT="Sensor change report"
 T_TOOL_SENSORREPORT_AUTO="Report after a sensor change"
 
 # setup: the goal, the quiet hours and the limits
-T_SETUP_MORE="Set the goal for the time in range, the quiet hours and the limits (training, night) too?"
-T_SETUP_GOAL="Your goal for the time in range, in per cent (0 = no goal; empty keeps it):"
-T_SETUP_QUIET="Quiet hours for the alerts, as HH:MM-HH:MM, several separated by a semicolon, e.g. 23:00-06:30 (empty = none):"
-T_SETUP_TRAINING="Low alert limit during the training mode, in {u} (empty keeps it, 0 = the mode changes nothing):"
-T_SETUP_NIGHTLOW="Low alert limit at night, in {u} (empty = the same as by day):"
-T_SETUP_NIGHTHIGH="High alert limit at night, in {u} (empty = the same as by day):"
-T_SETUP_BADNUM="One of the answers is not valid: the goal is a number from 0 to 100, the limits are numbers (a dot for decimals), the quiet hours are HH:MM-HH:MM. Nothing was saved."
 
 # Settings: more switches
 T_TOOL_PREDICT="Predicted low or high"
@@ -534,3 +523,28 @@ T_TOOL_MEALWORDS_NONE="No words yet: they come from your notes"
 # Language in Settings
 T_TOOL_LANGUAGE="Language"
 T_TOOL_LANGAUTO="Automatic (from macOS)"
+
+# more lists in Settings, the update check
+T_TOOL_OFF="off"
+T_TOOL_NIGHTLOW="Night low limit"
+T_TOOL_NIGHTHIGH="Night high limit"
+T_TOOL_TRAININGLIMIT="Training limit"
+T_TOOL_QUIET="Quiet hours"
+T_TOOL_REPEAT="Repeat alerts every"
+T_TOOL_GOAL="Goal for time in range"
+T_TOOL_UPDATE="Check for new versions"
+T_UPDATE_AVAILABLE="Update available: v{v} (this is v{c})"
+
+# a link to say thanks
+T_TOOL_COFFEE="☕ Buy me a coffee"
+
+# Settings: the two submenus of lists
+T_TOOL_LIMITS="Unit and limits"
+T_TOOL_TIMING="Hours and repeating"
+T_TOOL_NIGHT="Night hours"
+
+# --doctor: the update check
+T_DR_UPD_OFF="update check: off (UPDATE_CHECK_ON=0, Settings -> Check for new versions)"
+T_DR_UPD_ON="update check: on, asked {a}, the newest version known is {v}"
+T_DR_UPD_NEVER="update check: on, not asked yet (it is asked once a day, after a fresh reading)"
+T_DR_UPD_NEWER="a newer version exists: v{v} (this is v{c}), see Tools"

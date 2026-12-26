@@ -7,6 +7,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-26 - "Willard Decker"
+
+### Added
+- **German and Spanish** (`i18n/de.lang`, `i18n/es.lang`): the whole menu, the alerts, the reports and `--doctor`, with their own words for meals, exercise and insulin (the apple, the arm and the syringe in the Notes menu) and their own weekday names. They are chosen in *Settings → Language* or found from the language of macOS. A test runs the menu, an alert, a report and `--doctor` in every language and checks that no raw key name leaks out.
+- **Night hours** in *Settings → Hours and repeating* (`NIGHT_START` and `NIGHT_END`, written together by `--set NIGHT_HOURS 22-6`): until now the night limits had a list, but the hours of the night could only be changed in the file.
+- **`--doctor` reports the update check**: off, or when it last asked, the newest version known, and whether a newer one exists.
+- **`tools/release.sh VERSION`** makes a release in one go: checks, bumps the version, turns `[Unreleased]` into the section, builds, makes the sample report and pictures (the real menu picture stays), runs ShellCheck and every test, commits, tags, pushes and makes the GitHub release; `--no-push` stops after the tag. Tried by `tests/t_release.sh` on a copy of the working tree.
+- **☕ Buy me a coffee** (*☕ Postaw kawę* in Polish): a link in *Tools*, right before *About*, to https://buycoffee.to/gdanecki; it only opens the page.
+- **Check for new versions** (`UPDATE_CHECK_ON`, off by default; *Settings → Check for new versions*): once a day a plain request to the public release page of the project on GitHub (no e-mail address, no token, nothing about you) and, when a newer version exists, a line in *Tools* that opens its page; `src/057-update-check.sh`.
+- **More lists in Settings**: the night low and high limits (`ALERT_LOW_NIGHT`, `ALERT_HIGH_NIGHT`), the training limit (`TRAINING_LOW`), the quiet hours (`QUIET_HOURS`: off or a usual range), the minutes between two alerts (`ALERT_REPEAT_MIN`) and the goal for the time in range (`TIR_TARGET`); each shows the current value and a click writes the new one.
+- **Tests**: every text has the same `{placeholders}` in English and in Polish; the suite can be run in another time zone (`TZ=Pacific/Kiritimati tests/run.sh`; the test harness passes `TZ` on to the plugin).
+
+### Changed
+- **The menu is tidier.** Each menu holds what it is about: *Alerts* the snooze, the training mode and the check boxes of the alerts; *Reports* the reports, the CSV export and the two automatic reports; *Settings* (a menu of its own, between Reports and Tools) the general settings in ten entries, with the lists in two submenus and the language and the alert sounds; *Tools* the facts about the reading (*Info*), the log folder, the diagnostics with its state, signing in again, the link to say thanks and *About*. The setup is two dialogs; the names no longer carry a prefix, and the Polish, German and Spanish menus have no two entries with one name.
+- **Settings has two submenus of lists** instead of one long list of seventeen entries: *Unit and limits* (the unit, the low and the high limit, the night limits, the training limit, the goal) and *Hours and repeating* (the night hours, the quiet hours, the minutes between two alerts); Settings holds ten entries now.
+- **The setup asks for the e-mail address and the region only** (and offers the password in Terminal, as before): the unit, the language, the high alert, the goal, the quiet hours and the limits are chosen in the Settings and Alerts menus, where their current values are shown.
+- **One table of the rules for `--toggle` and `--set`** (`SET_RULES`): which keys the menu may write and what a value has to be (a switch, a unit, a limit under or over the other limit, a number between two numbers, quiet hours, a language, a sound); the messages about the use are made from it.
+
 ## [1.37.0] - 2026-12-26
 
 ### Fixed
@@ -571,7 +589,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Security
 - Fixed an injection through values returned by the API.
 
-[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.37.0...HEAD
+[Unreleased]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.38.0...HEAD
+[1.38.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.37.0...v1.38.0
 [1.37.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.1...v1.37.0
 [1.36.1]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.36.0...v1.36.1
 [1.36.0]: https://github.com/gdanecki/cgm-librelinkup-swiftbar/compare/v1.35.0...v1.36.0

@@ -122,6 +122,20 @@ cfg_warn_text() {
   esac
 }
 
+# menu_choices LEVEL KEY TITLE CURRENT VALUE|LABEL...: a submenu to pick one value of a setting: the title with the label of the current value, then an item for each value
+# (checked when it is the current one); a click runs `--set KEY VALUE`.
+menu_choices() {
+  local lv=$1 key=$2 title=$3 cur=$4 shown="" item v l mark
+  shift 4
+  for item in "$@"; do v=${item%%|*}; [ "$v" = "$cur" ] && shown=${item#*|}; done
+  menu_parent "$lv" "$title: ${shown:-$cur}"
+  for item in "$@"; do
+    v=${item%%|*}; l=${item#*|}
+    mark=□; [ "$v" = "$cur" ] && mark=■
+    menu_run $(( lv + 1 )) "$mark $l" 1 --set "$key" "$v"
+  done
+}
+
 # print_settings_lists: the entries of Settings that are chosen from a list: the unit, the low and the high limit, each a submenu whose current
 # value has a check mark (U+25A0, the others U+25A1). They run `--set KEY VALUE`. The limits offered are in the unit in use.
 print_settings_lists() {
@@ -142,6 +156,45 @@ print_settings_lists() {
       menu_run $(( lv + 1 )) "$mark $sn $UNIT_TXT" 1 --set "$k" "$sn"
     done
   done
+}
+
+# print_limits_menu: "Unit and limits", a submenu of Settings: the unit, the low and the high limit, the limits of the night and of the training mode (0 = off; the values
+# are in the unit in use) and the goal for the time in range.
+print_limits_menu() {
+  local lv=2 k name list v cur raw nlow nhigh train
+  local -a choices
+  menu_parent 1 "$T_TOOL_LIMITS"
+  print_settings_lists "$lv"
+  if [ "$GLUCOSE_UNIT" = mmol ]; then nlow="4.4 5.0 5.6 6.1"; nhigh="8.9 10.0 11.1 12.2 13.9"; train="5.0 5.6 6.1 6.7 7.2 7.8"
+  else nlow="80 90 100 110"; nhigh="160 180 200 220 250"; train="90 100 110 120 130 140"; fi
+  for k in ALERT_LOW_NIGHT ALERT_HIGH_NIGHT TRAINING_LOW; do
+    case $k in
+      ALERT_LOW_NIGHT) name=$T_TOOL_NIGHTLOW; list=$nlow ;;
+      ALERT_HIGH_NIGHT) name=$T_TOOL_NIGHTHIGH; list=$nhigh ;;
+      *) name=$T_TOOL_TRAININGLIMIT; list=$train ;;
+    esac
+    raw=${!k}; cur=0; (( raw > 0 )) && fmt_into cur "$raw"
+    choices=("0|$T_TOOL_OFF")
+    for v in $list; do choices+=("$v|$v $UNIT_TXT"); done
+    menu_choices "$lv" "$k" "$name" "$cur" "${choices[@]}"
+  done
+  choices=(); for v in 50 60 70 80 90; do choices+=("$v|$v%"); done
+  menu_choices "$lv" TIR_TARGET "$T_TOOL_GOAL" "$TIR_TARGET" "${choices[@]}"
+}
+
+# print_timing_menu: "Hours and repeating", a submenu of Settings: the hours of the night (NIGHT_START and NIGHT_END, written together as NIGHT_HOURS), the quiet hours and the minutes
+# between two alerts.
+print_timing_menu() {
+  local lv=2 v
+  local -a choices
+  menu_parent 1 "$T_TOOL_TIMING"
+  choices=(); for v in 21-6 22-6 22-7 23-7 0-6; do choices+=("$v|$(printf '%02d:00-%02d:00' "${v%-*}" "${v#*-}")"); done
+  menu_choices "$lv" NIGHT_HOURS "$T_TOOL_NIGHT" "$NIGHT_START-$NIGHT_END" "${choices[@]}"
+  choices=("off|$T_TOOL_OFF")
+  for v in 21:00-07:00 22:00-07:00 22:30-07:00 23:00-06:00 00:00-06:00; do choices+=("$v|$v"); done
+  menu_choices "$lv" QUIET_HOURS "$T_TOOL_QUIET" "${QUIET_HOURS:-off}" "${choices[@]}"
+  choices=(); for v in 5 10 15 20 30 60; do choices+=("$v|$(tr_ "$T_SPAN_M" "m=$v")"); done
+  menu_choices "$lv" ALERT_REPEAT_MIN "$T_TOOL_REPEAT" "$ALERT_REPEAT_MIN" "${choices[@]}"
 }
 
 # print_language_menu: Language, a submenu of Settings: Automatic (the language of macOS) and every installed translation by its own name, the one that is set
@@ -361,6 +414,8 @@ print_tools_menu() {
     menu_parent 1 "$T_INFO"
     printf '%s' "$INFO_ROWS"
   fi
+  local newer; newer=$(update_newer)
+  [ -n "$newer" ] && menu_line 1 "⬆️ $(tr_ "$T_UPDATE_AVAILABLE" "v=$newer" "c=$VERSION")" "href=https://github.com/gdanecki/cgm-librelinkup-swiftbar/releases/latest color=blue"
   if [ -n "$LOG_DIR" ] && [ -d "$LOG_DIR" ] && safe_path "$LOG_DIR"; then
     menu_line 1 "$T_TOOL_LOGS" "shell=/usr/bin/open param1=$LOG_DIR terminal=false"
   fi
@@ -374,6 +429,7 @@ print_tools_menu() {
   if { [ -e "$CACHE" ] || [ -e "$LOGIN_FAIL" ]; } && safe_path "$CACHE" && safe_path "$LOGIN_FAIL"; then
     menu_line 1 "$T_TOOL_RELOGIN" "shell=/bin/rm param1=-f param2=$CACHE param3=$LOGIN_FAIL terminal=false refresh=true"
   fi
+  menu_line 1 "$T_TOOL_COFFEE" "href=https://buycoffee.to/gdanecki"
   menu_line 1 "$T_TOOL_ABOUT (v$VERSION)" "href=https://github.com/gdanecki/cgm-librelinkup-swiftbar"
 }
 
@@ -390,9 +446,11 @@ print_settings_menu() {
     [ "$MENUBAR_STYLE" = image ] && menu_toggle 1 MENUBAR_CHART "$T_TOOL_CHART"
     menu_toggle 1 DAILY_SUMMARY_ON "$T_TOOL_DAILY"
     menu_toggle 1 SHORTCUT_ON "$T_TOOL_SHORTCUT"
-    print_settings_lists 1
+    menu_toggle 1 UPDATE_CHECK_ON "$T_TOOL_UPDATE"
     print_language_menu 1
     print_sound_menu 1
+    print_limits_menu
+    print_timing_menu
   fi
   if (( conf_ok )); then
     menu_line 1 "$T_TOOL_CONFIG" "shell=/bin/sh param1=-c param2=\"if [ ! -e $CONF ]; then mkdir -p $BASE; echo LLU_EMAIL= > $CONF; fi; open -e $CONF\" terminal=false"

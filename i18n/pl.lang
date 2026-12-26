@@ -285,12 +285,8 @@ T_SETUP_TITLE="Konfiguracja LibreLinkUp"
 T_SETUP_EMAIL="Adres e-mail konta LibreLinkUp (obserwującego):"
 T_SETUP_BADMAIL="To nie wygląda na adres e-mail (przed znakiem @ tylko litery, cyfry i . _ % + -)."
 T_SETUP_REGION="Region serwera (eu: większość Europy; aplikacja podpowie, jeśli konto jest gdzie indziej):"
-T_SETUP_UNIT="Jednostka glikemii:"
-T_SETUP_LANG="Język menu:"
-T_SETUP_HIGH="Alarmować, gdy glikemia jest wysoka (powyżej górnej granicy)?"
 T_SETUP_YES="Tak"
 T_SETUP_NO="Nie"
-T_SETUP_AUTO="automatyczny"
 T_SETUP_PASSWORD="W Pęku kluczy nie ma jeszcze hasła dla {e}. Otworzyć Terminal, żeby wpisać je tam teraz? (Zapyta o nie system, hasło nigdy nie trafia do okienka.)"
 
 # cel czasu w zakresie, wzorce, PDF, ostatnie notatki
@@ -463,13 +459,6 @@ T_TOOL_SENSORREPORT="Raport po zmianie sensora"
 T_TOOL_SENSORREPORT_AUTO="Raport po zmianie sensora (automatyczny)"
 
 # setup: the goal, the quiet hours and the limits
-T_SETUP_MORE="Ustawić też cel czasu w zakresie, godziny ciszy i limity (trening, noc)?"
-T_SETUP_GOAL="Twój cel czasu w zakresie, w procentach (0 = brak celu; puste zostawia obecny):"
-T_SETUP_QUIET="Godziny ciszy dla alarmów, jako GG:MM-GG:MM, kilka oddzielonych średnikiem, np. 23:00-06:30 (puste = brak):"
-T_SETUP_TRAINING="Limit alarmu niskiej glikemii w trybie treningu, w {u} (puste zostawia obecny, 0 = tryb niczego nie zmienia):"
-T_SETUP_NIGHTLOW="Limit alarmu niskiej glikemii w nocy, w {u} (puste = jak w dzień):"
-T_SETUP_NIGHTHIGH="Limit alarmu wysokiej glikemii w nocy, w {u} (puste = jak w dzień):"
-T_SETUP_BADNUM="Jedna z odpowiedzi jest niepoprawna: cel to liczba od 0 do 100, limity to liczby (kropka dla ułamków), godziny ciszy to GG:MM-GG:MM. Nic nie zapisano."
 
 # Settings: more switches
 T_TOOL_PREDICT="Przewidywany spadek lub wzrost"
@@ -534,3 +523,28 @@ T_TOOL_MEALWORDS_NONE="Brak słów: pojawią się z Twoich notatek"
 # Language in Settings
 T_TOOL_LANGUAGE="Język"
 T_TOOL_LANGAUTO="Automatyczny (z macOS)"
+
+# more lists in Settings, the update check
+T_TOOL_OFF="wyłączone"
+T_TOOL_NIGHTLOW="Dolny limit nocny"
+T_TOOL_NIGHTHIGH="Górny limit nocny"
+T_TOOL_TRAININGLIMIT="Limit na trening"
+T_TOOL_QUIET="Godziny ciszy"
+T_TOOL_REPEAT="Powtarzaj alarm co"
+T_TOOL_GOAL="Cel czasu w zakresie"
+T_TOOL_UPDATE="Sprawdzaj nowe wersje"
+T_UPDATE_AVAILABLE="Jest nowa wersja: v{v} (masz v{c})"
+
+# a link to say thanks
+T_TOOL_COFFEE="☕ Postaw kawę"
+
+# Settings: the two submenus of lists
+T_TOOL_LIMITS="Jednostka i limity"
+T_TOOL_TIMING="Godziny i powtarzanie"
+T_TOOL_NIGHT="Godziny nocy"
+
+# --doctor: the update check
+T_DR_UPD_OFF="sprawdzanie wersji: wyłączone (UPDATE_CHECK_ON=0, Ustawienia -> Sprawdzaj nowe wersje)"
+T_DR_UPD_ON="sprawdzanie wersji: włączone, pytano {a}, najnowsza znana wersja to {v}"
+T_DR_UPD_NEVER="sprawdzanie wersji: włączone, jeszcze nie pytano (pyta raz dziennie, po świeżym odczycie)"
+T_DR_UPD_NEWER="jest nowsza wersja: v{v} (masz v{c}), zobacz menu Narzędzia"

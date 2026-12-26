@@ -143,6 +143,7 @@ main_log() {
     auto_sensor_report
     export_latest
     auto_daily_summary
+    auto_update_check
   fi
 }
 

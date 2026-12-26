@@ -262,7 +262,7 @@ test_settings_menu_with_a_check_box_for_the_chart() {
   assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "Ustawienia | shell=" "Polish"
   assert_contains "$(plug MENUBAR_STYLE=image FK_NO_RENDER=1 LANG_CODE=pl)" "--■ Wykres na pasku menu | shell=" "Polish"
   local kids='/^Settings \| /{s=1; next} s&&/^[^-]/{exit} s&&/^--[^-]/{print}'
-  assert_eq "$(printf '%s\n' "$out" | awk "$kids" | wc -l | tr -d ' ')" "10" "Settings holds the chart, the daily summary, the Shortcuts, the three lists, the language, the sounds, Open configuration and Setup…"
+  assert_eq "$(printf '%s\n' "$out" | awk "$kids" | wc -l | tr -d ' ')" "10" "Settings holds the chart, the daily summary, the Shortcuts, the update check, the language, the sounds, the two submenus of lists, Open configuration and Setup…"
   assert_contains "$(printf '%s\n' "$out" | awk "$kids" | sed -n 9p)" "--Open configuration | shell=/bin/sh" "the ninth entry opens the config file..."
   assert_contains "$(printf '%s\n' "$out" | awk "$kids" | sed -n 10p)" "--Setup… | shell=" "...and the tenth is the setup"
   assert_eq "$(printf '%s\n' "$out" | grep -c '^----Open configuration\|^----Setup')" "0" "neither is left in Tools"
@@ -283,7 +283,7 @@ test_toggle_flips_the_chart_in_the_config() {
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_STUCK_ON; assert_contains "$(cat "$SB/conf")" "ALERT_STUCK_ON=1" "and on again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=1" "the fall-after-a-meal alert (off by default) is switched on the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_POSTMEAL_ON; assert_contains "$(cat "$SB/conf")" "ALERT_POSTMEAL_ON=0" "and off again"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle LOG_ENABLED|MENUBAR_CHART|ALERT_LOW_ON|ALERT_HIGH_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|REPORT_AUTO|SENSOR_REPORT_ON|DAILY_SUMMARY_ON|SHORTCUT_ON" "other settings are not toggled"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --toggle NOPE 2>&1)" "usage: --toggle LOG_ENABLED|MENUBAR_CHART|ALERT_LOW_ON|ALERT_HIGH_ON|ALERT_PREDICT_ON|ALERT_NODATA_ON|ALERT_STUCK_ON|ALERT_POSTMEAL_ON|REPORT_AUTO|SENSOR_REPORT_ON|DAILY_SUMMARY_ON|SHORTCUT_ON|UPDATE_CHECK_ON" "other settings are not toggled"
   plug LLU_CONFIG="$SB/conf" -- --toggle SENSOR_REPORT_ON; assert_contains "$(cat "$SB/conf")" "SENSOR_REPORT_ON=1" "the report after a sensor change (off by default) is switched on the same way"
   plug LLU_CONFIG="$SB/conf" -- --toggle SENSOR_REPORT_ON; assert_contains "$(cat "$SB/conf")" "SENSOR_REPORT_ON=0" "and off again"
   plug LLU_CONFIG="$SB/conf" -- --toggle ALERT_PREDICT_ON; assert_contains "$(cat "$SB/conf")" "ALERT_PREDICT_ON=0" "the predictive alert (on by default) is switched off the same way"
@@ -302,13 +302,13 @@ test_settings_lists() {
   local out set
   out=$(plug FK_NO_RENDER=1)
   set=$out
-  assert_contains "$set" "--Unit: mg/dL | shell=/usr/bin/true terminal=false" "the unit is a submenu with its value..."
-  assert_contains "$set" "----■ mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mgdl terminal=false refresh=true" "...the one in use is checked"
-  assert_contains "$set" "----□ mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mmol" "...and the other offered"
-  assert_contains "$set" "--Low limit: 70 mg/dL |" "the low limit with its value..."
-  assert_contains "$set" "----■ 70 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=70" "...the value in force checked"
-  assert_contains "$set" "----□ 160 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_HIGH param3=160" "usual values for the high limit"
-  assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "----■ 3.9 mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=3.9" "in mmol/L the values are mmol/L"
+  assert_contains "$set" "----Unit: mg/dL | shell=/usr/bin/true terminal=false" "the unit is a submenu with its value..."
+  assert_contains "$set" "------■ mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mgdl terminal=false refresh=true" "...the one in use is checked"
+  assert_contains "$set" "------□ mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_UNIT param3=mmol" "...and the other offered"
+  assert_contains "$set" "----Low limit: 70 mg/dL |" "the low limit with its value..."
+  assert_contains "$set" "------■ 70 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=70" "...the value in force checked"
+  assert_contains "$set" "------□ 160 mg/dL | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_HIGH param3=160" "usual values for the high limit"
+  assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "------■ 3.9 mmol/L | shell=$SB/plugin.sh param1=--set param2=GLUCOSE_LOW param3=3.9" "in mmol/L the values are mmol/L"
   assert_contains "$set" "--Alert sounds | shell=/usr/bin/true terminal=false" "the sounds are a submenu of Settings..."
   assert_contains "$set" "----Low: Basso |" "...with a list for each kind of alert..."
   assert_eq "$(printf '%s\n' "$set" | awk '/^--Alert sounds \|/{a=1; next} a&&/^--[^-]/{exit} a&&/^----[^-]/{print}' | sed 's/ | .*//' | tr '\n' ';')" "----Listen (without choosing);----Low: Basso;----High: Basso;----Urgent low: Basso;----Other alerts: Basso;" "...exactly four, each named as a whole (\"Urgent low\" and \"Other alerts\" have a space in them)"
@@ -438,6 +438,87 @@ test_the_list_of_words_can_be_cleared() {
   assert_contains "$(plug FK_NO_RENDER=1 LOG_ENABLED=1 LANG_CODE=pl)" "------Wyczyść listę" "Polish"
 }
 
+test_coffee_link_in_tools() {
+  local out; out=$(plug FK_NO_RENDER=1)
+  assert_contains "$out" "--☕ Buy me a coffee | href=https://buycoffee.to/gdanecki" "Tools has a link to say thanks (it only opens a page)"
+  assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl)" "--☕ Postaw kawę | href=https://buycoffee.to/gdanecki" "Postaw kawę in Polish"
+  assert_eq "$(printf '%s\n' "$out" | grep -A1 'Buy me a coffee' | tail -1 | cut -c1-23)" "--About / documentation" "right before About"
+  assert_not_contains "$(printf '%s\n' "$out" | grep 'Buy me a coffee')" "shell=" "and starts nothing"
+}
+
+test_more_lists_in_settings() {
+  local out
+  out=$(plug FK_NO_RENDER=1)
+  assert_contains "$out" "----Night low limit: off | shell=/usr/bin/true" "Settings has a list for the night low limit, off by default..."
+  assert_contains "$out" "------■ off | shell=$SB/plugin.sh param1=--set param2=ALERT_LOW_NIGHT param3=0 terminal=false refresh=true" "...with off checked..."
+  assert_contains "$out" "------□ 90 mg/dL | shell=$SB/plugin.sh param1=--set param2=ALERT_LOW_NIGHT param3=90" "...and the values to choose"
+  assert_contains "$out" "----Training limit: 100 mg/dL |" "the training limit with its value"
+  assert_contains "$out" "------■ 100 mg/dL | shell=$SB/plugin.sh param1=--set param2=TRAINING_LOW param3=100" "...checked"
+  assert_contains "$out" "----Quiet hours: off | shell=/usr/bin/true" "quiet hours: off by default"
+  assert_contains "$out" "------□ 22:00-07:00 | shell=$SB/plugin.sh param1=--set param2=QUIET_HOURS param3=22:00-07:00" "...with usual ranges"
+  assert_contains "$out" "----Repeat alerts every: 15 min |" "the minutes between two alerts"
+  assert_contains "$out" "------■ 15 min | shell=$SB/plugin.sh param1=--set param2=ALERT_REPEAT_MIN param3=15" "...15 checked"
+  assert_contains "$out" "----Goal for time in range: 70% |" "the goal"
+  assert_contains "$out" "------□ 80% | shell=$SB/plugin.sh param1=--set param2=TIR_TARGET param3=80" "...with 50 to 90"
+  out=$(plug FK_NO_RENDER=1 ALERT_LOW_NIGHT=90 QUIET_HOURS=22:00-07:00 TRAINING_LOW=110 ALERT_REPEAT_MIN=30 TIR_TARGET=80)
+  assert_contains "$out" "----Night low limit: 90 mg/dL |" "what is set is in the title..."
+  assert_contains "$out" "------■ 90 mg/dL | shell=$SB/plugin.sh param1=--set param2=ALERT_LOW_NIGHT" "...and checked"
+  assert_contains "$out" "----Quiet hours: 22:00-07:00 |" "quiet hours too"
+  assert_contains "$out" "----Training limit: 110 mg/dL |" "the training limit"
+  assert_contains "$out" "----Repeat alerts every: 30 min |" "the repeat"
+  assert_contains "$out" "----Goal for time in range: 80% |" "and the goal"
+  assert_contains "$(plug FK_NO_RENDER=1 QUIET_HOURS='23:00-06:30;12:00-13:00')" "----Quiet hours: 23:00-06:30;12:00-13:00 |" "quiet hours that are not in the list are shown as they are"
+  assert_contains "$(plug FK_NO_RENDER=1 GLUCOSE_UNIT=mmol)" "------■ 5.6 mmol/L | shell=$SB/plugin.sh param1=--set param2=TRAINING_LOW param3=5.6" "in mmol/L the limits are mmol/L (the default 100 mg/dL is 5.6 and checked)"
+  assert_contains "$(plug FK_NO_RENDER=1 LANG_CODE=pl)" "----Dolny limit nocny: wyłączone |" "Polish"
+}
+
+test_night_hours() {
+  local out
+  out=$(plug FK_NO_RENDER=1)
+  assert_contains "$out" "----Night hours: 00:00-06:00 | shell=/usr/bin/true" "the hours of the night are a list, with the default shown..."
+  assert_contains "$out" "------■ 00:00-06:00 | shell=$SB/plugin.sh param1=--set param2=NIGHT_HOURS param3=0-6" "...and checked"
+  assert_contains "$out" "------□ 22:00-06:00 | shell=$SB/plugin.sh param1=--set param2=NIGHT_HOURS param3=22-6" "with usual nights to choose"
+  assert_contains "$(plug FK_NO_RENDER=1 NIGHT_START=23 NIGHT_END=7)" "----Night hours: 23:00-07:00 |" "what is set is in the title"
+  printf '# my settings\nLLU_EMAIL=x@y.z\nNIGHT_START=1\n' > "$SB/conf"
+  plug LLU_CONFIG="$SB/conf" -- --set NIGHT_HOURS 22-6; assert_eq "$?" "0" "a night is chosen"
+  assert_contains "$(cat "$SB/conf")" "NIGHT_START=22" "the start is written in place of the old one"
+  assert_contains "$(cat "$SB/conf")" "NIGHT_END=6" "and the end is added"
+  assert_eq "$(grep -c '^NIGHT_START=' "$SB/conf")" "1" "one line each"
+  local e
+  for e in 5-5 24-3 x-y 22 22-6-7 '' '1-2;3-4'; do
+    assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set NIGHT_HOURS "$e" 2>&1)" "not hours of the night" "'$e' is refused"
+  done
+  assert_contains "$(cat "$SB/conf")" "NIGHT_START=22" "and nothing changed by the refusals"
+  assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
+}
+
+test_set_rules() {
+  printf '# my settings\nLLU_EMAIL=x@y.z\nGLUCOSE_LOW=70\nGLUCOSE_HIGH=180\n' > "$SB/conf"
+  local c="LLU_CONFIG=$SB/conf" e
+  plug "$c" -- --set QUIET_HOURS 22:00-07:00; assert_contains "$(cat "$SB/conf")" "QUIET_HOURS=22:00-07:00" "quiet hours from the list are written"
+  plug "$c" -- --set QUIET_HOURS off
+  assert_eq "$(grep -c '^QUIET_HOURS=$' "$SB/conf")" "1" "off empties them"
+  e=$(plug "$c" -- --set QUIET_HOURS '25:00-06:00' 2>&1); assert_contains "$e" "not a range of hours" "an hour that does not exist is refused"
+  e=$(plug "$c" -- --set QUIET_HOURS '22:00-22:00' 2>&1); assert_contains "$e" "not a range of hours" "so is an empty range"
+  e=$(plug "$c" -- --set QUIET_HOURS '22:00-07:00;x' 2>&1); assert_contains "$e" "not a range of hours" "and a list (the file takes that by hand)"
+  plug "$c" -- --set ALERT_REPEAT_MIN 30; assert_contains "$(cat "$SB/conf")" "ALERT_REPEAT_MIN=30" "the minutes are written"
+  e=$(plug "$c" -- --set ALERT_REPEAT_MIN 0 2>&1); assert_contains "$e" "not a number from 1 to 1440" "0 minutes is refused"
+  e=$(plug "$c" -- --set ALERT_REPEAT_MIN 'x' 2>&1); assert_contains "$e" "not a number" "and so is text"
+  plug "$c" -- --set TIR_TARGET 0; assert_contains "$(cat "$SB/conf")" "TIR_TARGET=0" "a goal of 0 (none) is allowed"
+  e=$(plug "$c" -- --set TIR_TARGET 101 2>&1); assert_contains "$e" "not a number from 0 to 100" "a goal above 100 is not"
+  plug "$c" -- --set TRAINING_LOW 110; assert_contains "$(cat "$SB/conf")" "TRAINING_LOW=110" "a training limit below the high one"
+  plug "$c" -- --set TRAINING_LOW 0; assert_contains "$(cat "$SB/conf")" "TRAINING_LOW=0" "or 0 (off)"
+  e=$(plug "$c" -- --set TRAINING_LOW 200 2>&1); assert_contains "$e" "must be below the high limit" "not above it"
+  plug "$c" -- --set ALERT_HIGH_NIGHT 200; assert_contains "$(cat "$SB/conf")" "ALERT_HIGH_NIGHT=200" "a night high limit above the low one"
+  e=$(plug "$c" -- --set ALERT_HIGH_NIGHT 60 2>&1); assert_contains "$e" "must be above the low limit" "not below it"
+  e=$(plug "$c" -- --set GLUCOSE_LOW 0 2>&1); assert_contains "$e" "not a valid limit" "the main limits cannot be 0"
+  e=$(plug "$c" -- --set NOPE x 2>&1); assert_contains "$e" "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|ALERT_LOW_NIGHT|ALERT_HIGH_NIGHT|TRAINING_LOW|ALERT_REPEAT_MIN|TIR_TARGET|QUIET_HOURS|NIGHT_HOURS|LANG_CODE|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" "the use lists what can be set, from the table"
+  e=$(plug "$c" -- --set ALERT_LOW_ON 1 2>&1); assert_contains "$e" "usage: --set" "a switch is not set but toggled"
+  e=$(plug "$c" -- --toggle GLUCOSE_LOW 2>&1); assert_contains "$e" "usage: --toggle LOG_ENABLED|MENUBAR_CHART" "and a limit is not toggled"
+  plug "$c" -- --toggle UPDATE_CHECK_ON; assert_contains "$(cat "$SB/conf")" "UPDATE_CHECK_ON=1" "the update check is a switch"
+  assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
+}
+
 test_listen_to_the_sounds() {
   local set
   set=$(plug FK_NO_RENDER=1)
@@ -469,7 +550,7 @@ test_language_list() {
   assert_contains "$out" "----□ fr |" "...or by its code when the file has no name"
   assert_not_contains "$out" "param3=Bad" "a file whose name is not a language code is not listed"
   assert_not_contains "$out" "param3=xx1" "(digits are no code either)"
-  rm -f "$BASE/i18n/de.lang" "$BASE/i18n/fr.lang" "$BASE/i18n/xx1.lang" "$BASE/i18n/Bad.lang" "$BASE/i18n/pl.lang"
+  rm -f "$BASE/i18n/de.lang" "$BASE/i18n/es.lang" "$BASE/i18n/fr.lang" "$BASE/i18n/xx1.lang" "$BASE/i18n/Bad.lang" "$BASE/i18n/pl.lang"
   assert_not_contains "$(plug FK_NO_RENDER=1)" "Language:" "with only one translation there is no choice and no Language entry"
 }
 
@@ -479,7 +560,7 @@ test_language_is_set_from_the_menu() {
   assert_contains "$(cat "$SB/conf")" "LANG_CODE=pl" "and written"
   plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE auto
   assert_eq "$(grep -c '^LANG_CODE=$' "$SB/conf")" "1" "Automatic empties it"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE de 2>&1)" "no such language installed: de" "a translation that is not there is refused"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE fr 2>&1)" "no such language installed: fr" "a translation that is not there is refused"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set LANG_CODE '../en' 2>&1)" "no such language installed" "so is a path"
   assert_eq "$(grep -c '^LANG_CODE=' "$SB/conf")" "1" "still one line in the file"
   assert_eq "$(stat -f %Lp "$SB/conf")" "600" "the config file stays private"
@@ -489,8 +570,8 @@ test_set_command() {
   printf '# my settings\nGLUCOSE_LOW=65\nGLUCOSE_HIGH=200\nALERT_RATE=3\nALERT_LOW_NIGHT=0\n' > "$SB/conf"
   plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 75; assert_eq "$?" "0" "a limit from the list is written"
   assert_contains "$(cat "$SB/conf")" "GLUCOSE_LOW=75" "in the file"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 250 2>&1)" "the low limit must be below the high one" "a low limit above the high one is refused"
-  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_HIGH 70 2>&1)" "the high limit must be above the low one" "and the other way round"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 250 2>&1)" "the limit must be below the high limit" "a low limit above the high one is refused"
+  assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_HIGH 70 2>&1)" "the limit must be above the low limit" "and the other way round"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 5 2>&1)" "not a valid limit" "an implausible number is refused"
   assert_contains "$(plug LLU_CONFIG="$SB/conf" -- --set GLUCOSE_LOW 'x;y' 2>&1)" "not a valid limit" "so is text"
   assert_contains "$(cat "$SB/conf")" "GLUCOSE_LOW=75" "nothing changed by the refusals"

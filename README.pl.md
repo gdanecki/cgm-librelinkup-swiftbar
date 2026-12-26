@@ -37,7 +37,7 @@ Narzędzia                              <- podmenu; jego pierwsza pozycja Inform
 - **Logi CSV** każdego pomiaru, z automatycznym uzupełnianiem luk z historii serwera.
 - **Tryb offline** (ostatni znany pomiar oznaczony `⚠️offline`), ostrzeżenie o nieaktualnych danych i czytelna linia z przyczyną,
   gdy coś jest nie tak (złe hasło, nowe warunki użytkowania, brak sieci, ...).
-- Interfejs po angielsku i polsku, wykrywany automatycznie; dodanie języka to jeden plik.
+- Interfejs po angielsku, polsku, niemiecku i hiszpańsku, wykrywany automatycznie (albo wybierany w *Ustawienia → Język*); dodanie języka to jeden plik.
 - Opcjonalny **tryb obrazka** na pasku menu, przydatny z menedżerami paska w rodzaju Bartendera.
 - Hasło w **Pęku kluczy** macOS; sekrety nigdy nie trafiają do argumentów procesów (`ps`); niezaufane dane z API są walidowane.
 
@@ -79,7 +79,7 @@ cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # zapyta o e-mail i hasło
 ```
 
-Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*; *Ustawienia → Konfiguracja…* (po angielsku *Settings → Setup…*) przeprowadzi Cię przez e-mail, region i jednostkę w kilku okienkach. `install.sh` kopiuje wtyczkę
+Następnie uruchom SwiftBar (przy pierwszym starcie wybierz folder wtyczek) i wybierz *Refresh All*; *Ustawienia → Konfiguracja…* (po angielsku *Settings → Setup…*) zapyta w dwóch okienkach o e-mail i region (resztę wybierzesz w menu Ustawienia i Alarmy). `install.sh` kopiuje wtyczkę
 do folderu wtyczek SwiftBar, umieszcza tłumaczenia i plik konfiguracji w `~/.cgm-librelinkup-swiftbar/` i proponuje zapis
 hasła w Pęku kluczy. Przydatne opcje: `--symlink` (dowiązanie zamiast kopii, wygodne przy rozwoju), `--email`, `--plugin-dir`,
 `--no-password`, `--yes`; `./install.sh --uninstall` usuwa instalację (`--help` pokazuje wszystko). Ponowne uruchomienie

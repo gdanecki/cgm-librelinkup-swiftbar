@@ -7,8 +7,10 @@ exactly like SwiftBar runs the plugin.
 tests/run.sh                      # everything, one job per CPU (at most 8); slow files run in parts (about a minute)
 tests/run.sh -j 1                 # one file at a time (several times longer; or CGM_TEST_JOBS=N)
 tests/run.sh alerts login         # only tests/t_alerts.sh and tests/t_login.sh
+# (tests/t_release.sh tries tools/release.sh on a throw-away copy of the working tree: no push, no Chrome, no tests inside)
 CGM_TEST_ONLY=snooze tests/run.sh alerts     # only tests whose name contains "snooze"
 CGM_PLUGIN=/path/to/other.sh tests/run.sh    # test another copy of the script (handy for mutation checks)
+TZ=Pacific/Kiritimati tests/run.sh            # the whole run in another time zone (the plugin gets the same TZ): finds tests that depend on the time of day
 ```
 
 Exit status 0 means everything passed; `skip` lines (no `python3`, no AppKit for the image tests) are not failures.

@@ -94,6 +94,7 @@ flag DAILY_SUMMARY_ON 0
 num  DAILY_SUMMARY_HOUR 21
 flag SHORTCUT_ON 0
 any  SHORTCUT_NAME
+flag UPDATE_CHECK_ON 0
 '
 
 # cfg_keys: CFG_KEYS = the names in the table, with a space on both sides

@@ -17,7 +17,7 @@ Needs macOS, [SwiftBar](https://github.com/swiftbar/SwiftBar), `jq`, and for the
 - One bash script, **bash 3.2**, built from pieces: the source lives in `src/NNN-name.sh` (joined in the order of the names, nothing added),
   and `tools/build.sh` writes the single `cgm-librelinkup-swiftbar.1m.sh` that SwiftBar loads. **Edit `src/`, never the built script**, run
   `tools/build.sh`, and commit both (CI runs `tools/build.sh --check`). Adding a piece is just a new `src/NNN-name.sh` with a number between its neighbours.
-  The pieces are layers, in this order: **core** (`000` header and the state helpers, `010` settings, `020`/`025` texts), **data** (`030` API, `040` log, `050` readings, `055` shortcuts: the
+  The pieces are layers, in this order: **core** (`000` header and the state helpers, `010` settings, `020`/`025` texts), **data** (`030` API, `040` log, `050` readings, `055` shortcuts, `057` the update check: the
   change, the last 24 hours, the A1C, the sensor), **alerts** (`060`), **menu** (`070` the dropdown, `075` the title and the chart in the menu bar), **commands** (`080`
   the modes started with an argument, `085` diagnostics), **report** (`090`-`130`: awk programs, charts, notes, analysis, support, the sections, the outputs) and `190`
   `main`. Nothing runs when the script is loaded except constants and the final `init` (settings, language, log folder, snooze), so a function can live in any piece;
@@ -45,6 +45,10 @@ Add a test for every behaviour you change. Tests run the plugin as a black box i
 
 ## Releasing (maintainers)
 
-Bump `xbar.version` and `VERSION` in the script, the version in `docs/menu.md`, add a `CHANGELOG.md` section with its compare
-link, commit, tag `vX.Y.Z`, push with `--follow-tags` and create the GitHub release from the changelog section.
-`tests/t_meta.sh` fails when these places disagree.
+Put the changes under `[Unreleased]` in `CHANGELOG.md` while you work, then run `tools/release.sh X.Y.Z` (see `--help`): it checks that
+the version is newer and the tag is free, bumps `xbar.version` and `VERSION` in the header and the version in `docs/menu.md`, makes
+the `[Unreleased]` section the section of the version (with `--codename "Name"` it also changes the codename) and moves the compare
+links, builds the script, makes the sample report and the pictures again (the real `docs/images/menu.png` stays), runs ShellCheck and
+the whole test suite, commits, tags `vX.Y.Z`, pushes with `--follow-tags` and creates the GitHub release from the changelog section.
+`--no-push` stops after the tag; `--skip-tests` and `--skip-images` are for trying it out. `tests/t_meta.sh` fails when the places that hold
+the version disagree.

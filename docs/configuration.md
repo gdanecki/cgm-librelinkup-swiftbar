@@ -19,9 +19,8 @@ Everything the plugin reads or creates lives in one folder, **`~/.cgm-librelinku
 
 The folder and everything the plugin writes into it is private (mode `700` / `600`).
 
-**The quickest way:** *Settings → Setup…* (also offered on the screen that asks for the e-mail address) asks in a few dialogs for the e-mail address, the region, the
-unit, the language and whether to alert about high glucose (and, if you say so, for the goal for the time in range, the quiet hours and the limits of the training mode and of the night), writes them to the config file (the other lines and comments of the file stay as they are) and, when the
-Keychain has no password yet, opens Terminal at the secure prompt of `security`: the password is never typed into a dialog. `--setup` does the same from a terminal.
+**The quickest way:** *Settings → Setup…* (also offered on the screen that asks for the e-mail address) asks in two dialogs for the e-mail address and the region, writes them to the config file (the other lines and comments of the file stay as they are) and, when the
+Keychain has no password yet, opens Terminal at the secure prompt of `security`: the password is never typed into a dialog. `--setup` does the same from a terminal. Everything else (the unit, the language, the limits, the alerts, the sounds, the quiet hours, the goal) is chosen in the *Settings* and *Alerts* menus, which show the current values.
 
 Settings live in **`~/.cgm-librelinkup-swiftbar/config`**, outside the script and the repository, so nothing personal is
 committed with the code. See [config.example](../config.example) for a ready template.
@@ -52,6 +51,7 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_POSTMEAL_FALL` | `40` mg/dL | how far below the highest reading of the last 30 minutes the glucose must be for that alert, in your unit |
 | `ALERT_SOUND_LOW` / `ALERT_SOUND_HIGH` / `ALERT_SOUND_URGENT` / `ALERT_SOUND` | `Basso` | the sound of a low alert (also the predicted low, the fall after a meal, the fast fall), of a high alert (also the predicted high, the long high, the fast rise), of a reading below 54 mg/dL (played three times) and of the other alerts; a system sound (`Basso`, `Blow`, `Bottle`, `Frog`, `Funk`, `Glass`, `Hero`, `Morse`, `Ping`, `Pop`, `Purr`, `Sosumi`, `Submarine`, `Tink`) or `none`; *Settings → Alert sounds* chooses them and plays a sample |
 | `DAILY_SUMMARY_ON` / `DAILY_SUMMARY_HOUR` | `0` / `21` | in the evening, from this hour on, one notification about the day from the log: the time in range, the lowest and the highest reading and the number of lows (a day with fewer than 60 readings gets none; needs logging); *Settings → Daily summary* switches it (■ / □) |
+| `UPDATE_CHECK_ON` | `0` | once a day ask GitHub (a plain request for the public page of the newest release: no e-mail address, no token, nothing about you) which version is the newest, and say in *Tools* when there is a newer one than yours; *Settings → Check for new versions* switches it (■ / □) |
 | `SHORTCUT_ON` | `0` | every fresh reading is written to `latest.json` in the working directory and, with `SHORTCUT_NAME`, handed to that macOS Shortcut; *Settings → Send readings to Shortcuts* switches it (■ / □), see [Shortcuts and Apple Health](#shortcuts-and-apple-health) |
 | `SHORTCUT_NAME` | empty | the name of the Shortcut to run with every new reading (empty = only the file is written; at most 80 characters, not starting with `-`) |
 | `SENSOR_REPORT_ON` | `0` | after the first 72 hours of a new sensor, save the sensor change report to `report/archive` and say so in a notification; *Reports → Report after a sensor change* switches it (■ / □), see [Reports](reports.md#sensor-change-report) |
@@ -59,21 +59,21 @@ committed with the code. See [config.example](../config.example) for a ready tem
 | `ALERT_STUCK_MIN` | `45` | how many minutes of the very same value it takes (at least 20 readings, and at least 20 minutes) |
 | `ALERT_HIGH_LONG_MIN` | `120` | alert when the glucose has been above `GLUCOSE_HIGH` for this many minutes without a break (0 = off); independent of `ALERT_HIGH_ON`, see [Alerts](#alerts) |
 | `ALERT_SENSOR_HOURS` | `24` | one alert per sensor when this many hours of its wear time are left (0 = off; needs `SENSOR_DAYS` above 0) |
-| `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit) |
+| `ALERT_REPEAT_MIN`, `ALERT_HYST` | `15`, `5` (`0.3` in mmol) | alert repeat interval (min), hysteresis (selected unit); *Settings → Repeat alerts every* chooses the minutes |
 | `STALE_MIN` | `10` | minutes after which a reading is stale (`⚠️`) |
 | `SENSOR_DAYS` | `14` | sensor wear time in days for the *Sensor* line (0 hides it), see [menu](menu.md#sensor) |
-| `TIR_TARGET` | `70` | your own goal for the time in range in per cent (0 = no goal); shown as a progress bar in *Last 24 h* and in the reports, see [Reports](reports.md#reports) |
+| `TIR_TARGET` | `70` | your own goal for the time in range in per cent (0 = no goal); shown as a progress bar in *Last 24 h* and in the reports, see [Reports](reports.md#reports); *Settings → Goal for time in range* chooses it |
 | `NOTE_RECENT` | `3` | how many of your last distinct notes appear in the *Recent* submenu of *Notes* as one-click notes (0 = none, at most 5) |
 | `PDF_BROWSER` | empty | full path of a Chromium-based browser for *Reports → More… → Save as PDF* (empty = Chrome, Edge, Brave or Chromium from `/Applications`) |
 | `NOTE_PRESETS` | `Meal;Insulin;Exercise` (translated) | one-click notes in the *Notes* menu, separated by `;` (up to 6, each up to 30 characters; empty = none), see [Notes](menu.md#notes) |
 | `NARROW_LOW` / `NARROW_HIGH` | `80` / `140` mg/dL (`4.4` / `7.8` mmol/L) | the narrow range of the report (*time in narrow range*), in the selected unit |
-| `TRAINING_LOW` | `100` mg/dL | the low alert limit during the training mode (*Alerts → Training → 1 hour / 2 hours*, or `--training MINUTES|off`), in your unit; `0` = the mode changes nothing; must be below `GLUCOSE_HIGH` |
-| `ALERT_LOW_NIGHT` / `ALERT_HIGH_NIGHT` | `0` / `0` | other low and high limits for the alerts and for the colour of the value during the night (`NIGHT_START`-`NIGHT_END`), in your unit; `0` = the same as by day. Reports and statistics keep the day limits. A night low limit must be below `GLUCOSE_HIGH`, a night high limit above `GLUCOSE_LOW` |
-| `QUIET_HOURS` | empty | quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts); ranges `HH:MM-HH:MM` separated by `;`, up to four, a range may span midnight (`23:00-06:30`); while they last the menu says until when |
+| `TRAINING_LOW` | `100` mg/dL | the low alert limit during the training mode (*Alerts → Training → 1 hour / 2 hours*, or `--training MINUTES|off`), in your unit; `0` = the mode changes nothing; must be below `GLUCOSE_HIGH`; *Settings → Training limit* chooses it |
+| `ALERT_LOW_NIGHT` / `ALERT_HIGH_NIGHT` | `0` / `0` | other low and high limits for the alerts and for the colour of the value during the night (`NIGHT_START`-`NIGHT_END`), in your unit; `0` = the same as by day. Reports and statistics keep the day limits. A night low limit must be below `GLUCOSE_HIGH`, a night high limit above `GLUCOSE_LOW`; *Settings → Night low limit / Night high limit* choose them |
+| `QUIET_HOURS` | empty | quiet hours: the alerts are silent like during a snooze (a reading below 54 mg/dL still alerts); ranges `HH:MM-HH:MM` separated by `;`, up to four, a range may span midnight (`23:00-06:30`); while they last the menu says until when; *Settings → Quiet hours* offers usual ranges and *off* |
 | `QUIET_HOURS_WEEKEND` | empty | quiet hours for Saturdays and Sundays instead of `QUIET_HOURS` (empty = the same); the day of the current time decides |
 | `ACTIVITY_WORDS` | translated defaults | words (separated by `;`) that make a note an activity: a 💪 in front of it in the *Notes* menu and a tick under the report's daily profile; meals use `MEAL_WORDS` (🍎) |
 | `INSULIN_WORDS` | translated defaults | words (separated by `;`) that put a 💉 in front of a note in the *Notes* menu (empty = none) |
-| `NIGHT_START` / `NIGHT_END` | `0` / `6` | the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
+| `NIGHT_START` / `NIGHT_END` | `0` / `6` | *Settings → Hours and repeating → Night hours* chooses them; the night of the report's *Night and day* table, in hours 0-23; it may span midnight (`22` / `6`), the day is the rest |
 | `REPORT_AUTO` | `0` | `1` saves a report of the week on Sunday evening (from 18:00) and, in the first days of a month, a report of the month that has just ended, to `report/archive/` and says so in a notification; *Reports → Weekly and monthly report* switches it (■ / □); see [Saved reports](reports.md#saved-reports) |
 | `REPORT_THEME` | `auto` | the look of the HTML reports: `auto` follows the system's light or dark appearance (through the browser), `light` or `dark` forces it; printing and the PDF are always light, see [Saved reports](reports.md#saved-reports) |
 | `MEAL_WORDS` | `meal;lunch;dinner;breakfast;supper;snack` (translated) | notes containing one of these words (`;`-separated, case ignored) count as meals in the report's *After meals* section |

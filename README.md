@@ -37,7 +37,7 @@ Tools                                  <- submenu; its first entry Info: time of
 - **CSV logs** of every reading, with automatic filling of gaps from the server history.
 - **Offline mode** (last known reading marked `⚠️offline`), stale-data warning, and a clear reason line when something
   is wrong (wrong password, new terms of use, no network, ...).
-- English and Polish interface, auto-detected; adding a language is one file.
+- English, Polish, German and Spanish interface, auto-detected (or chosen in *Settings → Language*); adding a language is one file.
 - Optional **image mode** for the menu bar, useful with Bartender-like menu bar managers.
 - Password in the macOS **Keychain**; secrets never appear in process arguments (`ps`); untrusted API data is validated.
 
@@ -79,7 +79,7 @@ cd cgm-librelinkup-swiftbar
 ./install.sh                                                 # asks for the e-mail and the password
 ```
 
-Then start SwiftBar (pick a plugin folder on first launch) and choose *Refresh All*; *Settings → Setup…* walks you through the e-mail, region and unit in a few dialogs. `install.sh` copies the plugin
+Then start SwiftBar (pick a plugin folder on first launch) and choose *Refresh All*; *Settings → Setup…* asks for the e-mail address and the region in two dialogs (the rest is chosen in the Settings and Alerts menus). `install.sh` copies the plugin
 into SwiftBar's plugin folder, puts the translations and a config file in `~/.cgm-librelinkup-swiftbar/`, and offers to
 store the password in the Keychain. Useful options: `--symlink` (link instead of copy, handy for development),
 `--email`, `--plugin-dir`, `--no-password`, `--yes`; `./install.sh --uninstall` removes it again

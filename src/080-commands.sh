@@ -119,8 +119,8 @@ show_error_cmd() {
   return 0
 }
 
-# `script --setup` (Tools -> Setup, and the first thing the "no e-mail" screen offers): asks, in a few dialogs, for the e-mail address, the server region,
-# the unit, the language and whether to alert about high glucose, writes the answers to the config file (the other lines and comments of the file stay as they
+# `script --setup` (Settings -> Setup, and the first thing the "no e-mail" screen offers): asks, in two dialogs, for the e-mail address and the server region,
+# writes the answers to the config file (the other lines and comments of the file stay as they
 # are) and, when the Keychain has no password yet, opens Terminal at the secure prompt of `security`. The password is never typed into a dialog or put in an
 # argument: it is asked for by `security` itself. Nothing is written when a dialog is cancelled.
 # ask_choice PROMPT DEFAULT ITEM...: the item chosen in a list dialog; fails when it is cancelled.
@@ -151,14 +151,75 @@ config_set() {
   if ! mv "$tmp" "$CONF" 2>/dev/null; then rm -f "$tmp"; return 1; fi
 }
 
-# `script --toggle KEY` (the check boxes of the menu): flips a yes/no setting of the config file (only the ones in TOGGLE_KEYS) and ends; the menu refreshes itself.
-TOGGLE_KEYS="LOG_ENABLED MENUBAR_CHART ALERT_LOW_ON ALERT_HIGH_ON ALERT_PREDICT_ON ALERT_NODATA_ON ALERT_STUCK_ON ALERT_POSTMEAL_ON REPORT_AUTO SENSOR_REPORT_ON DAILY_SUMMARY_ON SHORTCUT_ON"
+# SET_RULES: what the menu may write to the config file, one row for each key: KEY KIND [ARGUMENTS]. Nothing else is ever written by `--toggle` or `--set`.
+#   flip    a yes/no switch: `--toggle KEY` flips it
+#   unit    mgdl or mmol: the limits in the file are converted with it
+#   limit   a glucose value in the unit in use; ARGUMENT: what it has to be (below: under GLUCOSE_HIGH, above: over GLUCOSE_LOW, free: any plausible value);
+#           with a leading "0" 0 is allowed as well (the limit is off)
+#   number  a whole number between the two ARGUMENTS
+#   quiet   off, or one range HH:MM-HH:MM (the quiet hours)
+#   nights  START-END in hours 0-23 (the hours of the night): written as the two settings NIGHT_START and NIGHT_END
+#   sound   a system sound or none (it is played once as a sample)
+#   lang    auto, or an installed translation
+SET_RULES='
+flip   LOG_ENABLED
+flip   MENUBAR_CHART
+flip   ALERT_LOW_ON
+flip   ALERT_HIGH_ON
+flip   ALERT_PREDICT_ON
+flip   ALERT_NODATA_ON
+flip   ALERT_STUCK_ON
+flip   ALERT_POSTMEAL_ON
+flip   REPORT_AUTO
+flip   SENSOR_REPORT_ON
+flip   DAILY_SUMMARY_ON
+flip   SHORTCUT_ON
+flip   UPDATE_CHECK_ON
+unit   GLUCOSE_UNIT
+limit  GLUCOSE_LOW below
+limit  GLUCOSE_HIGH above
+limit  ALERT_LOW_NIGHT 0below
+limit  ALERT_HIGH_NIGHT 0above
+limit  TRAINING_LOW 0below
+number ALERT_REPEAT_MIN 1 1440
+number TIR_TARGET 0 100
+quiet  QUIET_HOURS
+nights NIGHT_HOURS
+lang   LANG_CODE
+sound  ALERT_SOUND
+sound  ALERT_SOUND_LOW
+sound  ALERT_SOUND_HIGH
+sound  ALERT_SOUND_URGENT
+'
+
+# set_rule KEY: the kind and the arguments of the rule of KEY (nothing when there is none).
+set_rule() {
+  local kind k args
+  while read -r kind k args; do
+    [ "$k" = "$1" ] && { printf '%s %s' "$kind" "$args"; return 0; }
+  done <<<"$SET_RULES"
+  return 1
+}
+
+# set_keys KIND: the keys of that kind, joined with "|" (for the messages about the use).
+set_keys() {
+  local kind k out=""
+  while read -r kind k _; do
+    [ "$kind" = "$1" ] && out="$out${out:+|}$k"
+  done <<<"$SET_RULES"
+  printf '%s' "$out"
+}
+
+# `script --toggle KEY` (the check boxes of the menu): flips a yes/no setting of the config file (only the ones that SET_RULES calls flip) and ends; the
+# menu refreshes itself.
 toggle_cmd() {
-  if [ -n "${1:-}" ] && [[ " $TOGGLE_KEYS " == *" $1 "* ]]; then
+  local kind rest
+  read -r kind rest < <(set_rule "${1:-}")
+  if [ "${kind:-}" = flip ]; then
     config_set "$1" $(( 1 - ${!1} )) || { echo "cannot write $CONF" >&2; return 1; }
     return 0
   fi
-  echo "usage: --toggle ${TOGGLE_KEYS// /|}" >&2; return 1
+  echo "usage: --toggle $(set_keys flip)" >&2; return 1
 }
 
 # convert_thresholds UNIT: the settings that hold a glucose value in the user's unit (the limits, the night and training limits, the narrow range, the rates)
@@ -197,49 +258,67 @@ play_cmd() {
   play_sound "$1" 1
 }
 
-# `script --set KEY VALUE` (Settings -> Unit, Low limit, High limit, Language, Alert sounds): writes one setting that is chosen from a list in the menu. Only these
-# keys and only valid values: GLUCOSE_UNIT (mgdl or mmol; the other limits in the file are converted), GLUCOSE_LOW and GLUCOSE_HIGH (in the unit in use, the low below
-# the high), LANG_CODE (an installed translation, or auto), the four ALERT_SOUND* (a system sound or none; the sound is played once as a sample).
+# `script --set KEY VALUE` (the lists of the Settings menu): writes one setting that is chosen from a list, after SET_RULES has checked the value: GLUCOSE_UNIT (the other
+# limits in the file are converted), the limits (in the unit in use, the low below the high), the minutes between two alerts, the goal for the time in range, the quiet
+# hours, LANG_CODE (an installed translation, or auto) and the ALERT_SOUND* (a system sound or none; it is played once as a sample).
 set_cmd() {
-  local key=${1:-} val=${2:-} t
-  case $key in
-    GLUCOSE_UNIT)
+  local key=${1:-} val=${2:-} kind="" a="" t zero=0
+  read -r kind a < <(set_rule "$key")
+  case ${kind:-} in
+    unit)
       [[ $val == mgdl || $val == mmol ]] || { echo "usage: --set GLUCOSE_UNIT mgdl|mmol" >&2; return 1; }
       convert_thresholds "$val" || { echo "cannot write $CONF" >&2; return 1; } ;;
-    GLUCOSE_LOW|GLUCOSE_HIGH)
-      t=$val; thr t 0 20 600
-      (( t > 0 )) || { echo "not a valid limit: $val" >&2; return 1; }
-      if [ "$key" = GLUCOSE_LOW ]; then (( t < GLUCOSE_HIGH )) || { echo "the low limit must be below the high one" >&2; return 1; }
-      else (( t > GLUCOSE_LOW )) || { echo "the high limit must be above the low one" >&2; return 1; }; fi ;;
-    LANG_CODE)
+    limit)
+      [[ $a == 0* ]] && { zero=1; a=${a#0}; }
+      t=$val
+      if (( zero )) && [[ $val == 0 || $val == 0.0 ]]; then val=0
+      else
+        thr t 0 20 600
+        (( t > 0 )) || { echo "not a valid limit: $val" >&2; return 1; }
+        case $a in
+          below) (( t < GLUCOSE_HIGH )) || { echo "the limit must be below the high limit" >&2; return 1; } ;;
+          above) (( t > GLUCOSE_LOW )) || { echo "the limit must be above the low limit" >&2; return 1; } ;;
+        esac
+      fi ;;
+    number)
+      local lo hi; read -r lo hi <<<"$a"
+      if ! [[ $val =~ ^[0-9]{1,4}$ ]] || (( 10#$val < lo || 10#$val > hi )); then echo "not a number from $lo to $hi: $val" >&2; return 1; fi
+      val=$(( 10#$val )) ;;
+    quiet)
+      if [ "$val" = off ]; then val=""
+      else
+        [[ $val =~ ^([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])$ && ${val%-*} != "${val#*-}" ]] || { echo "not a range of hours (HH:MM-HH:MM or off): $val" >&2; return 1; }
+      fi ;;
+    nights)
+      [[ $val =~ ^([0-9]|1[0-9]|2[0-3])-([0-9]|1[0-9]|2[0-3])$ && ${val%-*} != "${val#*-}" ]] || { echo "not hours of the night (START-END, 0-23, not the same): $val" >&2; return 1; }
+      if ! { config_set NIGHT_START "${val%-*}" && config_set NIGHT_END "${val#*-}"; }; then echo "cannot write $CONF" >&2; return 1; fi
+      return 0 ;;
+    lang)
       if [ "$val" = auto ]; then val=""
       else [[ $val =~ ^[a-z]{2,3}$ && -n "$I18N_DIR" && -f "$I18N_DIR/$val.lang" ]] || { echo "no such language installed: $val" >&2; return 1; }; fi ;;
-    ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT)
+    sound)
       [[ $val =~ ^[A-Za-z]+$ && $ALERT_SOUNDS == *" $val "* ]] || { echo "not a sound: $val" >&2; return 1; }
       config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
       play_sound "$val" 1 </dev/null >/dev/null 2>&1 &
       return 0 ;;
-    *) echo "usage: --set GLUCOSE_UNIT|GLUCOSE_LOW|GLUCOSE_HIGH|LANG_CODE|ALERT_SOUND|ALERT_SOUND_LOW|ALERT_SOUND_HIGH|ALERT_SOUND_URGENT VALUE" >&2; return 1 ;;
+    *) echo "usage: --set $(set_keys unit)|$(set_keys limit)|$(set_keys number)|$(set_keys quiet)|$(set_keys nights)|$(set_keys lang)|$(set_keys sound) VALUE" >&2; return 1 ;;
   esac
   config_set "$key" "$val" || { echo "cannot write $CONF" >&2; return 1; }
 }
 
-# setup_cmd: the setup dialogs (Settings -> Setup…): the basics, then, if asked for, the goal, the quiet hours and the limits, then the file and the password.
+# setup_cmd: the setup dialogs (Settings -> Setup…): the e-mail address and the server region, written to the config file, and the password (see below). The rest
+# of the settings (unit, language, limits, alerts, sounds ...) is chosen in the Settings and Alerts menus, where the current values are shown.
 # The steps share the variables of this function; each ends with 0 (go on), 1 (a mistake, said on stderr) or 2 (the user cancelled a dialog).
 setup_cmd() {
-  local email region unit lang high yes langs l cur_lang="${LANG_CODE:-}" cur_unit="mg/dL" cur_high="$T_SETUP_NO" pwd_q more
-  local goal="" quiet="" trl="" nlo="" nhi="" r bad=0
-  [ "$GLUCOSE_UNIT" = mmol ] && cur_unit="mmol/L"
-  (( ALERT_HIGH_ON )) && cur_high=$T_SETUP_YES
-  setup_ask_basics || { [ $? -eq 2 ] && return 0; return 1; }
-  setup_ask_more || { [ $? -eq 2 ] && return 0; return 1; }
+  local email region pwd_q
+  setup_ask || { [ $? -eq 2 ] && return 0; return 1; }
   setup_write || return 1
   setup_password
   return 0
 }
 
-# setup_ask_basics: the e-mail address, the region, the unit, the language and the high alert.
-setup_ask_basics() {
+# setup_ask: the e-mail address and the region.
+setup_ask() {
   email=$(note_dialog "$T_SETUP_EMAIL" "$T_SETUP_TITLE" "$EMAIL") || return 2
   email=${email//[[:space:]]/}
   if ! [[ $email =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]; then
@@ -247,53 +326,12 @@ setup_ask_basics() {
   fi
   region=$(ask_choice "$T_SETUP_REGION" "$REGION" eu eu2 de fr us ca au ap jp ae la) || return 2
   [[ $region =~ ^(eu|eu2|de|fr|us|ca|au|ap|jp|ae|la)$ ]] || return 1
-  unit=$(ask_choice "$T_SETUP_UNIT" "$cur_unit" "mg/dL" "mmol/L") || return 2
-  langs=("$T_SETUP_AUTO")
-  if [ -n "$I18N_DIR" ]; then for l in "$I18N_DIR"/*.lang; do l=${l##*/}; l=${l%.lang}; [[ $l =~ ^[a-z]{2,3}$ ]] && langs+=("$l"); done; fi
-  lang=$(ask_choice "$T_SETUP_LANG" "${cur_lang:-$T_SETUP_AUTO}" "${langs[@]}") || return 2
-  [ "$lang" = "$T_SETUP_AUTO" ] && lang=""
-  [[ $lang =~ ^[a-z]{0,3}$ ]] || return 1
-  high=$(ask_choice "$T_SETUP_HIGH" "$cur_high" "$T_SETUP_YES" "$T_SETUP_NO") || return 2
-  yes=0; [ "$high" = "$T_SETUP_YES" ] && yes=1
-  if [ "$unit" = "mmol/L" ]; then unit=mmol; else unit=mgdl; fi
-  return 0
-}
-
-# setup_ask_more: the goal, the quiet hours and the limits, only when asked for.
-setup_ask_more() {
-  # the goal, the quiet hours and the limits only when asked for (an empty goal or training limit keeps what is set; empty quiet hours or night limits mean none)
-  more=$(ask_choice "$T_SETUP_MORE" "$T_SETUP_NO" "$T_SETUP_YES" "$T_SETUP_NO") || return 2
-  if [ "$more" = "$T_SETUP_YES" ]; then
-    local GLUCOSE_UNIT=$unit cur_t cur_n          # the numbers are shown, asked for and written in the unit that was just chosen
-    fmt_into cur_t "$TRAINING_LOW"
-    goal=$(note_dialog "$T_SETUP_GOAL" "$T_SETUP_TITLE" "$TIR_TARGET") || return 2
-    quiet=$(note_dialog "$T_SETUP_QUIET" "$T_SETUP_TITLE" "${QUIET_HOURS:-}") || return 2
-    trl=$(note_dialog "$(tr_ "$T_SETUP_TRAINING" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$cur_t") || return 2
-    nlo=$(note_dialog "$(tr_ "$T_SETUP_NIGHTLOW" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_LOW_NIGHT)) && { fmt_into cur_n "$ALERT_LOW_NIGHT"; echo "$cur_n"; } )") || return 2
-    nhi=$(note_dialog "$(tr_ "$T_SETUP_NIGHTHIGH" "u=$([ "$unit" = mmol ] && echo mmol/L || echo mg/dL)")" "$T_SETUP_TITLE" "$( ((ALERT_HIGH_NIGHT)) && { fmt_into cur_n "$ALERT_HIGH_NIGHT"; echo "$cur_n"; } )") || return 2
-    goal=${goal//[[:space:]]/}; quiet=${quiet//[[:space:]]/}; trl=${trl//[[:space:]]/}; nlo=${nlo//[[:space:]]/}; nhi=${nhi//[[:space:]]/}
-    [[ $goal =~ ^([0-9]{1,3})?$ ]] && (( 10#${goal:-0} <= 100 )) || bad=1
-    for r in $trl $nlo $nhi; do [[ $r =~ ^[0-9]{1,3}(\.[0-9]{1,2})?$ ]] || bad=1; done
-    if [ -n "$quiet" ]; then
-      local IFS=';'
-      for r in $quiet; do [[ $r =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || bad=1; done
-      unset IFS
-    fi
-    if (( bad )); then
-      osascript -e 'on run argv' -e 'display alert (item 1 of argv) as warning' -e 'end run' "$T_SETUP_BADNUM" >/dev/null 2>&1; echo "$T_SETUP_BADNUM" >&2; return 1
-    fi
-  fi
   return 0
 }
 
 # setup_write: the answers into the config file.
 setup_write() {
-  if ! { config_set LLU_EMAIL "$email" && config_set LLU_REGION "$region" && config_set GLUCOSE_UNIT "$unit" \
-         && config_set LANG_CODE "$lang" && config_set ALERT_HIGH_ON "$yes"; }; then echo "cannot write $CONF" >&2; return 1; fi
-  if [ "$more" = "$T_SETUP_YES" ]; then
-    if ! { { [ -z "$goal" ] || config_set TIR_TARGET "$goal"; } && config_set QUIET_HOURS "$quiet" && { [ -z "$trl" ] || config_set TRAINING_LOW "$trl"; } \
-           && config_set ALERT_LOW_NIGHT "${nlo:-0}" && config_set ALERT_HIGH_NIGHT "${nhi:-0}"; }; then echo "cannot write $CONF" >&2; return 1; fi
-  fi
+  if ! { config_set LLU_EMAIL "$email" && config_set LLU_REGION "$region"; }; then echo "cannot write $CONF" >&2; return 1; fi
   return 0
 }
 

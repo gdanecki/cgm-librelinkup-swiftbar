@@ -51,13 +51,23 @@ Settings                                        <- the general settings
   ■ Chart in the menu bar                       <- the chart in front of the value in the menu bar: ■ on, □ off (MENUBAR_CHART); only with MENUBAR_STYLE=image
   □ Daily summary                               <- in the evening one notification: time in range, lowest, highest, lows (DAILY_SUMMARY_ON, off by default)
   □ Send readings to Shortcuts                  <- every new reading to latest.json and to a macOS Shortcut (SHORTCUT_ON, off by default; Apple Health)
-  Unit: mg/dL                                   <- a list: mg/dL or mmol/L (the limits in the config file are converted)
-  Low limit: 70 mg/dL                           <- a list of usual values; the current one is marked ■ (GLUCOSE_LOW)
-  High limit: 180 mg/dL                         <- the same for GLUCOSE_HIGH
+  □ Check for new versions                      <- once a day a plain request to GitHub for the newest release: Tools then says when there is a newer one (UPDATE_CHECK_ON, off by default)
   Language: English                             <- Automatic (from macOS) and every installed translation by its own name, the one in use checked; shown when there are two or more (LANG_CODE)
   Alert sounds                                  <- a submenu: for a low, a high, an urgent low (below 54 mg/dL, played three times) and the other alerts (Low, High, Urgent low, Other alerts) a system sound or No sound; choosing one plays it, and *Listen (without choosing)* plays any of them without choosing
+  Unit and limits                               <- a submenu of lists, each with its current value in the title and the one in use checked:
+    Unit: mg/dL                                 <- mg/dL or mmol/L (the limits in the config file are converted)
+    Low limit: 70 mg/dL                         <- a list of usual values (GLUCOSE_LOW)
+    High limit: 180 mg/dL                       <- the same for GLUCOSE_HIGH
+    Night low limit: off                        <- off, or a limit for the alerts in the night hours (ALERT_LOW_NIGHT)
+    Night high limit: off                       <- the same for the high alert (ALERT_HIGH_NIGHT)
+    Training limit: 100 mg/dL                   <- the low alert limit while the training mode lasts (TRAINING_LOW; off = the training mode changes nothing)
+    Goal for time in range: 70%                 <- your goal, shown as a bar in Today and Last 24 h and in the reports (TIR_TARGET)
+  Hours and repeating                           <- a submenu of lists:
+    Night hours: 00:00-06:00                    <- the hours that count as night: for the night limits and for the "Night and day" table of a report (NIGHT_START and NIGHT_END)
+    Quiet hours: off                            <- off, or a range such as 22:00-07:00 in which the alerts are silent (QUIET_HOURS)
+    Repeat alerts every: 15 min                 <- how long an alert waits before it comes again while the condition lasts (ALERT_REPEAT_MIN)
   Open configuration                            <- opens the config file in a text editor (creates it if missing)
-  Setup…                                        <- dialogs for the e-mail, region, unit, language and the high alert (and, if you say so, the goal, the quiet hours and the limits); the first run starts here
+  Setup…                                        <- two dialogs for the e-mail address and the region (and the password in Terminal); the first run starts here
 Tools
   Info                                          <- a submenu with the facts about the reading (only with a reading)
     Measured: 15-12-2026 13:07:05 (just now)
@@ -72,10 +82,12 @@ Tools
       Below: 6%   Above: 20%
       Variability: SD 36 mg/dL, CV 28%
       Below 70: 3x, 95 min, lowest 58 mg/dL
+  ⬆️ Update available: v1.38.0 (this is v1.37.0)<- only with the update check on and a newer version: a click opens its page on GitHub
   Open log folder                               <- Finder, only when logging is on and the folder exists
   Forget session and sign in again              <- removes the token and the sign-in pause (when present)
   Diagnostics: all fine                         <- a report of the installation and the connection, opened in a text editor; the label says how many things need a look (⚠️ Diagnostics: 2 to check, in orange): configuration warnings, no connection or an old reading, a rejected sign-in, a log folder that cannot be written to
-  About / documentation (v1.37.0)
+  ☕ Buy me a coffee                             <- a link to buycoffee.to/gdanecki (Postaw kawę in Polish): a way to say thanks, it only opens the page
+  About / documentation (v1.38.0)
 ```
 
 **Error lines** that come from the server's reply are clickable: they open a window with the request, the HTTP status and the reply (see

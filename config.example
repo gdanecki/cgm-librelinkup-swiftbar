@@ -57,6 +57,9 @@ SENSOR_REPORT_ON=0
 # In the evening (from DAILY_SUMMARY_HOUR) one notification about the day: time in range, lowest, highest, lows. Needs logging. Off by default.
 DAILY_SUMMARY_ON=0
 # DAILY_SUMMARY_HOUR=21
+# Once a day ask GitHub which release is the newest (a plain request for the public release page; nothing about you is sent) and say in Tools when there is a newer one.
+# Off by default; Settings switches it.
+UPDATE_CHECK_ON=0
 # Write every fresh reading to latest.json (in the working directory) and, with SHORTCUT_NAME, run that macOS Shortcut with the file as its input (for Apple Health,
 # a light, a spoken value ...). Off by default; Settings switches it.
 SHORTCUT_ON=0

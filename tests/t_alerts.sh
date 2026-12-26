@@ -324,7 +324,7 @@ test_quiet_hours_hold_the_alerts_back() {
   plug NOW_FIX=$in FK_VAL=250 ALERT_HIGH_ON=1 QUIET_HOURS=23:00-06:30 >/dev/null
   assert_eq "$(count 'High glucose')" "0" "the high alert is held back too"
   assert_contains "$(plug NOW_FIX=$in FK_VAL=100 QUIET_HOURS=23:00-06:30)" "Quiet hours until 06:30 (below 54 mg/dL still alerts) | color=orange" "the menu says until when"
-  assert_not_contains "$(plug NOW_FIX=$out FK_VAL=100 QUIET_HOURS=23:00-06:30)" "Quiet hours" "and says nothing outside them"
+  assert_not_contains "$(plug NOW_FIX=$out FK_VAL=100 QUIET_HOURS=23:00-06:30)" "Quiet hours until" "and says nothing outside them"
   assert_contains "$(plug NOW_FIX=$in FK_VAL=100 QUIET_HOURS=23:00-06:30 LANG_CODE=pl)" "Godziny ciszy do 06:30" "Polish"
   assert_contains "$(plug QUIET_HOURS=25:00-06:00 FK_VAL=100)" "invalid value of QUIET_HOURS" "a wrong range is reported"
   assert_contains "$(plug QUIET_HOURS=10:00-10:00 FK_VAL=100)" "invalid value of QUIET_HOURS" "an empty range too"

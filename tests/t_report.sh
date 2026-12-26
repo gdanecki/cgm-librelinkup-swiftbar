@@ -843,11 +843,12 @@ test_one_page_for_a_visit() {
 
 test_report_ends_with_a_footer_about_the_plugin() {
   have_python || { skip "footer (python3 not available)"; return; }
-  local now html ver; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
+  local now html ver code; now=$(date -j -f '%Y-%m-%d %H:%M' "$(date +%Y-%m-%d) 00:30" +%s)
   ver=$(sed -n 's/^# <xbar.version>v\(.*\)<\/xbar.version>/\1/p' "$PLUGIN")
+  code=$(sed -n 's/^# <xbar.codename>\(.*\)<\/xbar.codename>/\1/p' "$PLUGIN")
   python3 "$ROOT/tests/oracle/gen_habit.py" "$BASE/log" "$now"
   html=$(plug LOG_ENABLED=1 NOW_FIX=$now -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")
-  assert_contains "$html" "Report made by Continuous Glucose Monitoring v$ver "'“Christopher Pike”'", author Grzegorz Danecki" "the name, the version, the codename and the author, from the header of the script"
+  assert_contains "$html" "Report made by Continuous Glucose Monitoring v$ver "'“'"$code"'”'", author Grzegorz Danecki" "the name, the version, the codename and the author, from the header of the script"
   assert_contains "$html" '<a href="https://github.com/gdanecki/cgm-librelinkup-swiftbar">https://github.com/gdanecki/cgm-librelinkup-swiftbar</a>' "and the link to the project"
   assert_eq "$(tail -n 2 "$BASE/report/report-7d.html" | head -n 1 | cut -c1-30)" '<p class="muted footer">Report' "the footer is the last thing on the page"
   assert_contains "$(plug LOG_ENABLED=1 NOW_FIX=$now LANG_CODE=pl -- --report 7 >/dev/null; cat "$BASE/report/report-7d.html")" "Raport wygenerowany przez Continuous Glucose Monitoring v$ver" "Polish"

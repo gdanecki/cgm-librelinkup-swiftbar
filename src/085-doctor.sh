@@ -162,6 +162,13 @@ dr_section_features() {
     elif shortcuts list 2>/dev/null | grep -qxF -- "$SHORTCUT_NAME"; then dr_ok "$(dr_t "$T_DR_SC_FOUND" "n=$SHORTCUT_NAME")"
     else dr_warn "$(dr_t "$T_DR_SC_MISSING" "n=$SHORTCUT_NAME")"; fi
   else dr_info "$T_DR_SC_OFF"; fi
+  if (( UPDATE_CHECK_ON )); then
+    local uc=0 uv=""
+    state_load "$CACHE_DIR/update.check" uc
+    [ -r "$UPDATE_FILE" ] && read -r uv < "$UPDATE_FILE"
+    if (( uc > 0 )); then dr_info "$(dr_t "$T_DR_UPD_ON" "a=$(dr_age "$uc")" "v=${uv:-?}")"; else dr_info "$T_DR_UPD_NEVER"; fi
+    uv=$(update_newer); [ -n "$uv" ] && dr_info "$(dr_t "$T_DR_UPD_NEWER" "v=$uv" "c=$VERSION")"
+  else dr_info "$T_DR_UPD_OFF"; fi
   local tmpn; tmpn=$(find "$BASE/report" "$BASE/export" -maxdepth 2 -name '*.tmp.*' 2>/dev/null | wc -l | tr -d ' ')
   if (( tmpn > 0 )); then dr_info "$(dr_t "$T_DR_TMP" "n=$tmpn")"; fi
 }

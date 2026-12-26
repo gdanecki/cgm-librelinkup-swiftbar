@@ -24,6 +24,8 @@ assert_not_contains() { if [[ $1 != *"$2"* ]]; then ok "$3"; else fail "$3" "mus
 in: $(printf '%s' "$1" | head -c 600)"; fi; }
 assert_match()        { if [[ $1 =~ $2 ]]; then ok "$3"; else fail "$3" "expected to match: $2
 in: $(printf '%s' "$1" | head -c 600)"; fi; }
+assert_not_match()    { if [[ $1 =~ $2 ]]; then fail "$3" "must not match: $2
+in: $(printf '%s' "$1" | head -c 600)"; else ok "$3"; fi; }
 assert_file()         { if [ -e "$1" ]; then ok "$2"; else fail "$2" "missing file: $1"; fi; }
 assert_no_file()      { if [ ! -e "$1" ]; then ok "$2"; else fail "$2" "unexpected file: $1"; fi; }
 assert_line()         { local n; n=$(printf '%s\n' "$1" | sed -n "${2}p"); assert_eq "$n" "$3" "$4"; }   # assert_line TEXT N EXPECTED NAME
@@ -50,6 +52,7 @@ sb_end() { [ -n "${SB:-}" ] && rm -rf "$SB"; SB=""; }
 plug() {
   local -a envs=("HOME=$H" "PATH=$SB/bin:$ORIG_PATH" "SB=$SB" "LLU_EMAIL=x@y.z" "LANG_CODE=en" "ACCOUNT_TARGETS=0"
                 "LOG_ENABLED=0" "STATS_ENABLED=0" "GMI_ENABLED=0" "CGM_REPORT_NO_OPEN=1" "LLU_CONFIG=$SB/no-such-config")
+  [ -n "${TZ:-}" ] && envs+=("TZ=$TZ")        # a test run in another time zone (TZ=... tests/run.sh) makes the plugin live in it too
   local -a args=()
   while [ $# -gt 0 ]; do
     case $1 in

@@ -33,9 +33,12 @@ test_versions_agree() {
 }
 
 test_translations_are_complete() {
-  local en pl
-  en=$(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/en.lang" | sort); pl=$(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/pl.lang" | sort)
-  assert_eq "$pl" "$en" "en.lang and pl.lang define the same keys ($(printf '%s\n' "$en" | wc -l | tr -d ' '))"
+  local en f l
+  en=$(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/en.lang" | sort)
+  for f in "$ROOT"/i18n/*.lang; do
+    l=${f##*/}; [ "$l" = en.lang ] && continue
+    assert_eq "$(grep -o '^T_[A-Z0-9_]*' "$f" | sort)" "$en" "en.lang and $l define the same keys ($(printf '%s\n' "$en" | wc -l | tr -d ' '))"
+  done
   local used undefined unused k
   used=$(grep -oE '\$\{?T_[A-Z0-9_]+' "$SCRIPT" | tr -d '${' | sort -u)
   undefined=""; for k in $used; do printf '%s\n' "$en" | grep -qx "$k" || undefined="$undefined $k"; done
@@ -65,18 +68,38 @@ test_no_personal_data_in_the_repository() {
   assert_eq "$hits" "" "the maintainer's address is not in any file"
 }
 
-test_polish_is_translated() {
-  local k same="" dup=""
-  # a Polish text equal to the English one is a copy that was never translated, except these (names, numbers, words that are the same in both)
-  local ok=" T_OFFLINE T_ALERT_MSG T_SPAN_M T_TOOL_NOTE_PRESET T_DR_H_SYSTEM T_DR_H_SWIFTBAR T_LANG_NAME "
-  while IFS= read -r k; do
-    [[ $ok == *" $k "* ]] && continue
-    [ "$(grep -m1 "^$k=" "$ROOT/i18n/en.lang")" = "$(grep -m1 "^$k=" "$ROOT/i18n/pl.lang")" ] && same="$same $k"
-  done < <(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/pl.lang")
-  assert_eq "$same" "" "no Polish text is a copy of the English one"
-  # two entries of the menu with one name are two things that cannot be told apart: the English names differ, so the Polish ones must too
-  dup=$(grep -E '^T_(TOOL_[A-Z0-9_]+|NOTES|ALERTS|REPORTS|TOOLS|INFO|START_[A-Z_]+|SOUND_[A-Z]+)=' "$ROOT/i18n/pl.lang" | cut -d= -f2- | sort | uniq -d | tr '\n' ' ')
-  assert_eq "$dup" "" "no two entries of the Polish menu have the same name"
+test_translations_have_the_same_placeholders() {
+  local k a b bad f l
+  for f in "$ROOT"/i18n/*.lang; do
+    l=${f##*/}; [ "$l" = en.lang ] && continue
+    bad=""
+    while IFS= read -r k; do
+      a=$(grep -m1 "^$k=" "$ROOT/i18n/en.lang" | grep -o '{[a-z0-9]*}' | sort | tr '\n' ' ')
+      b=$(grep -m1 "^$k=" "$f" | grep -o '{[a-z0-9]*}' | sort | tr '\n' ' ')
+      [ "$a" = "$b" ] || bad="$bad $k"
+    done < <(grep -o '^T_[A-Z0-9_]*' "$ROOT/i18n/en.lang")
+    assert_eq "$bad" "" "every text has the same {placeholders} in English and in $l"
+  done
+}
+
+test_translations_are_translated() {
+  local k same dup f l
+  # a text equal to the English one is a copy that was never translated, except these (names, numbers, words that are the same in the languages)
+  local ok=" T_OFFLINE T_ALERT_MSG T_SPAN_M T_TOOL_NOTE_PRESET T_DR_H_SYSTEM T_DR_H_SWIFTBAR T_DR_H_PLUGIN T_DR_H_SERVER T_DR_H_LOGS T_INFO T_LANG_NAME T_REP_WD_SHORT T_TOOL_TRAINING T_GMI_TITLE T_SPAN_DH T_SPAN_HM T_SETUP_NO T_DR_SCRIPT "
+  for f in "$ROOT"/i18n/*.lang; do
+    l=${f##*/}; [ "$l" = en.lang ] && continue
+    same=""
+    while IFS= read -r k; do
+      [[ $ok == *" $k "* ]] && continue
+      [ "$(grep -m1 "^$k=" "$ROOT/i18n/en.lang")" = "$(grep -m1 "^$k=" "$f")" ] && same="$same $k"
+    done < <(grep -o '^T_[A-Z0-9_]*' "$f")
+    assert_eq "$same" "" "no text of $l is a copy of the English one"
+    # two entries of the menu with one name are two things that cannot be told apart: the English names differ, so the other ones must too
+    dup=$(grep -E '^T_(TOOL_[A-Z0-9_]+|NOTES|ALERTS|REPORTS|TOOLS|INFO|START_[A-Z_]+|SOUND_[A-Z]+)=' "$f" | cut -d= -f2- | sort | uniq -d | tr '\n' ' ')
+    assert_eq "$dup" "" "no two entries of the $l menu have the same name"
+    assert_match "$(grep -m1 '^T_LANG_NAME=' "$f")" '^T_LANG_NAME="[^"|]+"$' "$l names its language (T_LANG_NAME), for the list in Settings"
+    assert_eq "$(grep -c '|' "$f")" "0" "$l has no | in any text (it would start the parameters of a menu line)"
+  done
 }
 
 test_every_menu_entry_is_in_the_menu_doc() {
